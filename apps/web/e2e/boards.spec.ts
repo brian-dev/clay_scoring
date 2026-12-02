@@ -27,7 +27,7 @@ test('clubhouse TV view renders all panels', async ({ page }) => {
 
 test('TV board animates movement: arrows, ticker and score count-up', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/tv?demoInterval=1500');
+  await page.goto('/tv?demoInterval=1000&demoSpeed=30');
   await expect(page.locator('.tvr')).toHaveCount(10);
   // After a couple of simulated updates, someone climbs and the ticker reports it.
   await expect(page.locator('.tvr .delta').first()).toBeVisible({ timeout: 10_000 });

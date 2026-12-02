@@ -21,7 +21,7 @@ const shortDiv = (d: string | null) => (d ?? '').replace('Intermediate', 'Interm
 /** Full-screen clubhouse TV board with motion: rows slide to new places, scores count up, movers get arrows. */
 export function TvPage() {
   const [params] = useSearchParams();
-  // Demo only: ?demoInterval=3000 speeds the simulated shoot up for previews.
+  // Demo only: ?demoInterval=3000 refreshes more often (pair it with ?demoSpeed=N to run the shoot faster).
   const demoInterval = isDemo ? Math.max(1000, Number(params.get('demoInterval')) || 0) : 0;
   const { data, error } = useStandings(demoInterval || 15_000);
 

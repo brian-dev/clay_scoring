@@ -8,11 +8,10 @@ import { demoSquadIdForToken, demoStandings } from './demoStandings.ts';
  * stay inside the free tier. Polls only while the page is visible, and lets the
  * browser revalidate with ETags so unchanged files cost almost nothing.
  */
-export function usePolledJson<T>(url: string | null, intervalMs: number, demo: (tick: number) => T | null) {
+export function usePolledJson<T>(url: string | null, intervalMs: number, demo: () => T | null) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
-  const tick = useRef(0);
   const slow = useRef(false);
 
   useEffect(() => {
@@ -22,8 +21,7 @@ export function usePolledJson<T>(url: string | null, intervalMs: number, demo: (
     const load = async () => {
       if (document.visibilityState !== 'visible') return;
       if (isDemo || !url) {
-        tick.current++;
-        setData(demo(tick.current));
+        setData(demo());
         setUpdatedAt(Date.now());
         return;
       }
@@ -68,16 +66,26 @@ export function usePolledJson<T>(url: string | null, intervalMs: number, demo: (
   return { data, error, updatedAt };
 }
 
-const demoBoard = (tick: number) => demoStandings(tick).standings;
+/**
+ * Demo only: ?demoSpeed=10 runs the simulated shoot 10x faster (for previews and tests).
+ * Normal speed is one squad confirming a station about every 20 seconds, like a real shoot.
+ */
+export function demoSpeed(): number {
+  if (!isDemo || typeof window === 'undefined') return 1;
+  const v = Number(new URLSearchParams(window.location.search).get('demoSpeed'));
+  return Number.isFinite(v) && v > 0 ? Math.min(v, 200) : 1;
+}
+
+const demoBoard = () => demoStandings(Date.now(), demoSpeed()).standings;
 
 export function useStandings(intervalMs = 30_000) {
   return usePolledJson<StandingsFile>(standingsUrl('standings.json'), intervalMs, demoBoard);
 }
 
 export function useSquadCard(token: string, intervalMs = 30_000) {
-  const demo = (tick: number) => {
+  const demo = useRef(() => {
     const id = demoSquadIdForToken(token);
-    return id ? demoStandings(tick).squads.get(id) ?? null : null;
-  };
-  return usePolledJson<SquadFile>(standingsUrl(`squads/${encodeURIComponent(token)}.json`), intervalMs, useRef(demo).current);
+    return id ? demoStandings(Date.now(), demoSpeed()).squads.get(id) ?? null : null;
+  }).current;
+  return usePolledJson<SquadFile>(standingsUrl(`squads/${encodeURIComponent(token)}.json`), intervalMs, demo);
 }
