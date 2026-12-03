@@ -14,17 +14,20 @@ import {
  * A simulated shoot for demo mode: 32 made-up shooters in 8 squads on a 100-target,
  * 10-station course.
  *
- * It runs on the real clock: one squad confirms one station about every 3 seconds,
- * quick enough to stay lively but slow enough to follow each change. A full shoot
- * takes about 4 minutes, holds the final results for 1 minute, then starts again.
+ * It runs on the real clock: about every 3 seconds two squads finish a station, quick
+ * enough to stay lively but slow enough to follow each change. A full shoot takes
+ * about 2 minutes, holds the final results for 30 seconds, then starts again.
  * Every screen shows the same moment of the shoot.
  *
  * Squads mix divisions and teams, so every confirmation moves several divisions and
  * teams at once, and shooters have station-to-station form so leads change hands.
  */
 
-export const DEMO_SECONDS_PER_CONFIRMATION = 3;
-export const DEMO_FINAL_HOLD_SECONDS = 60;
+/** Seconds between board changes. */
+export const DEMO_SECONDS_PER_STEP = 3;
+/** Squads that finish a station at each change. */
+export const DEMO_CONFIRMATIONS_PER_STEP = 2;
+export const DEMO_FINAL_HOLD_SECONDS = 30;
 
 const DIVISIONS: Division[] = [
   ['Adult Male', 1], ['Adult Female', 2], ['Intermediate Male', 3], ['Intermediate Female', 4], ['Junior Male', 5], ['Junior Female', 6],
@@ -104,10 +107,14 @@ const ORDER: { squad: number; station: number }[] = (() => {
 })();
 
 /** How many station confirmations the simulated shoot has reached at this moment. */
+export const DEMO_STEPS = Math.ceil(DEMO_TOTAL_CONFIRMATIONS / DEMO_CONFIRMATIONS_PER_STEP);
+/** Length of one full shoot, final hold included, in seconds. */
+export const DEMO_CYCLE_SECONDS = DEMO_STEPS * DEMO_SECONDS_PER_STEP + DEMO_FINAL_HOLD_SECONDS;
+
 export function demoProgress(nowMs: number, speed = 1): number {
-  const cycle = DEMO_TOTAL_CONFIRMATIONS * DEMO_SECONDS_PER_CONFIRMATION + DEMO_FINAL_HOLD_SECONDS;
-  const t = ((nowMs / 1000) * Math.max(speed, 0.01)) % cycle;
-  return Math.min(DEMO_TOTAL_CONFIRMATIONS, Math.floor(t / DEMO_SECONDS_PER_CONFIRMATION));
+  const t = ((nowMs / 1000) * Math.max(speed, 0.01)) % DEMO_CYCLE_SECONDS;
+  const step = Math.floor(t / DEMO_SECONDS_PER_STEP);
+  return Math.min(DEMO_TOTAL_CONFIRMATIONS, step * DEMO_CONFIRMATIONS_PER_STEP);
 }
 
 /** Standings after the first `done` confirmations. */

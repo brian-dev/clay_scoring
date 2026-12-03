@@ -2,25 +2,30 @@ import { describe, expect, it } from 'vitest';
 import {
   demoProgress,
   demoStandingsAfter,
+  DEMO_CONFIRMATIONS_PER_STEP,
+  DEMO_CYCLE_SECONDS,
   DEMO_FINAL_HOLD_SECONDS,
-  DEMO_SECONDS_PER_CONFIRMATION,
+  DEMO_SECONDS_PER_STEP,
+  DEMO_STEPS,
   DEMO_TOTAL_CONFIRMATIONS,
 } from '../src/board/demoStandings.ts';
 import { diffStandings } from '../src/board/movement.ts';
 
 describe('demo shoot', () => {
-  it('runs on the clock: one confirmation per interval, then holds the final results and restarts', () => {
+  it('runs on the clock: two squads finish a station every 3 seconds, the shoot takes about 2 minutes, then holds and restarts', () => {
     const at = (s: number) => demoProgress(s * 1000);
-    const cycle = DEMO_TOTAL_CONFIRMATIONS * DEMO_SECONDS_PER_CONFIRMATION + DEMO_FINAL_HOLD_SECONDS;
+    const cycle = DEMO_CYCLE_SECONDS;
     const base = Math.ceil(1_800_000_000 / cycle) * cycle; // start of a cycle
     expect(at(base)).toBe(0);
-    expect(at(base + DEMO_SECONDS_PER_CONFIRMATION - 1)).toBe(0);
-    expect(at(base + DEMO_SECONDS_PER_CONFIRMATION)).toBe(1);
-    expect(at(base + cycle - 1)).toBe(DEMO_TOTAL_CONFIRMATIONS); // final hold
+    expect(at(base + DEMO_SECONDS_PER_STEP - 1)).toBe(0);
+    expect(at(base + DEMO_SECONDS_PER_STEP)).toBe(DEMO_CONFIRMATIONS_PER_STEP);
+    expect(at(base + cycle - DEMO_FINAL_HOLD_SECONDS)).toBe(DEMO_TOTAL_CONFIRMATIONS); // final hold begins
+    expect(at(base + cycle - 1)).toBe(DEMO_TOTAL_CONFIRMATIONS);
     expect(at(base + cycle)).toBe(0); // starts again
-    // About 3 seconds between changes: easy to follow without waiting around.
-    expect(DEMO_SECONDS_PER_CONFIRMATION).toBe(3);
-    expect(DEMO_TOTAL_CONFIRMATIONS * DEMO_SECONDS_PER_CONFIRMATION).toBeGreaterThanOrEqual(3 * 60);
+    expect(DEMO_SECONDS_PER_STEP).toBe(3);
+    const shoot = DEMO_STEPS * DEMO_SECONDS_PER_STEP;
+    expect(shoot).toBeGreaterThanOrEqual(105);
+    expect(shoot).toBeLessThanOrEqual(135);
   });
 
   it('every squad mixes at least three divisions', () => {
