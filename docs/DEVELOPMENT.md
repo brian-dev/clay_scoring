@@ -10,7 +10,7 @@ pnpm dev            # http://localhost:5173
 With no Supabase settings, the app runs entirely in the browser with made-up data:
 
 - **Scoring:** open `/score`, event code `SLAYIN`, scorer PIN `1234` (referee `5678`). Type station codes `station-1`…`station-5` and squad codes `squad-1`, `squad-2`, `squad-3` or `squad-practice`.
-- **Boards:** `/board`, `/tv` and `/me/squad-4` show a simulated shoot running on the real clock: one squad confirms a station about every 20 seconds, a full shoot takes about 27 minutes, the final results hold for 2 minutes, then it starts over. Every screen shows the same moment. Squads mix divisions and teams, so each update moves several divisions and teams.
+- **Boards:** `/board`, `/tv` and `/me/squad-4` show a simulated shoot running on the real clock: one squad confirms a station about every 3 seconds, a full shoot takes about 4 minutes, the final results hold for 1 minute, then it starts over. Demo boards check for changes every second. Every screen shows the same moment. Squads mix divisions and teams, so each update moves several divisions and teams.
 - **Faster previews:** add `?demoSpeed=10` to run the shoot 10× faster, and on the TV `&demoInterval=2000` to refresh every 2 seconds (demo mode only).
 - **Organizers:** `/admin` opens the demo event: settings, stations, divisions, registration import (paste a CSV), squads, and printable squad cards and station signs.
 - **Referee:** sign in at `/score` with PIN `5678`, then open `/referee` to settle disputes raised by scorers.

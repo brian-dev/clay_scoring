@@ -8,7 +8,11 @@ import { demoSquadIdForToken, demoStandings } from './demoStandings.ts';
  * stay inside the free tier. Polls only while the page is visible, and lets the
  * browser revalidate with ETags so unchanged files cost almost nothing.
  */
-export function usePolledJson<T>(url: string | null, intervalMs: number, demo: () => T | null) {
+/** Demo mode reads a local simulation, so it can check every second and show each change right away. */
+const DEMO_POLL_MS = 1_000;
+
+export function usePolledJson<T>(url: string | null, requestedMs: number, demo: () => T | null) {
+  const intervalMs = isDemo ? Math.min(requestedMs, DEMO_POLL_MS) : requestedMs;
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);

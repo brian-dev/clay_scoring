@@ -14,17 +14,17 @@ import {
  * A simulated shoot for demo mode: 32 made-up shooters in 8 squads on a 100-target,
  * 10-station course.
  *
- * It runs on the real clock, like an actual event: one squad confirms one station about
- * every 20 seconds, so each board refresh shows a handful of changes people can follow.
- * A full shoot takes about 27 minutes, holds the final results for 2 minutes, then
- * starts again. Every screen shows the same moment of the shoot.
+ * It runs on the real clock: one squad confirms one station about every 3 seconds,
+ * quick enough to stay lively but slow enough to follow each change. A full shoot
+ * takes about 4 minutes, holds the final results for 1 minute, then starts again.
+ * Every screen shows the same moment of the shoot.
  *
  * Squads mix divisions and teams, so every confirmation moves several divisions and
  * teams at once, and shooters have station-to-station form so leads change hands.
  */
 
-export const DEMO_SECONDS_PER_CONFIRMATION = 20;
-const FINAL_HOLD_SECONDS = 120;
+export const DEMO_SECONDS_PER_CONFIRMATION = 3;
+export const DEMO_FINAL_HOLD_SECONDS = 60;
 
 const DIVISIONS: Division[] = [
   ['Adult Male', 1], ['Adult Female', 2], ['Intermediate Male', 3], ['Intermediate Female', 4], ['Junior Male', 5], ['Junior Female', 6],
@@ -105,7 +105,7 @@ const ORDER: { squad: number; station: number }[] = (() => {
 
 /** How many station confirmations the simulated shoot has reached at this moment. */
 export function demoProgress(nowMs: number, speed = 1): number {
-  const cycle = DEMO_TOTAL_CONFIRMATIONS * DEMO_SECONDS_PER_CONFIRMATION + FINAL_HOLD_SECONDS;
+  const cycle = DEMO_TOTAL_CONFIRMATIONS * DEMO_SECONDS_PER_CONFIRMATION + DEMO_FINAL_HOLD_SECONDS;
   const t = ((nowMs / 1000) * Math.max(speed, 0.01)) % cycle;
   return Math.min(DEMO_TOTAL_CONFIRMATIONS, Math.floor(t / DEMO_SECONDS_PER_CONFIRMATION));
 }

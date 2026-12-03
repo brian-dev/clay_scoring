@@ -12,8 +12,10 @@ const SPONSORS = ((import.meta.env.VITE_SPONSORS as string | undefined) ?? '')
   .map((s) => s.trim())
   .filter(Boolean);
 
-const HIGHLIGHT_MS = 8_000;
-const LEADER_MS = 7_000;
+// The demo changes every few seconds, so its effects fade sooner and don't pile up.
+const HIGHLIGHT_MS = isDemo ? 2_600 : 8_000;
+const LEADER_MS = isDemo ? 2_800 : 7_000;
+const FLASH_MS = isDemo ? 2_400 : 4_000;
 const MAX_TICKER = 8;
 
 const shortDiv = (d: string | null) => (d ?? '').replace('Intermediate', 'Intermed.').replace(' Male', ' M').replace(' Female', ' F');
@@ -59,7 +61,7 @@ export function TvPage() {
   }, [leader]);
   useEffect(() => {
     if (!flashDivs.size) return;
-    const t = setTimeout(() => setFlashDivs(new Set()), 4_000);
+    const t = setTimeout(() => setFlashDivs(new Set()), FLASH_MS);
     return () => clearTimeout(t);
   }, [flashDivs]);
 

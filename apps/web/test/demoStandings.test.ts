@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   demoProgress,
   demoStandingsAfter,
+  DEMO_FINAL_HOLD_SECONDS,
   DEMO_SECONDS_PER_CONFIRMATION,
   DEMO_TOTAL_CONFIRMATIONS,
 } from '../src/board/demoStandings.ts';
@@ -10,14 +11,16 @@ import { diffStandings } from '../src/board/movement.ts';
 describe('demo shoot', () => {
   it('runs on the clock: one confirmation per interval, then holds the final results and restarts', () => {
     const at = (s: number) => demoProgress(s * 1000);
-    const cycle = DEMO_TOTAL_CONFIRMATIONS * DEMO_SECONDS_PER_CONFIRMATION + 120;
+    const cycle = DEMO_TOTAL_CONFIRMATIONS * DEMO_SECONDS_PER_CONFIRMATION + DEMO_FINAL_HOLD_SECONDS;
     const base = Math.ceil(1_800_000_000 / cycle) * cycle; // start of a cycle
     expect(at(base)).toBe(0);
     expect(at(base + DEMO_SECONDS_PER_CONFIRMATION - 1)).toBe(0);
     expect(at(base + DEMO_SECONDS_PER_CONFIRMATION)).toBe(1);
     expect(at(base + cycle - 1)).toBe(DEMO_TOTAL_CONFIRMATIONS); // final hold
     expect(at(base + cycle)).toBe(0); // starts again
-    expect(DEMO_TOTAL_CONFIRMATIONS * DEMO_SECONDS_PER_CONFIRMATION).toBeGreaterThanOrEqual(25 * 60);
+    // About 3 seconds between changes: easy to follow without waiting around.
+    expect(DEMO_SECONDS_PER_CONFIRMATION).toBe(3);
+    expect(DEMO_TOTAL_CONFIRMATIONS * DEMO_SECONDS_PER_CONFIRMATION).toBeGreaterThanOrEqual(3 * 60);
   });
 
   it('every squad mixes at least three divisions', () => {
