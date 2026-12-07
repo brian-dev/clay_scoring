@@ -55,7 +55,8 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
 2. **Stations:** add each station with its target count and presentation (pairs need an even count).
 3. **Divisions:** one click adds the 2026 divisions (Adult, Intermediate 13–18, Junior 12 & under, each male and female).
 4. **Registration:** export the sign-up list as CSV and paste or upload it. Columns are matched automatically; with Age + Gender columns, divisions are assigned for you. Nothing is saved if any row has an error. Minors are always shown as "First L.".
-5. **Squads & printing:** assign start stations, add the practice squad, then print squad cards (4 per page) and station signs (1 per page) with the browser's Print → Save as PDF.
+5. **Clearing a practice run:** Event tab → **Clear scores** (type the event code to confirm). Removes every score, station confirmation and dispute and empties the leaderboards; stations, divisions, shooters, teams and squads stay. Each clear starts a new scoring round: phones pick it up with the next squad card they scan, and taps still queued on a phone from before the clear are dropped instead of counting. Not allowed while results are locked.
+6. **Squads & printing:** assign start stations, add the practice squad, then print squad cards (4 per page) and station signs (1 per page) with the browser's Print → Save as PDF.
 
 ## How the pieces fit
 

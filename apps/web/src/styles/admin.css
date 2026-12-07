@@ -102,3 +102,9 @@ textarea.text.csv { font-family: var(--f-mono); font-size: 0.85rem; resize: vert
 .choice label input { margin-top: 4px; }
 .choice label small { display: block; color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
 .choice p { margin: 0; }
+
+/* Clear scores */
+.danger-zone { border: 1.5px solid var(--miss); }
+.danger-zone .eyebrow { color: var(--miss); }
+.btn-danger { background: var(--miss); color: #fff; border: none; }
+.btn-danger:disabled { opacity: 0.45; cursor: not-allowed; }

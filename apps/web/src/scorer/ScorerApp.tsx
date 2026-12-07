@@ -7,7 +7,7 @@ import { SyncBadge } from '../components/SyncBadge.tsx';
 import { UserFacingError, type SquadInfo, type StaffSession } from '../lib/api.ts';
 import { APP_VERSION, getApi, isDemo } from '../lib/env.ts';
 import { Outbox } from '../lib/outbox.ts';
-import { deviceId, loadDoneSquads, loadSession, loadStation, saveSession, saveStation } from '../lib/session.ts';
+import { adoptScoreRound, deviceId, loadDoneSquads, loadSession, loadStation, saveSession, saveStation } from '../lib/session.ts';
 import { Syncer, type SyncStatus } from '../lib/sync.ts';
 import type { StationInfo } from './stationScoring.ts';
 import { JoinScreen } from './JoinScreen.tsx';
@@ -76,6 +76,7 @@ export function ScorerApp() {
       setError(null);
       try {
         const sq = await api.squadByToken(token);
+        if (session) adoptScoreRound(session.eventId, sq.scoreRound);
         if (!sq.isPractice && loadDoneSquads(station.id).includes(sq.id)) {
           setNotice(`Squad ${sq.number} was already confirmed at this station on this phone. Any change now needs a referee.`);
         }
@@ -86,7 +87,7 @@ export function ScorerApp() {
         setBusy(false);
       }
     },
-    [api, station],
+    [api, station, session],
   );
 
   const badge = useMemo(

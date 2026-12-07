@@ -58,6 +58,8 @@ export interface ScoringState {
   kind: TapKind;
   /** Fixed when the squad starts, so a setting change never reshuffles a squad mid-station. */
   turnOrder?: TurnOrder;
+  /** The event's scoring round when the squad started; stamped on every tap. */
+  round?: number;
   /** `${shooterId}:${targetNo}` -> latest mark */
   marks: Record<string, Mark>;
   /** Index into cells() of the target being scored now. */
@@ -121,8 +123,9 @@ export function initialState(
   squadId: string,
   kind: TapKind = 'official',
   turnOrder: TurnOrder = 'one-at-a-time',
+  round?: number,
 ): ScoringState {
-  return { stationId, squadId, kind, turnOrder, marks: {}, cursor: 0 };
+  return { stationId, squadId, kind, turnOrder, ...(round ? { round } : {}), marks: {}, cursor: 0 };
 }
 
 export const markFor = (state: ScoringState, shooterId: string, targetNo: number): Mark | undefined =>
@@ -171,6 +174,7 @@ export function tap(
     device_id: ctx.deviceId,
     device_ts: (ctx.now?.() ?? new Date()).toISOString(),
     ...(previous ? { supersedes_id: previous.tapId } : {}),
+    ...(state.round ? { round: state.round } : {}),
   };
   const marks = { ...state.marks, [k]: { tapId: id, result } };
   const next = { ...state, marks };

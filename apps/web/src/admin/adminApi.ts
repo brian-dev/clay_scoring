@@ -73,6 +73,12 @@ export interface EventSetup {
   shooterCount: number;
 }
 
+export interface ClearedScores {
+  scores: number;
+  confirmations: number;
+  disputes: number;
+}
+
 export interface StationInput {
   id?: string;
   number: number;
@@ -97,6 +103,11 @@ export interface AdminApi {
   loadSetup(eventId: string): Promise<EventSetup>;
   updateEvent(eventId: string, patch: Partial<Omit<EventSettings, 'id' | 'joinCode'>>): Promise<void>;
   setPins(eventId: string, scorerPin: string, refereePin: string): Promise<void>;
+  /**
+   * Remove every score, station confirmation and dispute for the event, keeping its setup and
+   * registrations. `confirmCode` must be the event code. Refused while results are locked.
+   */
+  clearScores(eventId: string, confirmCode: string): Promise<ClearedScores>;
 
   saveStation(eventId: string, courseId: string, station: StationInput): Promise<void>;
   deleteStation(stationId: string): Promise<void>;

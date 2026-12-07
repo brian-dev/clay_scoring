@@ -44,6 +44,26 @@ export const loadScoring = (stationId: string, squadId: string) => read<ScoringS
 export const saveScoring = (s: ScoringState) => write(scoringKey(s.stationId, s.squadId), s);
 export const clearScoring = (stationId: string, squadId: string) => write(scoringKey(stationId, squadId), null);
 
+/**
+ * After the organizer clears the scores, forget this phone's half-scored squads and
+ * "already confirmed" lists from the earlier round, so the same squads can be scored again.
+ */
+export function adoptScoreRound(eventId: string, round: number | undefined) {
+  if (!round) return;
+  const key = `cs.round.${eventId}`;
+  const known = read<number>(key);
+  if (known !== null && known !== round) {
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (k.startsWith('cs.scoring.') || k.startsWith('cs.done.')) localStorage.removeItem(k);
+      }
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  write(key, round);
+}
+
 /** Squads already confirmed at this station on this phone (to warn about re-scoring). */
 export const loadDoneSquads = (stationId: string) => read<string[]>(`cs.done.${stationId}`) ?? [];
 export const markSquadDone = (stationId: string, squadId: string) =>

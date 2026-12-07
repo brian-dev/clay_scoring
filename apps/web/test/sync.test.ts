@@ -24,6 +24,7 @@ class FakeServer implements Transport {
   calls: string[] = [];
   offline = false;
   rejectTargetsAbove = Infinity;
+  currentRound = 1;
   confirmError: TransportError | null = null;
 
   async recordTaps(taps: TapPayload[]): Promise<TapResult[]> {
@@ -31,6 +32,9 @@ class FakeServer implements Transport {
     if (this.offline) throw new TransportError('Failed to fetch', true);
     return taps.map((t) => {
       if (t.target_no > this.rejectTargetsAbove) return { id: t.id, status: 'rejected', reason: 'target out of range' };
+      if (t.round !== undefined && t.round !== this.currentRound) {
+        return { id: t.id, status: 'rejected', reason: 'scores were cleared by the organizer after this tap was made' };
+      }
       if (this.stored.has(t.id)) return { id: t.id, status: 'duplicate' };
       this.stored.set(t.id, t);
       return { id: t.id, status: 'ok' };
@@ -125,5 +129,23 @@ describe('syncOnce', () => {
     await outbox.add({ kind: 'tap', payload: tap('b') });
     expect(await outbox.prune(-1)).toBe(1);
     expect(await outbox.pendingCount()).toBe(1);
+  });
+
+  it('quietly drops taps from before the organizer cleared the scores', async () => {
+    const outbox = newOutbox();
+    const server = new FakeServer();
+    await outbox.add({ kind: 'tap', payload: { ...tap('old', 1), round: 1 } });
+    server.currentRound = 2; // cleared while the phone was offline
+    await outbox.add({ kind: 'tap', payload: { ...tap('new', 1), round: 2 } });
+    await outbox.add({ kind: 'tap', payload: tap('bad', 99) });
+    server.rejectTargetsAbove = 8;
+
+    const r = await syncOnce(outbox, server);
+    expect(r).toEqual({ sent: 1, rejected: 1, interrupted: false });
+    expect([...server.stored.keys()]).toEqual(['new']);
+    expect(await outbox.pendingCount()).toBe(0);
+    // Only the genuinely bad tap needs a referee; the stale one is not flagged.
+    expect((await outbox.rejected()).map((i) => (i.payload as TapPayload).id)).toEqual(['bad']);
+    expect(await outbox.prune(-1)).toBe(2); // sent + discarded
   });
 });

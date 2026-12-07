@@ -148,3 +148,42 @@ test('switching to alternating while volunteers are already at their stations ta
   await expect(page.locator('.shooter-name')).toHaveText('Gus Holloway');
   await expect(page.locator('.target-label')).toHaveText('Report pair 1 · Target 1 of 2');
 });
+
+test('organizer clears the scores after a practice run; the same squad can be scored again and stale taps are refused', async ({ page }) => {
+  // Practice run: squad 3 scored and confirmed at station 3.
+  await join(page);
+  await typeCode(page, 'station-3');
+  await typeCode(page, 'squad-3');
+  const hit = page.getByRole('button', { name: 'HIT', exact: true });
+  for (let i = 0; i < 16; i++) await hit.click();
+  await page.getByRole('button', { name: 'Show totals to the squad' }).click();
+  await page.getByRole('button', { name: 'Squad confirms' }).click();
+  await expect(page.locator('.sync')).toHaveText('All sent', { timeout: 10_000 });
+
+  // A phone loses signal mid-squad and still has taps queued when the scores are cleared.
+  await typeCode(page, 'squad-1');
+  await page.evaluate(() => ((window as unknown as { __demoOffline: boolean }).__demoOffline = true));
+  await hit.click();
+  await expect(page.locator('.sync')).toContainText('to send');
+
+  await page.goto('/admin/demo-event/event');
+  const clear = page.getByRole('button', { name: 'Clear all scores' });
+  await expect(clear).toBeDisabled();
+  await page.getByLabel(/Type the event code/).fill('slayin');
+  page.once('dialog', (d) => void d.accept());
+  await clear.click();
+  await expect(page.getByText(/Scores cleared: 16 score records, 1 station confirmation and 0 disputes removed/)).toBeVisible();
+
+  // Back on the phone: the old queued tap is quietly dropped (it is practice data), not recorded or flagged...
+  await page.goto('/score');
+  await expect(page.locator('.sync')).toHaveText('All sent', { timeout: 10_000 });
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('cs.demo.scoring') ?? '{"taps":[]}').taps.length);
+  expect(stored).toBe(0);
+  // ...and squad 3 can be scored again from the start, with no "already confirmed" warning.
+  await typeCode(page, 'squad-3');
+  await expect(page.getByText(/already confirmed/)).toHaveCount(0);
+  await expect(page.locator('.shooter-name')).toHaveText('Emma R.');
+  await expect(page.getByText('Report pair 1 · Target 1 of 2')).toBeVisible();
+  await hit.click();
+  await expect(page.locator('.sync')).toHaveText('All sent', { timeout: 10_000 });
+});

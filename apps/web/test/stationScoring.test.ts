@@ -63,6 +63,12 @@ describe('station scoring', () => {
     expect(all[s.cursor]).toMatchObject({ shooterId: 'b', targetNo: 2 });
   });
 
+  it('stamps the scoring round on each tap so taps from before a clear can be refused', () => {
+    const s = initialState('st', 'sq', 'official', 'one-at-a-time', 3);
+    expect(tap(s, all, 'hit', ctx).payload.round).toBe(3);
+    expect(tap(initialState('st', 'sq'), all, 'hit', ctx).payload).not.toHaveProperty('round');
+  });
+
   it('practice squads tag their taps as practice', () => {
     const s = initialState('st', 'sq', 'practice');
     expect(tap(s, all, 'hit', ctx).payload.kind).toBe('practice');

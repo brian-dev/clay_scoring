@@ -19,6 +19,7 @@ Volunteers at each station tap HIT or MISS on their own phones. Scores save on t
 
 - **Only independent scorers' records count.** Shadow (squad-entered) and practice scores never count.
 - **The score log is append-only.** Every tap has a client-generated UUID, so a tap re-sent after a dropped connection is stored once. Corrections are new records that supersede the old one.
+- **Clearing scores keeps the setup.** Organizers can wipe scores, confirmations and disputes after a practice run; taps from before the clear are refused, so an offline phone can't bring them back.
 - **Turn order is an event setting.** One shooter at a time, or two shooters alternating on each pair or single. Either way each target is stored against its shooter, so boards, referees and disputes work the same.
 - **Minors are always "First L." on every public view (phone leaderboards, TV, awards list).
 - **Free tier.** Public screens poll cached standings files; only staff consoles use realtime connections.

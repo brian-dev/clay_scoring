@@ -20,6 +20,8 @@ export interface SquadInfo {
   shooters: RosterShooter[];
   /** The event's turn order, read fresh each time a squad card is scanned. */
   turnOrder?: TurnOrder;
+  /** Goes up each time the organizer clears the scores. */
+  scoreRound?: number;
 }
 
 export interface DisputeView {
@@ -75,6 +77,7 @@ export interface RawSquad {
   number: number;
   is_practice: boolean;
   turn_order?: TurnOrder;
+  score_round?: number;
   shooters: { id: string; first_name: string; last_name: string; is_minor: boolean; shoot_order: number }[];
 }
 
@@ -92,6 +95,7 @@ export const toSquad = (raw: RawSquad): SquadInfo => ({
   number: raw.number,
   isPractice: raw.is_practice,
   ...(raw.turn_order ? { turnOrder: raw.turn_order } : {}),
+  ...(raw.score_round ? { scoreRound: raw.score_round } : {}),
   shooters: [...raw.shooters]
     .sort((a, b) => a.shoot_order - b.shoot_order)
     .map((s) => ({ id: s.id, firstName: s.first_name, lastName: s.last_name, isMinor: s.is_minor })),

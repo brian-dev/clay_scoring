@@ -344,4 +344,60 @@ begin
 end $$;
 reset role;
 
+\echo '--- clearing a shoot''s scores'
+select tests.login('bbbbbbbb-0000-4000-8000-000000000001', true);  -- scorer on SLAYIN
+set role authenticated;
+select tests.expect_error($$select public.clear_event_scores('00000000-0000-4000-8000-000000000001', 'SLAYIN')$$, 'Only an event admin');
+reset role;
+
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);  -- organizer of TEST01
+set role authenticated;
+do $$
+declare
+  v uuid; st text; sq text; ray text; emma text; res jsonb; j jsonb;
+begin
+  select id into v from public.events where join_code = 'TEST01';
+  select id::text into st from public.stations where event_id = v limit 1;
+  select s.id::text into ray from public.shooters s where s.event_id = v and s.first_name = 'Ray';
+  select s.id::text into emma from public.shooters s where s.event_id = v and s.first_name = 'Emma';
+  select m.squad_id::text into sq from public.squad_members m where m.shooter_id = ray::uuid;
+
+  -- a practice run: taps (one stamped with round 1), and a dispute
+  res := public.record_taps(jsonb_build_array(
+    tests.tap(ray, st, sq, 1, 'hit') || '{"round": 1}', tests.tap(ray, st, sq, 2, 'miss'), tests.tap(emma, st, sq, 1, 'hit')));
+  perform tests.assert(tests.statuses(res) = 'ok,ok,ok', 'practice taps recorded');
+  perform public.raise_dispute(sq::uuid, st::uuid, emma::uuid, 'practice');
+  perform tests.assert((select count(*) from public.disputes where event_id = v) = 1, 'practice dispute recorded');
+
+  perform tests.expect_error(format($f$select public.clear_event_scores(%L, 'WRONG')$f$, v), 'Type the event code');
+  perform tests.assert((select count(*) from public.score_events where event_id = v) = 3, 'nothing cleared without the event code');
+
+  update public.events set status = 'locked' where id = v;
+  perform tests.expect_error(format($f$select public.clear_event_scores(%L, 'TEST01')$f$, v), 'Results are locked');
+  update public.events set status = 'live' where id = v;
+
+  res := public.clear_event_scores(v, ' test01 ');
+  perform tests.assert((res ->> 'scores')::int = 3 and (res ->> 'disputes')::int = 1 and (res ->> 'round')::int = 2,
+    'clear reports what it removed and the new round');
+  perform tests.assert(not exists (select 1 from public.score_events where event_id = v), 'score records cleared');
+  perform tests.assert(not exists (select 1 from public.disputes where event_id = v), 'disputes cleared');
+  perform tests.assert(not exists (select 1 from public.station_confirmations where event_id = v), 'confirmations cleared');
+  perform tests.assert((select count(*) from public.shooters where event_id = v) = 4 and exists (select 1 from public.squads where event_id = v)
+    and exists (select 1 from public.stations where event_id = v), 'event setup and registrations are kept');
+  perform tests.assert(exists (select 1 from public.standings_builds where event_id = v and requested_at > now() - interval '1 minute'),
+    'standings are rebuilt after clearing');
+
+  -- a phone that was offline during the practice run sends its old taps later
+  res := public.record_taps(jsonb_build_array(
+    tests.tap(ray, st, sq, 3, 'hit') || '{"round": 1}', tests.tap(ray, st, sq, 3, 'hit') || '{"round": 2}', tests.tap(ray, st, sq, 4, 'hit')));
+  perform tests.assert(tests.statuses(res) = 'rejected,ok,ok', 'taps from before the clear are turned away; new ones count');
+  perform tests.assert(res -> 0 ->> 'reason' like '%cleared by the organizer%', 'the phone is told why');
+
+  j := public.squad_by_token((select qr_token from public.squads where id = sq::uuid));
+  perform tests.assert((j ->> 'score_round')::int = 2, 'squad card scan gives phones the current round');
+end $$;
+reset role;
+select tests.assert(exists (select 1 from public.score_events where event_id = '00000000-0000-4000-8000-000000000001'),
+  'clearing one event leaves other events'' scores alone');
+
 \echo 'ALL DATABASE TESTS PASSED'

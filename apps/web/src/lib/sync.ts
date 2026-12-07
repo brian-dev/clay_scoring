@@ -39,6 +39,9 @@ export interface SyncResult {
   interrupted: boolean;
 }
 
+/** The server refuses taps made before the organizer cleared the scores with this reason. */
+export const isFromClearedRound = (reason: string | undefined) => /cleared by the organizer/i.test(reason ?? '');
+
 /**
  * Sends pending outbox items in creation order.
  * Consecutive taps go in one batch; confirmations and disputes go one at a time, after
@@ -61,6 +64,10 @@ export async function syncOnce(outbox: Outbox, transport: Transport): Promise<Sy
         const updates = batch.map((b) => {
           const r = byId.get((b.payload as TapPayload).id);
           if (!r) return { seq: b.seq, status: 'pending' as const };
+          if (r.status === 'rejected' && isFromClearedRound(r.reason)) {
+            // Practice or test taps from before the organizer cleared the scores: drop quietly.
+            return { seq: b.seq, status: 'discarded' as const, reason: r.reason };
+          }
           if (r.status === 'rejected') {
             rejected++;
             return { seq: b.seq, status: 'rejected' as const, reason: r.reason ?? 'Rejected by the server.' };

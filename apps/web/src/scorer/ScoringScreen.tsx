@@ -39,7 +39,7 @@ export function ScoringScreen({
     // The squad card carries the event's current turn order; a squad already in progress keeps its own.
     const fresh = squad.turnOrder ?? station.turnOrder ?? 'one-at-a-time';
     const saved = loadScoring(station.id, squad.id);
-    if (!saved) return initialState(station.id, squad.id, squad.isPractice ? 'practice' : 'official', fresh);
+    if (!saved) return initialState(station.id, squad.id, squad.isPractice ? 'practice' : 'official', fresh, squad.scoreRound);
     const resumed = { ...saved, turnOrder: saved.turnOrder ?? fresh };
     // Resume at the first target still to score.
     const first = nextUnscored(resumed, cells(squad.shooters, station, resumed.turnOrder));

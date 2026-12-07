@@ -9,6 +9,8 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
   const [ev, setEv] = useState<EventSettings>(setup.event);
   const [pins, setPins] = useState({ scorer: '', referee: '' });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [clearCode, setClearCode] = useState('');
+  const [clearing, setClearing] = useState(false);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -32,6 +34,28 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
       setMsg({ ok: true, text: 'PINs changed. Tell your volunteers the new PINs.' });
     } catch (err) {
       setMsg({ ok: false, text: errText(err) });
+    }
+  };
+
+  const clearScores = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!confirm(`Clear every score, station confirmation and dispute for ${setup.event.name}? This can't be undone.`)) return;
+    setClearing(true);
+    try {
+      const r = await api.clearScores(ev.id, clearCode);
+      setClearCode('');
+      await onChange();
+      const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+      setMsg({
+        ok: true,
+        text: `Scores cleared: ${n(r.scores, 'score record', 'score records')}, ${n(r.confirmations, 'station confirmation', 'station confirmations')} and ${n(r.disputes, 'dispute', 'disputes')} removed. Leaderboards empty out within a minute. Stations, squads and registrations are unchanged.`,
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setMsg({ ok: false, text: errText(err) });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -134,6 +158,31 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
           <label className="field"><span>New referee PIN</span><input className="text" value={pins.referee} onChange={(e) => setPins({ ...pins, referee: e.target.value })} inputMode="numeric" pattern="[0-9]{4,8}" required /></label>
         </div>
         <button className="btn btn-ink">Change PINs</button>
+      </form>
+
+      <form className="card stack danger-zone" onSubmit={clearScores} aria-label="Clear scores">
+        <span className="eyebrow">Clear scores</span>
+        <p className="small" style={{ margin: 0 }}>
+          Use after a practice run or a test. Removes <b>every score, station confirmation and dispute</b> for this event and empties the
+          leaderboards. Stations, divisions, shooters, teams and squads stay as they are.
+        </p>
+        <p className="muted small" style={{ margin: 0 }}>
+          Volunteers don't need to rejoin. Their phones start fresh with the next squad card they scan, and any old taps still waiting on a
+          phone are turned away.
+        </p>
+        {setup.event.status === 'locked' ? (
+          <p className="muted small" style={{ margin: 0 }}>Results are locked. Set the status to <b>Setting up</b> or <b>Live</b> first.</p>
+        ) : (
+          <>
+            <label className="field">
+              <span>Type the event code <b className="mono">{setup.event.joinCode}</b> to confirm</span>
+              <input className="text mono" value={clearCode} onChange={(e) => setClearCode(e.target.value)} autoComplete="off" autoCapitalize="characters" />
+            </label>
+            <button className="btn btn-danger" disabled={clearing || clearCode.trim().toUpperCase() !== setup.event.joinCode}>
+              {clearing ? 'Clearing…' : 'Clear all scores'}
+            </button>
+          </>
+        )}
       </form>
     </div>
   );

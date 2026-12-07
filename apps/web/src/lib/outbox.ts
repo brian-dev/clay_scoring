@@ -27,6 +27,8 @@ export interface TapPayload {
   supersedes_id?: string;
   /** Required when a referee corrects a confirmed or disputed station. */
   reason?: string;
+  /** The event's scoring round when the squad was scanned; taps from before a clear are refused. */
+  round?: number;
 }
 
 export interface ConfirmPayload {
@@ -47,7 +49,8 @@ export type OutboxItem =
   | { seq?: number; kind: 'dispute'; payload: DisputePayload; status: ItemStatus; reason?: string; createdAt: number };
 
 /** pending: not yet accepted by the server. sent: stored. rejected: the server refused it (shown to the scorer). */
-export type ItemStatus = 'pending' | 'sent' | 'rejected';
+/** "discarded": refused only because the organizer cleared the scores after it was tapped. */
+export type ItemStatus = 'pending' | 'sent' | 'rejected' | 'discarded';
 
 interface OutboxDB extends DBSchema {
   items: {
@@ -127,14 +130,14 @@ export class Outbox {
     this.emit();
   }
 
-  /** Drop sent items older than maxAgeMs (default one day). Pending/rejected items are never pruned. */
+  /** Drop sent and discarded items older than maxAgeMs (default one day). Pending/rejected items are never pruned. */
   async prune(maxAgeMs = 24 * 60 * 60 * 1000): Promise<number> {
     const db = await this.dbp;
     const cutoff = Date.now() - maxAgeMs;
     const tx = db.transaction('items', 'readwrite');
     let removed = 0;
     for (const item of await tx.store.getAll()) {
-      if (item.status === 'sent' && item.createdAt < cutoff) {
+      if ((item.status === 'sent' || item.status === 'discarded') && item.createdAt < cutoff) {
         await tx.store.delete(item.seq);
         removed++;
       }

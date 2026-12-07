@@ -8,6 +8,7 @@ import {
   type ImportResult,
 } from './adminApi.ts';
 import { DIVISION_PRESET } from './registration.ts';
+import { clearDemoScoring } from '../lib/demoApi.ts';
 
 /**
  * Demo-mode admin backend: an in-browser copy of the event, saved in localStorage so
@@ -38,6 +39,8 @@ interface DemoState {
   shooters: DemoShooter[];
   squads: DemoSquad[];
   seq: number;
+  /** Goes up each time the scores are cleared. */
+  scoreRound?: number;
 }
 
 const KEY = 'cs.demo.admin';
@@ -164,6 +167,15 @@ export function createDemoAdminApi(): AdminApi {
     async setPins(_e, scorer, referee) {
       if (!/^\d{4,8}$/.test(scorer) || !/^\d{4,8}$/.test(referee)) throw new AdminError('PINs must be 4 to 8 digits.');
       if (scorer === referee) throw new AdminError('The scorer and referee PINs must differ.');
+    },
+
+    async clearScores(_eventId, confirmCode) {
+      if (state.event.status === 'locked') throw new AdminError('Results are locked. Change the event status before clearing scores.');
+      if (confirmCode.trim().toUpperCase() !== state.event.joinCode) throw new AdminError('Type the event code to confirm.');
+      const cleared = clearDemoScoring();
+      state.scoreRound = (state.scoreRound ?? 1) + 1;
+      save();
+      return cleared;
     },
 
     async saveStation(_e, _c, s) {

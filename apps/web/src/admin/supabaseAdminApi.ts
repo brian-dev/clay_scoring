@@ -159,6 +159,11 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       must(await db.rpc('set_event_pins', { p_event: eventId, p_scorer_pin: scorerPin, p_referee_pin: refereePin }));
     },
 
+    async clearScores(eventId, confirmCode) {
+      const r = must(await db.rpc('clear_event_scores', { p_event_id: eventId, p_confirm_code: confirmCode })) as Row;
+      return { scores: Number(r.scores), confirmations: Number(r.confirmations), disputes: Number(r.disputes) };
+    },
+
     async saveStation(eventId, courseId, s) {
       const row = { event_id: eventId, course_id: courseId, number: s.number, name: s.name, target_count: s.targetCount };
       const saved = s.id

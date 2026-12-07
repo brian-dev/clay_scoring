@@ -59,25 +59,45 @@ interface DemoStore {
 
 const STORE_KEY = 'cs.demo.scoring';
 
-/** The turn order set on the demo admin screen in this browser (one at a time until changed). */
-function demoTurnOrder(): TurnOrder {
+/** Settings from the demo admin screen in this browser. */
+function demoAdmin(): { event?: { turnOrder?: TurnOrder }; scoreRound?: number } | null {
   try {
-    const admin = JSON.parse(localStorage.getItem('cs.demo.admin') ?? 'null') as { event?: { turnOrder?: TurnOrder } } | null;
-    return admin?.event?.turnOrder === 'alternating-pairs' ? 'alternating-pairs' : 'one-at-a-time';
+    return JSON.parse(localStorage.getItem('cs.demo.admin') ?? 'null');
   } catch {
-    return 'one-at-a-time';
+    return null;
   }
+}
+/** One shooter at a time until changed on the demo admin screen. */
+const demoTurnOrder = (): TurnOrder => (demoAdmin()?.event?.turnOrder === 'alternating-pairs' ? 'alternating-pairs' : 'one-at-a-time');
+/** Goes up each time the demo admin clears the scores. */
+const demoScoreRound = (): number => demoAdmin()?.scoreRound ?? 1;
+
+function readStore(): DemoStore {
+  try {
+    return JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null') ?? { taps: [], confirmed: [], disputes: [] };
+  } catch {
+    return { taps: [], confirmed: [], disputes: [] };
+  }
+}
+
+/** Demo admin "Clear scores": empties the demo scoring store and reports what was removed. */
+export function clearDemoScoring() {
+  const s = readStore();
+  try {
+    localStorage.removeItem(STORE_KEY);
+  } catch {
+    /* nothing stored */
+  }
+  return { scores: s.taps.length, confirmations: s.confirmed.length, disputes: s.disputes.length };
 }
 
 /** Demo "server": keeps taps, confirmations and disputes in localStorage so the referee page can see them. */
 class DemoServer implements Transport {
-  store: DemoStore;
-  constructor() {
-    try {
-      this.store = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null') ?? { taps: [], confirmed: [], disputes: [] };
-    } catch {
-      this.store = { taps: [], confirmed: [], disputes: [] };
-    }
+  store: DemoStore = readStore();
+  /** Re-read before each call: the demo admin may have cleared the scores in this browser. */
+  load() {
+    this.store = readStore();
+    return this;
   }
   private save() {
     try {
@@ -99,8 +119,13 @@ class DemoServer implements Transport {
   }
   async recordTaps(taps: TapPayload[]): Promise<TapResult[]> {
     await this.latency();
+    this.load();
+    const round = demoScoreRound();
     const results = taps.map((t): TapResult => {
       if (this.store.taps.some((x) => x.id === t.id)) return { id: t.id, status: 'duplicate' };
+      if (t.round !== undefined && t.round !== round) {
+        return { id: t.id, status: 'rejected', reason: 'scores were cleared by the organizer after this tap was made' };
+      }
       if (t.kind === 'official' && this.locked(t.squad_id, t.station_id) && !(t.supersedes_id && t.reason)) {
         return { id: t.id, status: 'rejected', reason: 'station already confirmed; a referee correction with a reason is required' };
       }
@@ -112,11 +137,13 @@ class DemoServer implements Transport {
   }
   async confirmStation(p: ConfirmPayload) {
     await this.latency();
+    this.load();
     this.store.confirmed.push(`${p.squad_id}|${p.station_id}`);
     this.save();
   }
   async raiseDispute(p: DisputePayload) {
     await this.latency();
+    this.load();
     this.store.disputes.push({
       id: `dp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       squadId: p.squad_id,
@@ -129,7 +156,7 @@ class DemoServer implements Transport {
     this.save();
   }
   scores(shooterId: string, stationId: string): TargetScore[] {
-    const mine = this.store.taps.filter((t) => t.shooter_id === shooterId && t.station_id === stationId && t.kind === 'official');
+    const mine = this.load().store.taps.filter((t) => t.shooter_id === shooterId && t.station_id === stationId && t.kind === 'official');
     const superseded = new Set(mine.map((t) => t.supersedes_id).filter(Boolean));
     const byTarget = new Map<number, TargetScore>();
     for (const t of mine) if (!superseded.has(t.id)) byTarget.set(t.target_no, { targetNo: t.target_no, result: t.result, recordId: t.id });
@@ -166,10 +193,10 @@ export function createDemoApi(): ScoringApi {
     async squadByToken(token) {
       const sq = squads[token];
       if (!sq) throw new UserFacingError('Unknown squad card.');
-      return { ...sq, turnOrder: demoTurnOrder() };
+      return { ...sq, turnOrder: demoTurnOrder(), scoreRound: demoScoreRound() };
     },
     async listDisputes(): Promise<DisputeView[]> {
-      return server.store.disputes
+      return server.load().store.disputes
         .filter((d) => !d.resolved)
         .map((d) => {
           const st = stationById(d.stationId);
@@ -188,7 +215,7 @@ export function createDemoApi(): ScoringApi {
     },
     async resolveDispute(disputeId, _resolution, reason) {
       if (!reason.trim()) throw new UserFacingError('Choose upheld or changed and give a reason.');
-      const d = server.store.disputes.find((x) => x.id === disputeId);
+      const d = server.load().store.disputes.find((x) => x.id === disputeId);
       if (!d || d.resolved) throw new UserFacingError('This dispute is already settled.');
       d.resolved = true;
       localStorage.setItem('cs.demo.scoring', JSON.stringify(server.store));
