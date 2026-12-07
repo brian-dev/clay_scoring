@@ -14,7 +14,7 @@ With no Supabase settings, the app runs entirely in the browser with made-up dat
 - **Faster previews:** add `?demoSpeed=10` to run the shoot 10× faster, and on the TV `&demoInterval=2000` to refresh every 2 seconds (demo mode only).
 - **Organizers:** `/admin` opens the demo event: settings, stations, divisions, registration import (paste a CSV), squads, and printable squad cards and station signs.
 - **Referee:** sign in at `/score` with PIN `5678`, then open `/referee` to settle disputes raised by scorers.
-- **Try alternating pairs:** in `/admin` → Event, choose *Two shooters alternate* and save; the demo scorer in the same browser follows that order the next time you scan a station.
+- **Try alternating pairs:** in `/admin` → Event, choose *Two shooters alternate* and save; the demo scorer in the same browser follows that order from the next squad card you scan.
 - **Rehearse no signal:** in the browser console run `window.__demoOffline = true`, tap some targets, then set it back to `false`.
 
 ## Tests

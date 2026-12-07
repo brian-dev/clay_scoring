@@ -12,7 +12,7 @@ alter table public.events
 grant select (turn_order) on public.events to authenticated;
 grant update (turn_order) on public.events to authenticated;
 
--- Scorer phones learn the turn order when they start a station.
+-- Scorer phones also learn the turn order when they start a station.
 create or replace function public.start_station_session(p_station_token text, p_device_id uuid, p_app_version text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -44,6 +44,30 @@ begin
         select jsonb_agg(jsonb_build_object('ord', p.ord, 'kind', p.kind, 'target_count', p.target_count) order by p.ord)
         from public.presentations p where p.station_id = v_station.id), '[]'::jsonb)
     )
+  );
+end;
+$$;
+
+-- Volunteers scan their station once and keep it all day, so each squad card scan also
+-- carries the event's current turn order.
+create or replace function public.squad_by_token(p_squad_token text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_squad public.squads;
+begin
+  select * into v_squad from public.squads q where q.qr_token = p_squad_token;
+  if v_squad.id is null or not public.is_staff(v_squad.event_id) then
+    raise exception 'Unknown squad card.' using errcode = '22023';
+  end if;
+  return jsonb_build_object(
+    'id', v_squad.id, 'number', v_squad.number, 'is_practice', v_squad.is_practice,
+    'turn_order', (select e.turn_order from public.events e where e.id = v_squad.event_id),
+    'shooters', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', sh.id, 'first_name', sh.first_name, 'last_name', sh.last_name,
+        'is_minor', sh.is_minor, 'shoot_order', m.shoot_order) order by m.shoot_order)
+      from public.squad_members m join public.shooters sh on sh.id = m.shooter_id
+      where m.squad_id = v_squad.id), '[]'::jsonb)
   );
 end;
 $$;

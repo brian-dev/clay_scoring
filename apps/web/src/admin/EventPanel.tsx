@@ -90,7 +90,7 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
               <small>Shooters 1 &amp; 2, 3 &amp; 4… in each squad's shooting order take turns on each pair or single. With an odd number, the last shooter shoots alone.</small>
             </span>
           </label>
-          <p className="muted small">Scorer phones pick this up when they scan a station. Phones already scoring a squad keep the order they started with.</p>
+          <p className="muted small">Scorer phones pick this up with the next squad card they scan, without rescanning the station. A squad already being scored finishes in the order it started.</p>
         </fieldset>
         <div className="two">
           <label className="field">

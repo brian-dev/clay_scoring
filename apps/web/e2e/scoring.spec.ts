@@ -129,3 +129,22 @@ test('event set to two shooters alternating: the scorer follows the pair turn by
   await page.getByRole('button', { name: 'Squad confirms' }).click();
   await expect(page.locator('.sync')).toHaveText('All sent', { timeout: 10_000 });
 });
+
+test('switching to alternating while volunteers are already at their stations takes effect on the next squad', async ({ page }) => {
+  await join(page);
+  await typeCode(page, 'station-1'); // volunteer set up at the station first
+
+  await page.goto('/admin/demo-event/event');
+  await page.getByLabel('Two shooters alternate').check();
+  await page.getByRole('button', { name: 'Save event' }).click();
+  await expect(page.getByText('Event saved.')).toBeVisible();
+
+  await page.goto('/score'); // same phone, still at station 1, no rescan
+  await typeCode(page, 'squad-3');
+  await expect(page.locator('.score-head .lab')).toHaveText('Pair 1 of 1');
+  const hit = page.getByRole('button', { name: 'HIT', exact: true });
+  await hit.click();
+  await hit.click();
+  await expect(page.locator('.shooter-name')).toHaveText('Gus Holloway');
+  await expect(page.locator('.target-label')).toHaveText('Report pair 1 · Target 1 of 2');
+});

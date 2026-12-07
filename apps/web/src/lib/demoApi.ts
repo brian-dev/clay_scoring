@@ -166,7 +166,7 @@ export function createDemoApi(): ScoringApi {
     async squadByToken(token) {
       const sq = squads[token];
       if (!sq) throw new UserFacingError('Unknown squad card.');
-      return sq;
+      return { ...sq, turnOrder: demoTurnOrder() };
     },
     async listDisputes(): Promise<DisputeView[]> {
       return server.store.disputes

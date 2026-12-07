@@ -314,6 +314,9 @@ begin
   update public.events set turn_order = 'alternating-pairs' where id = v;
   j := public.start_station_session(tok, gen_random_uuid());
   perform tests.assert(j ->> 'turn_order' = 'alternating-pairs', 'admin switches the event to alternating pairs and scorers get it');
+  insert into public.squads (event_id, number) values (v, 7);
+  j := public.squad_by_token((select qr_token from public.squads where event_id = v and number = 7));
+  perform tests.assert(j ->> 'turn_order' = 'alternating-pairs', 'each squad card scan carries the current turn order');
 end $$;
 select tests.expect_error($$update public.events set turn_order = 'in-threes' where join_code = 'TEST01'$$, 'invalid input value');
 reset role;

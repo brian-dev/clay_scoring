@@ -9,6 +9,7 @@ import {
   initialState,
   isComplete,
   markFor,
+  nextUnscored,
   select,
   shooterGroups,
   tallies,
@@ -34,14 +35,21 @@ export function ScoringScreen({
   onQueued: () => void;
   onExit: (message: string) => void;
 }) {
-  const order = station.turnOrder ?? 'one-at-a-time';
+  const [state, setState] = useState<ScoringState>(() => {
+    // The squad card carries the event's current turn order; a squad already in progress keeps its own.
+    const fresh = squad.turnOrder ?? station.turnOrder ?? 'one-at-a-time';
+    const saved = loadScoring(station.id, squad.id);
+    if (!saved) return initialState(station.id, squad.id, squad.isPractice ? 'practice' : 'official', fresh);
+    const resumed = { ...saved, turnOrder: saved.turnOrder ?? fresh };
+    // Resume at the first target still to score.
+    const first = nextUnscored(resumed, cells(squad.shooters, station, resumed.turnOrder));
+    return first === -1 ? resumed : { ...resumed, cursor: first };
+  });
+  const order = state.turnOrder ?? 'one-at-a-time';
   const alternating = order === 'alternating-pairs';
   const all = useMemo(() => cells(squad.shooters, station, order), [squad, station, order]);
   const where = useMemo(() => cellIndex(all), [all]);
   const groups = useMemo(() => shooterGroups(squad.shooters.length, order), [squad, order]);
-  const [state, setState] = useState<ScoringState>(
-    () => loadScoring(station.id, squad.id) ?? initialState(station.id, squad.id, squad.isPractice ? 'practice' : 'official'),
-  );
   const [phase, setPhase] = useState<Phase>('scoring');
   const [disputeShooter, setDisputeShooter] = useState<string>('');
   const [disputeNote, setDisputeNote] = useState('');

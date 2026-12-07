@@ -56,6 +56,8 @@ export interface ScoringState {
   stationId: string;
   squadId: string;
   kind: TapKind;
+  /** Fixed when the squad starts, so a setting change never reshuffles a squad mid-station. */
+  turnOrder?: TurnOrder;
   /** `${shooterId}:${targetNo}` -> latest mark */
   marks: Record<string, Mark>;
   /** Index into cells() of the target being scored now. */
@@ -114,8 +116,13 @@ export function cellIndex(all: readonly Cell[]): Map<string, number> {
   return new Map(all.map((c, i) => [key(c.shooterId, c.targetNo), i]));
 }
 
-export function initialState(stationId: string, squadId: string, kind: TapKind = 'official'): ScoringState {
-  return { stationId, squadId, kind, marks: {}, cursor: 0 };
+export function initialState(
+  stationId: string,
+  squadId: string,
+  kind: TapKind = 'official',
+  turnOrder: TurnOrder = 'one-at-a-time',
+): ScoringState {
+  return { stationId, squadId, kind, turnOrder, marks: {}, cursor: 0 };
 }
 
 export const markFor = (state: ScoringState, shooterId: string, targetNo: number): Mark | undefined =>
