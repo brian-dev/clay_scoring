@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cellIndex,
   cells,
   initialState,
   isComplete,
   markFor,
   select,
+  shooterGroups,
   tallies,
   tap,
   targetLabel,
+  turnRanges,
   undo,
   type RosterShooter,
 } from '../src/scorer/stationScoring.ts';
@@ -73,5 +76,72 @@ describe('station scoring', () => {
     expect(targetLabel(station, 1)).toBe('Report pair 1 · Target 1 of 2');
     expect(targetLabel(station, 8)).toBe('Report pair 4 · Target 2 of 2');
     expect(targetLabel({ targetCount: 5, presentations: [] }, 3)).toBe('Target 3 of 5');
+  });
+});
+
+describe('two shooters alternating', () => {
+  const four: RosterShooter[] = ['a', 'b', 'c', 'd'].map((id) => ({ id, firstName: id.toUpperCase(), lastName: 'X', isMinor: false }));
+  const pairs = { targetCount: 8, presentations: [1, 2, 3, 4].map((ord) => ({ ord, kind: 'report_pair' as const, target_count: 2 })) };
+  const seq = (cs: { shooterId: string; targetNo: number }[]) => cs.map((c) => `${c.shooterId}${c.targetNo}`);
+
+  it('pairs take turns on each pair of the station, one pair after the other', () => {
+    const order = cells(four, pairs, 'alternating-pairs');
+    expect(order).toHaveLength(32);
+    expect(seq(order.slice(0, 16))).toEqual([
+      'a1', 'a2', 'b1', 'b2', 'a3', 'a4', 'b3', 'b4', 'a5', 'a6', 'b5', 'b6', 'a7', 'a8', 'b7', 'b8',
+    ]);
+    expect(seq(order.slice(16, 20))).toEqual(['c1', 'c2', 'd1', 'd2']);
+    expect(new Set(order.slice(0, 16).map((c) => c.group))).toEqual(new Set([0]));
+    expect(order[16]!.group).toBe(1);
+  });
+
+  it('one shooter at a time stays the default', () => {
+    expect(seq(cells(four, pairs).slice(0, 9))).toEqual(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'b1']);
+    expect(seq(cells(four, pairs, 'one-at-a-time'))).toEqual(seq(cells(four, 8)));
+  });
+
+  it('alternates on singles one target at a time', () => {
+    const singles = { targetCount: 3, presentations: [1, 2, 3].map((ord) => ({ ord, kind: 'single' as const, target_count: 1 })) };
+    expect(seq(cells(four.slice(0, 2), singles, 'alternating-pairs'))).toEqual(['a1', 'b1', 'a2', 'b2', 'a3', 'b3']);
+  });
+
+  it('with an odd number of shooters, the last one shoots the station alone', () => {
+    const five = [...four, { id: 'e', firstName: 'E', lastName: 'X', isMinor: false }];
+    expect(shooterGroups(5, 'alternating-pairs')).toEqual([[0, 1], [2, 3], [4]]);
+    expect(shooterGroups(3, 'one-at-a-time')).toEqual([[0], [1], [2]]);
+    const order = cells(five, pairs, 'alternating-pairs');
+    expect(seq(order.slice(32))).toEqual(['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8']);
+  });
+
+  it('falls back to pairs of targets when the presentations do not add up', () => {
+    expect(turnRanges({ targetCount: 5, presentations: [] })).toEqual([[1, 2], [3, 4], [5, 5]]);
+    expect(turnRanges(pairs)).toEqual([[1, 2], [3, 4], [5, 6], [7, 8]]);
+  });
+
+  it('records every tap against the right shooter and target, and undo steps back through the turns', () => {
+    const two = four.slice(0, 2);
+    const order = cells(two, pairs, 'alternating-pairs');
+    let s = initialState('st', 'sq');
+    const payloads = (['hit', 'miss', 'hit', 'hit'] as const).map((r) => {
+      const out = tap(s, order, r, ctx);
+      s = out.state;
+      return out.payload;
+    });
+    expect(payloads.map((p) => [p.shooter_id, p.target_no, p.result])).toEqual([
+      ['a', 1, 'hit'], ['a', 2, 'miss'], ['b', 1, 'hit'], ['b', 2, 'hit'],
+    ]);
+    expect(order[s.cursor]).toMatchObject({ shooterId: 'a', targetNo: 3 }); // back to shooter A for pair 2
+    s = undo(s);
+    expect(order[s.cursor]).toMatchObject({ shooterId: 'b', targetNo: 2 });
+    // Tapping a dot finds that target wherever it falls in the turn order.
+    const where = cellIndex(order);
+    s = select(s, order, where.get('a:2')!);
+    const fix = tap(s, order, 'hit', ctx);
+    expect(fix.payload).toMatchObject({ shooter_id: 'a', target_no: 2 });
+    expect(fix.payload.supersedes_id).toBe(payloads[1]!.id);
+    expect(tallies(fix.state, two, 8)).toEqual([
+      { shooterId: 'a', hits: 2, scored: 2 },
+      { shooterId: 'b', hits: 2, scored: 2 },
+    ]);
   });
 });

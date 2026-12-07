@@ -60,7 +60,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
 
     async loadSetup(eventId): Promise<EventSetup> {
       const [ev, courses, stations, presentations, divisions, teams, shooters, squads] = await Promise.all([
-        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, status').eq('id', eventId).single(),
+        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status').eq('id', eventId).single(),
         db.from('courses').select('id').eq('event_id', eventId).limit(1),
         db.from('stations').select('id, number, name, target_count, qr_token').eq('event_id', eventId).order('number'),
         db.from('presentations').select('station_id, kind').order('ord'),
@@ -120,6 +120,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         lewisGroups: e.lewis_groups,
         teamBestN: e.team_best_n,
         adultNameFormat: e.adult_name_format,
+        turnOrder: e.turn_order ?? 'one-at-a-time',
       };
       return {
         event,
@@ -150,6 +151,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       if (patch.lewisGroups !== undefined) row.lewis_groups = patch.lewisGroups;
       if (patch.teamBestN !== undefined) row.team_best_n = patch.teamBestN;
       if (patch.adultNameFormat !== undefined) row.adult_name_format = patch.adultNameFormat;
+      if (patch.turnOrder !== undefined) row.turn_order = patch.turnOrder;
       must(await db.from('events').update(row).eq('id', eventId));
     },
 

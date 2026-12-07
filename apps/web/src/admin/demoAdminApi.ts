@@ -72,7 +72,7 @@ function seed(): DemoState {
   return {
     event: {
       id: 'demo-event', name: "Slayin' Clays Demo", eventDate: '2027-04-10', venue: 'Buck Horn Creek Ranch, McCoy, Texas',
-      joinCode: 'SLAYIN', status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full',
+      joinCode: 'SLAYIN', status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time',
     },
     stations,
     divisions,
@@ -92,6 +92,8 @@ export function createDemoAdminApi(): AdminApi {
   let state: DemoState;
   try {
     state = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? seed();
+    // Saved before turn order existed.
+    state.event.turnOrder ??= 'one-at-a-time';
   } catch {
     state = seed();
   }

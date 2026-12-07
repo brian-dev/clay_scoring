@@ -1,7 +1,7 @@
 import { UserFacingError, type DisputeView, type ScoringApi, type SquadInfo, type TargetScore } from './api.ts';
 import type { ConfirmPayload, DisputePayload, TapPayload } from './outbox.ts';
 import { TransportError, type TapResult, type Transport } from './sync.ts';
-import type { StationInfo } from '../scorer/stationScoring.ts';
+import type { StationInfo, TurnOrder } from '../scorer/stationScoring.ts';
 
 /**
  * Demo mode: runs the whole scoring flow in the browser with no backend, using the
@@ -58,6 +58,16 @@ interface DemoStore {
 }
 
 const STORE_KEY = 'cs.demo.scoring';
+
+/** The turn order set on the demo admin screen in this browser (one at a time until changed). */
+function demoTurnOrder(): TurnOrder {
+  try {
+    const admin = JSON.parse(localStorage.getItem('cs.demo.admin') ?? 'null') as { event?: { turnOrder?: TurnOrder } } | null;
+    return admin?.event?.turnOrder === 'alternating-pairs' ? 'alternating-pairs' : 'one-at-a-time';
+  } catch {
+    return 'one-at-a-time';
+  }
+}
 
 /** Demo "server": keeps taps, confirmations and disputes in localStorage so the referee page can see them. */
 class DemoServer implements Transport {
@@ -151,7 +161,7 @@ export function createDemoApi(): ScoringApi {
     async startStation(token) {
       const st = stations[token];
       if (!st) throw new UserFacingError('Unknown station code.');
-      return st;
+      return { ...st, turnOrder: demoTurnOrder() };
     },
     async squadByToken(token) {
       const sq = squads[token];

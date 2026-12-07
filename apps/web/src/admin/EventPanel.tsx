@@ -15,7 +15,7 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
     try {
       await api.updateEvent(ev.id, {
         name: ev.name, eventDate: ev.eventDate, venue: ev.venue, status: ev.status, tieBreak: ev.tieBreak,
-        lewisGroups: ev.lewisGroups, teamBestN: ev.teamBestN, adultNameFormat: ev.adultNameFormat,
+        lewisGroups: ev.lewisGroups, teamBestN: ev.teamBestN, adultNameFormat: ev.adultNameFormat, turnOrder: ev.turnOrder,
       });
       await onChange();
       setMsg({ ok: true, text: 'Event saved.' });
@@ -77,6 +77,21 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
         <label className="field"><span>Venue</span><input className="text" value={ev.venue ?? ''} onChange={(e) => setEv({ ...ev, venue: e.target.value })} /></label>
 
         <span className="eyebrow" style={{ marginTop: 8 }}>Scoring rules</span>
+        <fieldset className="choice" aria-label="Turn order at each station">
+          <legend>Turn order at each station</legend>
+          <label>
+            <input type="radio" name="turnOrder" checked={ev.turnOrder === 'one-at-a-time'} onChange={() => setEv({ ...ev, turnOrder: 'one-at-a-time' })} />
+            <span><b>One shooter at a time</b><small>Each shooter shoots the whole station, then the next shooter steps up.</small></span>
+          </label>
+          <label>
+            <input type="radio" name="turnOrder" checked={ev.turnOrder === 'alternating-pairs'} onChange={() => setEv({ ...ev, turnOrder: 'alternating-pairs' })} />
+            <span>
+              <b>Two shooters alternate</b>
+              <small>Shooters 1 &amp; 2, 3 &amp; 4… in each squad's shooting order take turns on each pair or single. With an odd number, the last shooter shoots alone.</small>
+            </span>
+          </label>
+          <p className="muted small">Scorer phones pick this up when they scan a station. Phones already scoring a squad keep the order they started with.</p>
+        </fieldset>
         <div className="two">
           <label className="field">
             <span>Tie-break</span>

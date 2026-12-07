@@ -117,6 +117,7 @@ begin
   j := public.start_station_session('station-1', 'cccccccc-0000-4000-8000-000000000001', 'test-1.0');
   perform tests.assert((j -> 'station' ->> 'target_count')::int = 8, 'station session returns target count');
   perform tests.assert(jsonb_array_length(j -> 'station' -> 'presentations') = 4, 'station session returns presentations');
+  perform tests.assert(j ->> 'turn_order' = 'one-at-a-time', 'station session returns the event turn order');
   j := public.squad_by_token('squad-1');
   perform tests.assert(jsonb_array_length(j -> 'shooters') = 4, 'squad card returns the roster in order');
   perform tests.assert((j -> 'shooters' -> 0 ->> 'first_name') = 'Ray', 'first shooter in shooting order');
@@ -299,6 +300,30 @@ select tests.expect_error($$select public.set_event_pins('00000000-0000-4000-800
 select tests.assert(public.open_disputes('00000000-0000-4000-8000-000000000001') is null, 'scorers cannot list the dispute queue');
 select tests.expect_error($$select public.shooter_station_scores('00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-0000000005a1')$$, 'Only a referee');
 do $$ begin perform public.raise_dispute('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000005a1', '00000000-0000-4000-8000-000000000102', 'Second look please'); end $$;
+reset role;
+
+\echo '--- turn order is an event setting'
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
+set role authenticated;
+do $$
+declare v uuid; tok text; j jsonb;
+begin
+  select id into v from public.events where join_code = 'TEST01';
+  select qr_token into tok from public.stations where event_id = v limit 1;
+  perform tests.assert((select turn_order from public.events where id = v) = 'one-at-a-time', 'new events score one shooter at a time');
+  update public.events set turn_order = 'alternating-pairs' where id = v;
+  j := public.start_station_session(tok, gen_random_uuid());
+  perform tests.assert(j ->> 'turn_order' = 'alternating-pairs', 'admin switches the event to alternating pairs and scorers get it');
+end $$;
+select tests.expect_error($$update public.events set turn_order = 'in-threes' where join_code = 'TEST01'$$, 'invalid input value');
+reset role;
+
+select tests.login('bbbbbbbb-0000-4000-8000-000000000001', true);  -- scorer on SLAYIN
+set role authenticated;
+update public.events set turn_order = 'alternating-pairs' where id = '00000000-0000-4000-8000-000000000001';
+select tests.assert(
+  (select turn_order from public.events where id = '00000000-0000-4000-8000-000000000001') = 'one-at-a-time',
+  'scorers cannot change the turn order');
 reset role;
 
 \echo '--- referee views'

@@ -1,14 +1,16 @@
 import { displayName } from '@slayin/core';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { SquadInfo } from '../lib/api.ts';
 import type { Outbox } from '../lib/outbox.ts';
 import { clearScoring, deviceId, loadScoring, markSquadDone, saveScoring } from '../lib/session.ts';
 import {
+  cellIndex,
   cells,
   initialState,
   isComplete,
   markFor,
   select,
+  shooterGroups,
   tallies,
   tap,
   targetLabel,
@@ -32,7 +34,11 @@ export function ScoringScreen({
   onQueued: () => void;
   onExit: (message: string) => void;
 }) {
-  const all = useMemo(() => cells(squad.shooters, station.targetCount), [squad, station]);
+  const order = station.turnOrder ?? 'one-at-a-time';
+  const alternating = order === 'alternating-pairs';
+  const all = useMemo(() => cells(squad.shooters, station, order), [squad, station, order]);
+  const where = useMemo(() => cellIndex(all), [all]);
+  const groups = useMemo(() => shooterGroups(squad.shooters.length, order), [squad, order]);
   const [state, setState] = useState<ScoringState>(
     () => loadScoring(station.id, squad.id) ?? initialState(station.id, squad.id, squad.isPractice ? 'practice' : 'official'),
   );
@@ -45,6 +51,13 @@ export function ScoringScreen({
   const complete = isComplete(state, all);
   const current = all[state.cursor]!;
   const shooter = squad.shooters[current.shooterIndex]!;
+  const group = groups[current.group]!;
+  // In alternating mode, name who shoots after this turn so the scorer can see the hand-off coming.
+  const upNext = (() => {
+    if (!alternating || complete) return null;
+    const next = all.slice(state.cursor + 1).find((c) => c.shooterIndex !== current.shooterIndex && !markFor(state, c.shooterId, c.targetNo));
+    return next ? squad.shooters[next.shooterIndex]! : null;
+  })();
   const totals = tallies(state, squad.shooters, station.targetCount);
   const name = (id: string) => {
     const s = squad.shooters.find((x) => x.id === id)!;
@@ -136,7 +149,13 @@ export function ScoringScreen({
       <div className="card stack">
         <div className="score-head">
           <span className="eyebrow">Squad {squad.number}{squad.isPractice ? ' · Practice' : ''}</span>
-          <span className="lab muted">Shooter {current.shooterIndex + 1} of {squad.shooters.length}</span>
+          <span className="lab muted">
+            {alternating
+              ? group.length > 1
+                ? `Pair ${current.group + 1} of ${groups.length}`
+                : `Shooting alone · ${current.group + 1} of ${groups.length}`
+              : `Shooter ${current.shooterIndex + 1} of ${squad.shooters.length}`}
+          </span>
         </div>
         {complete ? (
           <>
@@ -147,6 +166,7 @@ export function ScoringScreen({
           <>
             <p className="shooter-name">{displayName(shooter)}</p>
             <p className="target-label">{targetLabel(station, current.targetNo)}</p>
+            {upNext && <p className="up-next">Next turn: {displayName(upNext)}</p>}
             <div className="hm">
               <button className="hit" onClick={() => void record('hit')}>HIT</button>
               <button className="miss" onClick={() => void record('miss')}>MISS</button>
@@ -159,32 +179,41 @@ export function ScoringScreen({
       </div>
 
       <div className="card grid" aria-label="Scores at this station">
-        {squad.shooters.map((s, si) => (
-          <div className={`row${si === current.shooterIndex && !complete ? ' current' : ''}`} key={s.id}>
-            <div className="stack" style={{ gap: 4 }}>
-              <span className="nm">{displayName(s)}</span>
-              <div className="dots">
-                {Array.from({ length: station.targetCount }, (_, t) => {
-                  const idx = si * station.targetCount + t;
-                  const m = markFor(state, s.id, t + 1);
-                  const cls = ['dot', m?.result ?? '', idx === state.cursor && !complete ? 'cursor' : ''].join(' ');
-                  return (
-                    <button
-                      key={t}
-                      className={cls}
-                      aria-label={`${displayName(s)} target ${t + 1}: ${m?.result ?? 'not scored'}`}
-                      onClick={() => setState(select(state, all, idx))}
-                    >
-                      {t + 1}
-                    </button>
-                  );
-                })}
+        {squad.shooters.map((s, si) => {
+          const gi = groups.findIndex((g) => g[0] === si);
+          const rowCls = ['row', si === current.shooterIndex && !complete ? 'current' : '', alternating && group.includes(si) && !complete ? 'on-stand' : '']
+            .filter(Boolean)
+            .join(' ');
+          return (
+            <Fragment key={s.id}>
+              {alternating && gi >= 0 && <span className="pair-lab">{groups[gi]!.length > 1 ? `Pair ${gi + 1}` : 'Shoots alone'}</span>}
+              <div className={rowCls}>
+                <div className="stack" style={{ gap: 4 }}>
+                  <span className="nm">{displayName(s)}</span>
+                  <div className="dots">
+                    {Array.from({ length: station.targetCount }, (_, t) => {
+                      const idx = where.get(`${s.id}:${t + 1}`) ?? 0;
+                      const m = markFor(state, s.id, t + 1);
+                      const cls = ['dot', m?.result ?? '', idx === state.cursor && !complete ? 'cursor' : ''].join(' ');
+                      return (
+                        <button
+                          key={t}
+                          className={cls}
+                          aria-label={`${displayName(s)} target ${t + 1}: ${m?.result ?? 'not scored'}`}
+                          onClick={() => setState(select(state, all, idx))}
+                        >
+                          {t + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <span />
+                <span className="tally">{totals[si]!.hits}</span>
               </div>
-            </div>
-            <span />
-            <span className="tally">{totals[si]!.hits}</span>
-          </div>
-        ))}
+            </Fragment>
+          );
+        })}
         <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>Tap any numbered dot to re-score that target.</p>
       </div>
 

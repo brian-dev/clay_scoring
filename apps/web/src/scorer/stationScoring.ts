@@ -2,9 +2,19 @@ import type { Result, TapKind, TapPayload } from '../lib/outbox.ts';
 
 /**
  * Pure state for scoring one squad at one station.
- * Each shooter shoots the whole station in turn, so the order is
- * shooter 1 targets 1..n, then shooter 2 targets 1..n, and so on.
+ *
+ * The event decides the turn order:
+ * - one-at-a-time: each shooter shoots the whole station, so the order is
+ *   shooter 1 targets 1..n, then shooter 2 targets 1..n, and so on.
+ * - alternating-pairs: neighbours in the shooting order pair up (1 & 2, 3 & 4, ...)
+ *   and take turns on each presentation: A pair 1, B pair 1, A pair 2, B pair 2...
+ *   With an odd number of shooters, the last one shoots the station alone.
+ *
+ * Either way every target is still recorded against its shooter and target number,
+ * so only the order the scorer is walked through changes.
  */
+
+export type TurnOrder = 'one-at-a-time' | 'alternating-pairs';
 
 export interface RosterShooter {
   id: string;
@@ -25,12 +35,16 @@ export interface StationInfo {
   name: string;
   targetCount: number;
   presentations: Presentation[];
+  /** Set by the event; missing means one-at-a-time. */
+  turnOrder?: TurnOrder;
 }
 
 export interface Cell {
   shooterIndex: number;
   shooterId: string;
   targetNo: number;
+  /** Which group shoots together: a pair in alternating mode, or one shooter. */
+  group: number;
 }
 
 export interface Mark {
@@ -50,12 +64,54 @@ export interface ScoringState {
 
 const key = (shooterId: string, targetNo: number) => `${shooterId}:${targetNo}`;
 
-export function cells(roster: readonly RosterShooter[], targetCount: number): Cell[] {
+type Layout = Pick<StationInfo, 'targetCount' | 'presentations'>;
+
+/**
+ * One shooter's turn covers one presentation (a single or a pair), as [first, last]
+ * target numbers. If the presentations don't add up to the station's targets, turns
+ * fall back to pairs of targets.
+ */
+export function turnRanges(station: Layout): [number, number][] {
+  const ps = [...station.presentations].sort((a, b) => a.ord - b.ord);
+  const sum = ps.reduce((n, p) => n + p.target_count, 0);
+  const sizes = ps.length && sum === station.targetCount && ps.every((p) => p.target_count > 0)
+    ? ps.map((p) => p.target_count)
+    : Array.from({ length: Math.ceil(station.targetCount / 2) }, (_, i) => Math.min(2, station.targetCount - i * 2));
+  const out: [number, number][] = [];
+  let start = 1;
+  for (const size of sizes) {
+    out.push([start, start + size - 1]);
+    start += size;
+  }
+  return out;
+}
+
+/** Roster positions grouped by who shoots together: pairs when alternating, else one each. */
+export function shooterGroups(count: number, order: TurnOrder = 'one-at-a-time'): number[][] {
+  const size = order === 'alternating-pairs' ? 2 : 1;
+  const out: number[][] = [];
+  for (let i = 0; i < count; i += size) out.push(Array.from({ length: Math.min(size, count - i) }, (_, k) => i + k));
+  return out;
+}
+
+/** Every target at the station, in the order the scorer records them. */
+export function cells(roster: readonly RosterShooter[], station: number | Layout, order: TurnOrder = 'one-at-a-time'): Cell[] {
+  const layout: Layout = typeof station === 'number' ? { targetCount: station, presentations: [] } : station;
+  const ranges = order === 'alternating-pairs' ? turnRanges(layout) : [[1, layout.targetCount] as [number, number]];
   const out: Cell[] = [];
-  roster.forEach((s, shooterIndex) => {
-    for (let t = 1; t <= targetCount; t++) out.push({ shooterIndex, shooterId: s.id, targetNo: t });
+  shooterGroups(roster.length, order).forEach((members, group) => {
+    for (const [first, last] of ranges) {
+      for (const shooterIndex of members) {
+        for (let t = first; t <= last; t++) out.push({ shooterIndex, shooterId: roster[shooterIndex]!.id, targetNo: t, group });
+      }
+    }
   });
   return out;
+}
+
+/** Position in cells() of each shooter's target, for jumping to a dot. */
+export function cellIndex(all: readonly Cell[]): Map<string, number> {
+  return new Map(all.map((c, i) => [key(c.shooterId, c.targetNo), i]));
 }
 
 export function initialState(stationId: string, squadId: string, kind: TapKind = 'official'): ScoringState {

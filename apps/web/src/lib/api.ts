@@ -1,5 +1,5 @@
 import type { Transport } from './sync.ts';
-import type { Presentation, RosterShooter, StationInfo } from '../scorer/stationScoring.ts';
+import type { Presentation, RosterShooter, StationInfo, TurnOrder } from '../scorer/stationScoring.ts';
 
 /** What the scoring screens need from the backend. Implemented for Supabase and for demo mode. */
 
@@ -64,6 +64,8 @@ export class UserFacingError extends Error {
 // Raw shapes returned by the database RPCs.
 export interface RawStation {
   event_id: string;
+  /** Older servers don't send it; that means one shooter at a time. */
+  turn_order?: TurnOrder;
   station: { id: string; number: number; name: string; target_count: number; presentations: Presentation[] };
 }
 export interface RawSquad {
@@ -79,6 +81,7 @@ export const toStation = (raw: RawStation): StationInfo => ({
   name: raw.station.name,
   targetCount: raw.station.target_count,
   presentations: raw.station.presentations ?? [],
+  turnOrder: raw.turn_order ?? 'one-at-a-time',
 });
 
 export const toSquad = (raw: RawSquad): SquadInfo => ({

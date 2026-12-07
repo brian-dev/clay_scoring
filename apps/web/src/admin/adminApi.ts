@@ -4,6 +4,8 @@ import type { ImportRow } from './registration.ts';
 
 export type TieBreak = 'countback' | 'shoot-off';
 export type AdultNameFormat = 'full' | 'initial-last';
+/** How shooters take turns at each station. */
+export type TurnOrder = 'one-at-a-time' | 'alternating-pairs';
 export type PresentationKind = 'single' | 'report_pair' | 'true_pair' | 'following_pair';
 
 export interface EventSummary {
@@ -20,6 +22,7 @@ export interface EventSettings extends EventSummary {
   lewisGroups: number | null;
   teamBestN: number | null;
   adultNameFormat: AdultNameFormat;
+  turnOrder: TurnOrder;
 }
 
 export interface AdminStation {

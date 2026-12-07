@@ -14,6 +14,7 @@ With no Supabase settings, the app runs entirely in the browser with made-up dat
 - **Faster previews:** add `?demoSpeed=10` to run the shoot 10× faster, and on the TV `&demoInterval=2000` to refresh every 2 seconds (demo mode only).
 - **Organizers:** `/admin` opens the demo event: settings, stations, divisions, registration import (paste a CSV), squads, and printable squad cards and station signs.
 - **Referee:** sign in at `/score` with PIN `5678`, then open `/referee` to settle disputes raised by scorers.
+- **Try alternating pairs:** in `/admin` → Event, choose *Two shooters alternate* and save; the demo scorer in the same browser follows that order the next time you scan a station.
 - **Rehearse no signal:** in the browser console run `window.__demoOffline = true`, tap some targets, then set it back to `false`.
 
 ## Tests
@@ -50,7 +51,7 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
 
 ## Event setup (organizers)
 
-1. Create an organizer account at `/admin` and create the event (name, event code, scorer and referee PINs).
+1. Create an organizer account at `/admin` and create the event (name, event code, scorer and referee PINs). Under **Scoring rules**, pick the **turn order at each station**: *one shooter at a time* (each shooter shoots the whole station) or *two shooters alternate* (shooters 1 & 2, 3 & 4… in each squad's shooting order take turns on each pair or single; an odd shooter out shoots alone). Set the shooting order in the registration CSV so partners are next to each other.
 2. **Stations:** add each station with its target count and presentation (pairs need an even count).
 3. **Divisions:** one click adds the 2026 divisions (Adult, Intermediate 13–18, Junior 12 & under, each male and female).
 4. **Registration:** export the sign-up list as CSV and paste or upload it. Columns are matched automatically; with Age + Gender columns, divisions are assigned for you. Nothing is saved if any row has an error. Minors are always shown as "First L.".

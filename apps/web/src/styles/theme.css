@@ -125,6 +125,9 @@ input.text:focus { border-color: var(--clay); outline: none; }
 .grid { display: grid; gap: 6px; }
 .grid .row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
 .grid .row.current .nm { font-weight: 700; }
+.grid .row.on-stand { box-shadow: inset 3px 0 0 var(--clay); padding-left: 8px; }
+.grid .pair-lab { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+.up-next { text-align: center; color: var(--muted); font-size: 0.9rem; margin: -2px 0 6px; }
 .dots { display: flex; gap: 4px; flex-wrap: wrap; }
 .dot {
   width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #a9b6c2; background: transparent;

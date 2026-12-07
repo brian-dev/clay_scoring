@@ -83,3 +83,49 @@ test('progress survives a page reload mid-station', async ({ page }) => {
   await expect(page.getByText('Report pair 2 · Target 2 of 2')).toBeVisible();
   await expect(page.locator('.tally').first()).toHaveText('3');
 });
+
+test('event set to two shooters alternating: the scorer follows the pair turn by turn', async ({ page }) => {
+  // Organizer picks the turn order when setting up the event.
+  await page.goto('/admin/demo-event/event');
+  await page.getByLabel('Two shooters alternate').check();
+  await page.getByRole('button', { name: 'Save event' }).click();
+  await expect(page.getByText('Event saved.')).toBeVisible();
+
+  await join(page);
+  await typeCode(page, 'station-1'); // 4 report pairs
+  await typeCode(page, 'squad-3'); // Emma R. and Gus Holloway shoot as a pair
+
+  const hit = page.getByRole('button', { name: 'HIT', exact: true });
+  const miss = page.getByRole('button', { name: 'MISS', exact: true });
+  const who = page.locator('.shooter-name');
+  const what = page.locator('.target-label');
+
+  await expect(page.locator('.score-head .lab')).toHaveText('Pair 1 of 1');
+  await expect(who).toHaveText('Emma R.');
+  await expect(what).toHaveText('Report pair 1 · Target 1 of 2');
+  await expect(page.locator('.up-next')).toHaveText('Next turn: Gus Holloway');
+
+  // Each shooter takes one pair, then hands off: Emma, Gus, Emma, Gus...
+  for (let pair = 1; pair <= 4; pair++) {
+    await expect(who).toHaveText('Emma R.');
+    await expect(what).toHaveText(`Report pair ${pair} · Target 1 of 2`);
+    await hit.click();
+    await (pair === 2 ? miss : hit).click(); // Emma drops one target in pair 2
+    await expect(who).toHaveText('Gus Holloway');
+    await expect(what).toHaveText(`Report pair ${pair} · Target 1 of 2`);
+    await hit.click();
+    await hit.click();
+  }
+
+  await expect(page.getByText('All targets scored')).toBeVisible();
+  // The dots still read per shooter, target by target.
+  await expect(page.getByRole('button', { name: 'Emma R. target 4: miss' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show totals to the squad' }).click();
+  const rows = page.locator('.totals .row');
+  await expect(rows.nth(0)).toContainText('Emma R.');
+  await expect(rows.nth(0)).toContainText('7');
+  await expect(rows.nth(1)).toContainText('Gus Holloway');
+  await expect(rows.nth(1)).toContainText('8');
+  await page.getByRole('button', { name: 'Squad confirms' }).click();
+  await expect(page.locator('.sync')).toHaveText('All sent', { timeout: 10_000 });
+});
