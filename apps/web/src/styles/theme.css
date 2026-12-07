@@ -20,6 +20,18 @@
   --band-muted: #b8c4cf;
   --hit: #1f8a4c;
   --miss: #c0392b;
+  /* Roles that differ between light and dark */
+  --band: #16202a;          /* charcoal header band: dark in both modes */
+  --band-text: #f1f5f8;
+  --strong: #16202a;        /* solid dark buttons and selected sub-tabs */
+  --strong-text: #ffffff;
+  --field-bg: #ffffff;
+  --row-line: #e6ecf1;
+  --dot-ring: #a9b6c2;
+  --empty-ring: #c3ccd5;
+  --err-bg: #fdecea; --err-fg: #8a1f12; --err-line: #f3b8ae;
+  --ok-bg: #e7f4ec; --ok-fg: #145a32; --ok-line: #b6dcc4;
+  --warn-fg: #7a5a00;
 
   --f-display: 'Rye', Georgia, serif;
   --f-body: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -27,6 +39,36 @@
   --f-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
 
   color-scheme: light;
+}
+
+/* Dark mode: follows the device unless the person picks Light or Dark (see src/lib/theme.ts).
+   Same Slayin' Clays palette: charcoal surfaces, clay orange actions, wheat gold awards. */
+:root[data-theme='dark'] {
+  --ink: #e7edf2;
+  --clay-text: #f2884d;
+  --clay-tint: #3a2417;
+  --bg: #0e151c;
+  --surface: #17212b;
+  --surface-2: #223040;
+  --muted: #a3b2bf;
+  --line: #2d3c4a;
+  --band-muted: #8796a4;
+  --hit: #23a05a;
+  --miss: #d24a3c;
+
+  --band: #090e13;
+  --band-text: #f1f5f8;
+  --strong: #e7edf2;
+  --strong-text: #0e151c;
+  --field-bg: #0e151c;
+  --row-line: #24313d;
+  --dot-ring: #5e7080;
+  --empty-ring: #4a5b6a;
+  --err-bg: #3a1714; --err-fg: #ffb4a8; --err-line: #6e2a22;
+  --ok-bg: #11301e; --ok-fg: #9fe0b8; --ok-line: #23573a;
+  --warn-fg: #f0cf6b;
+
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -51,8 +93,8 @@ button { cursor: pointer; }
 
 /* Header band */
 .band {
-  background: var(--ink);
-  color: #f1f5f8;
+  background: var(--band);
+  color: var(--band-text);
   border-bottom: 4px solid var(--clay);
   padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
   position: sticky;
@@ -62,6 +104,12 @@ button { cursor: pointer; }
 .band .mark { display: flex; align-items: center; gap: 8px; }
 .band .mark svg { width: 30px; height: 21px; color: var(--clay); flex: none; }
 .band .mark .rye { font-size: 1.35rem; line-height: 1; }
+.band .mark .theme-toggle {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 9px;
+  background: rgba(255, 255, 255, 0.08); color: var(--band-text); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px;
+  font-family: var(--f-label); font-weight: 700; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.band .mark .theme-toggle svg { width: 15px; height: 15px; color: var(--wheat); }
 .band .sub { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 0.82rem; }
 .band .sub .lab { color: var(--wheat); }
 
@@ -83,8 +131,9 @@ h2 { font-family: var(--f-display); font-weight: 400; font-size: 1.6rem; line-he
 label.field { display: grid; gap: 4px; }
 label.field span { font-family: var(--f-label); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.82rem; color: var(--muted); }
 input.text {
-  width: 100%; padding: 12px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; font-size: 1.1rem;
+  width: 100%; padding: 12px; border: 1.5px solid var(--line); border-radius: 8px; font-size: 1.1rem;
 }
+.text { background: var(--field-bg); color: var(--ink); }
 input.text:focus { border-color: var(--clay); outline: none; }
 
 .btn {
@@ -94,13 +143,13 @@ input.text:focus { border-color: var(--clay); outline: none; }
 }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn-clay { background: var(--clay); color: #fff; }
-.btn-ink { background: var(--ink); color: #fff; }
+.btn-ink { background: var(--strong); color: var(--strong-text); }
 .btn-line { background: transparent; color: var(--ink); border-color: currentColor; }
 .btn-block { width: 100%; }
 .btn-sm { min-height: 36px; padding: 6px 12px; font-size: 0.9rem; }
 
-.error { background: #fdecea; color: #8a1f12; border: 1px solid #f3b8ae; border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; }
-.ok { background: #e7f4ec; color: #145a32; border: 1px solid #b6dcc4; border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; }
+.error { background: var(--err-bg); color: var(--err-fg); border: 1px solid var(--err-line); border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; }
+.ok { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-line); border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; }
 .note { background: var(--clay-tint); border-radius: 8px; padding: 10px 12px; font-size: 0.92rem; }
 
 /* Sync badge */
@@ -130,11 +179,11 @@ input.text:focus { border-color: var(--clay); outline: none; }
 .up-next { text-align: center; color: var(--muted); font-size: 0.9rem; margin: -2px 0 6px; }
 .dots { display: flex; gap: 4px; flex-wrap: wrap; }
 .dot {
-  width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #a9b6c2; background: transparent;
+  width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--dot-ring); background: transparent;
   font-family: var(--f-mono); font-size: 0.7rem; color: var(--muted); padding: 0;
 }
 .dot.hit { background: var(--clay); border-color: var(--clay); color: #fff; }
-.dot.miss { background: #fff; border-color: var(--ink); color: var(--ink); }
+.dot.miss { background: var(--surface); border-color: var(--ink); color: var(--ink); }
 .dot.cursor { box-shadow: 0 0 0 3px var(--ink); }
 .tally { font-family: var(--f-display); font-size: 1.2rem; min-width: 2ch; text-align: right; }
 
@@ -149,6 +198,6 @@ input.text:focus { border-color: var(--clay); outline: none; }
 .scanner .frame { position: absolute; inset: 18%; border: 3px solid var(--clay); border-radius: 12px; pointer-events: none; }
 
 /* Install banner */
-.install { background: var(--ink); color: #f1f5f8; border-radius: 10px; padding: 12px 14px; font-size: 0.92rem; }
+.install { background: var(--band); color: var(--band-text); border-radius: 10px; padding: 12px 14px; font-size: 0.92rem; }
 .install b { color: var(--wheat); }
 .install ol { margin: 6px 0 0; padding-left: 20px; }

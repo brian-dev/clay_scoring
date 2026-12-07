@@ -15,6 +15,7 @@ With no Supabase settings, the app runs entirely in the browser with made-up dat
 - **Organizers:** `/admin` opens the demo event: settings, stations, divisions, registration import (paste a CSV), squads, and printable squad cards and station signs.
 - **Referee:** sign in at `/score` with PIN `5678`, then open `/referee` to settle disputes raised by scorers.
 - **Try alternating pairs:** in `/admin` → Event, choose *Two shooters alternate* and save; the demo scorer in the same browser follows that order from the next squad card you scan.
+- **Dark mode:** every page follows the device's light/dark setting; the button in the header switches Auto → Dark → Light (remembered per device). Colors live in `src/styles/theme.css` (`:root` for light, `[data-theme='dark']` for dark). Printed cards and signs stay light, and the clubhouse TV keeps its own design.
 - **Rehearse no signal:** in the browser console run `window.__demoOffline = true`, tap some targets, then set it back to `false`.
 
 ## Tests

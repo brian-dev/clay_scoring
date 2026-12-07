@@ -30,11 +30,11 @@ textarea.text.csv { font-family: var(--f-mono); font-size: 0.85rem; resize: vert
 .colmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .colmap .text { padding: 8px; font-size: 0.95rem; }
 .problems { margin: 0; padding-left: 18px; max-height: 220px; overflow: auto; font-size: 0.9rem; }
-.problems li.error { color: #8a1f12; }
-.problems li.warning { color: #7a5a00; }
+.problems li.error { color: var(--err-fg); }
+.problems li.warning { color: var(--warn-fg); }
 
 .squads { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.sq { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.sq { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); }
 .sq .lab { color: var(--clay-text); }
 .sq ol { margin: 6px 0 0; padding-left: 20px; }
 .sq li { margin-bottom: 4px; }
@@ -49,11 +49,17 @@ textarea.text.csv { font-family: var(--f-mono); font-size: 0.85rem; resize: vert
 .fixgrid .dot.changed { box-shadow: 0 0 0 3px var(--wheat); }
 
 /* ---------- Print: squad cards and station signs ---------- */
-.print { background: #e9eef2; min-height: 100vh; padding: 16px; }
+/* Printed sheets are always light, whatever the screen theme. */
+.print {
+  --ink: #16202a; --muted: #4f5d6b; --line: #cfd9e2; --surface: #ffffff; --surface-2: #e4edf3; --clay-text: #b4470f;
+  --band: #16202a; --band-text: #f1f5f8; --strong: #16202a; --strong-text: #ffffff; --field-bg: #ffffff;
+  color-scheme: light; color: var(--ink);
+  background: #e9eef2; min-height: 100vh; padding: 16px;
+}
 .print-controls { display: flex; gap: 10px; align-items: center; max-width: 8.5in; margin: 0 auto 14px; }
 .pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3in; width: 8.5in; margin: 0 auto; padding: 0.4in; background: #fff; }
 .pcard { border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; height: 4.85in; display: flex; flex-direction: column; break-inside: avoid; background: #fff; }
-.pband { background: var(--ink); color: #f1f5f8; border-bottom: 4px solid var(--clay); display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.pband { background: var(--band); color: var(--band-text); border-bottom: 4px solid var(--clay); display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
 .pband svg { width: 30px; height: 21px; color: var(--clay); }
 .pband .rye { font-size: 1.25rem; line-height: 1; }
 .pband .practice { margin-left: auto; font-family: var(--f-label); font-weight: 800; letter-spacing: 0.1em; background: var(--wheat); color: var(--wheat-ink); padding: 2px 8px; border-radius: 4px; font-size: 0.8rem; }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ThemeToggle } from './ThemeToggle.tsx';
 
 export function Sabers() {
   return (
@@ -23,6 +24,7 @@ export function Band({ label, right }: { label: string; right?: ReactNode }) {
       <div className="mark">
         <Sabers />
         <span className="rye">Slayin' Clays</span>
+        <ThemeToggle />
       </div>
       <div className="sub">
         <span className="lab">{label}</span>

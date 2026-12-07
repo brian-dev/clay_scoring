@@ -16,6 +16,14 @@
       href="https://fonts.googleapis.com/css2?family=Rye&family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"
     />
     <title>Slayin' Clays Scoring</title>
+    <script>
+      // Set light/dark before the first paint (same rules as src/lib/theme.ts).
+      try {
+        var p = localStorage.getItem('cs.theme');
+        var dark = p === 'dark' || (p !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -45,3 +45,28 @@ test('TV board respects reduced motion', async ({ browser }) => {
   expect(anim).toBe('none');
   await ctx.close();
 });
+
+test('dark mode follows the device and can be pinned from the header', async ({ browser }) => {
+  const ctx = await browser.newContext({ colorScheme: 'dark' });
+  const page = await ctx.newPage();
+  await page.goto('/board');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  const toggle = page.locator('.theme-toggle');
+  await expect(toggle).toHaveText('Auto');
+  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(await bg()).toBe('rgb(14, 21, 28)');
+
+  await toggle.click(); // Auto → Dark (pinned)
+  await expect(toggle).toHaveText('Dark');
+  await toggle.click(); // Dark → Light
+  await expect(toggle).toHaveText('Light');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  expect(await bg()).toBe('rgb(241, 245, 248)');
+
+  // Remembered on this device, and applied before the page draws.
+  await page.goto('/score');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.theme-toggle')).toHaveText('Light');
+  await ctx.close();
+});
