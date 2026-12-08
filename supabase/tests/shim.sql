@@ -29,3 +29,10 @@ alter default privileges in schema public grant execute on functions to anon, au
 create schema if not exists extensions;
 grant usage on schema extensions to anon, authenticated, service_role;
 create extension if not exists pgcrypto with schema extensions;
+
+-- Supabase Auth's user table (only the columns the migrations read).
+create table if not exists auth.users (
+  id uuid primary key,
+  email text,
+  email_confirmed_at timestamptz
+);

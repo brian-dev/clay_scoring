@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test';
+
+// Coach practice tracker in demo mode, on a phone.
+test('coach starts a practice, adds trap and sporting rounds, and scores trap down the line with a miss tag', async ({ page }) => {
+  await page.goto('/coach');
+  await page.getByRole('button', { name: 'Everyone' }).click();
+  await page.getByRole('button', { name: 'Start practice with 8' }).click();
+
+  // 8 shooters in groups of 5.
+  await expect(page.getByText('Group 2', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: '+ Add a round' }).click();
+  await page.getByRole('button', { name: 'Add Trap singles round' }).click();
+  await expect(page.getByRole('status')).toHaveText('Trap singles round added.');
+
+  // Sporting stations are editable: drop one station from the default 10.
+  await page.getByRole('button', { name: '+ Add a round' }).click();
+  await page.getByLabel('Game').selectOption('sporting');
+  await expect(page.getByText(/50<\/b>|50 targets per shooter/)).toBeVisible();
+  await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
+  await expect(page.getByText(/45 targets per shooter/)).toBeVisible();
+  await page.getByRole('button', { name: 'Add Sporting clays round' }).click();
+  await expect(page.getByText('Round 2 · Sporting clays')).toBeVisible();
+
+  // Score group 2's trap round: shooters take turns, one target each.
+  await page.getByRole('link', { name: 'Score' }).nth(1).click();
+  await expect(page.getByText('Post 1 · Shot 1')).toBeVisible();
+  const first = await page.locator('.shooter-name').textContent();
+  await page.getByRole('button', { name: 'HIT' }).click();
+  await expect(page.locator('.shooter-name')).not.toHaveText(first ?? '');
+  await expect(page.getByText('Post 2 · Shot 1')).toBeVisible();
+  await page.getByRole('button', { name: 'MISS' }).click();
+
+  // Optional miss tag for the target just missed.
+  await page.getByRole('button', { name: 'Behind', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Behind', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  // A gun problem is logged without moving on.
+  const before = await page.locator('.target-label').textContent();
+  await page.getByRole('button', { name: /Gun or ammo problem/ }).click();
+  await expect(page.getByRole('button', { name: /1 logged/ })).toBeVisible();
+  await expect(page.locator('.target-label')).toHaveText(before ?? '');
+
+  await expect(page.getByText('All sent')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the practice' }).click();
+  await expect(page.getByText('2 of 75 targets scored')).toBeVisible();
+});
+
+test('coach keeps the roster with parent emails', async ({ page }) => {
+  await page.goto('/coach/roster');
+  const row = page.getByRole('row').last();
+  await row.getByLabel('First name').fill('Tessa');
+  await row.getByLabel('Last name').fill('Quinn');
+  await row.getByLabel('Parent emails').fill('not-an-email');
+  await row.getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByRole('alert')).toHaveText('"not-an-email" is not an email address.');
+  await row.getByLabel('Parent emails').fill('quinn.family@example.com');
+  await row.getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByRole('status')).toHaveText('Tessa saved.');
+  await expect(page.getByLabel('Parent emails').and(page.locator('[value="quinn.family@example.com"]'))).toBeVisible();
+});

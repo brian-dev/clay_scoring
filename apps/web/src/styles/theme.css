@@ -201,3 +201,15 @@ input.text:focus { border-color: var(--clay); outline: none; }
 .install { background: var(--band); color: var(--band-text); border-radius: 10px; padding: 12px 14px; font-size: 0.92rem; }
 .install b { color: var(--wheat); }
 .install ol { margin: 6px 0 0; padding-left: 20px; }
+
+/* Practice scoring: optional miss tags after a MISS */
+.miss-tags { display: grid; gap: 6px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); }
+.miss-tags .lab { font-size: 0.75rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-height: 44px; min-width: 72px; padding: 6px 14px; border-radius: 999px;
+  border: 2px solid var(--line); background: var(--surface); color: var(--ink);
+  font-family: var(--f-label); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.04em; cursor: pointer;
+}
+.chip[aria-pressed='true'] { background: var(--miss); border-color: var(--miss); color: #fff; }
+.chip:focus-visible { outline: 3px solid var(--clay); outline-offset: 2px; }

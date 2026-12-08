@@ -13,6 +13,7 @@ With no Supabase settings, the app runs entirely in the browser with made-up dat
 - **Boards:** `/board`, `/tv` and `/me/squad-4` show a simulated shoot running on the real clock: about every 3 seconds two squads finish a station, a full shoot takes about 2 minutes, the final results hold for 30 seconds, then it starts over. Demo boards check for changes every second. Every screen shows the same moment. Squads mix divisions and teams, so each update moves several divisions and teams.
 - **Faster previews:** add `?demoSpeed=10` to run the shoot 10× faster, and on the TV `&demoInterval=2000` to refresh every 2 seconds (demo mode only).
 - **Organizers:** `/admin` opens the demo event: settings, stations, divisions, registration import (paste a CSV), squads, and printable squad cards and station signs.
+- **Team practices (coaches):** `/coach` opens the demo practice tracker. Keep the roster with parent emails (Roster tab), start a practice with whoever showed up (split into groups), add as many rounds as you shoot (trap singles, handicap and doubles; skeet and doubles skeet; sporting, 5-Stand and FITASC; sporting-style layouts are editable), then score each group's round target by target. After a MISS you can tag where it went (behind, ahead, over, under); "Gun or ammo problem" logs a malfunction without counting it. Coach notes per shooter show to that shooter's parents on the team site.
 - **Referee:** sign in at `/score` with PIN `5678`, then open `/referee` to settle disputes raised by scorers.
 - **Try alternating pairs:** in `/admin` → Event, choose *Two shooters alternate* and save; the demo scorer in the same browser follows that order from the next squad card you scan.
 - **Dark mode:** every page follows the device's light/dark setting; the button in the header switches Auto → Dark → Light (remembered per device). Colors live in `src/styles/theme.css` (`:root` for light, `[data-theme='dark']` for dark). Printed cards and signs stay light, and the clubhouse TV keeps its own design.
@@ -41,6 +42,15 @@ cp apps/web/.env.example apps/web/.env.local   # fill in URL, anon key, event id
 pnpm dev
 ```
 
+Practice tracker data for local work (made-up season, 8 shooters, 13 practices):
+
+```bash
+pnpm db:seed:practice           # writes supabase/seed_practice.sql (git-ignored)
+npx supabase db reset           # loads seed.sql and seed_*.sql
+```
+
+Sign in at `/coach` with an email link as `board@poth.test` (board and coach), `coach@poth.test` or `parent@poth.test` (parent of Kaylee S. and Jaden T.). Links arrive in the local mail viewer at http://127.0.0.1:54324. To try the team site's members page against it, set `SITE.members` in `poth-shooting-sports/team-site/index.html` to the local API URL and anon key and serve the team site on http://localhost:8000 (already an allowed redirect).
+
 Rebuild standings manually while developing (the database only calls the function when its URL is configured):
 
 ```bash
@@ -58,6 +68,14 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
 4. **Registration:** export the sign-up list as CSV and paste or upload it. Columns are matched automatically; with Age + Gender columns, divisions are assigned for you. Nothing is saved if any row has an error. Minors are always shown as "First L.".
 5. **Clearing a practice run:** Event tab → **Clear scores** (type the event code to confirm). Removes every score, station confirmation and dispute and empties the leaderboards; stations, divisions, shooters, teams and squads stay. Each clear starts a new scoring round: phones pick it up with the next squad card they scan, and taps still queued on a phone from before the clear are dropped instead of counting. Not allowed while results are locked.
 6. **Squads & printing:** assign start stations, add the practice squad, then print squad cards (4 per page) and station signs (1 per page) with the browser's Print → Save as PDF.
+
+## Team practices (coaches, board, parents)
+
+- **Who can do what.** Access follows email addresses. Board members invite coaches and other board members by email (`/coach/access`). Coaches keep the season roster and each shooter's parent emails (`/coach/roster`). On sign-in, `claim_club_access()` turns a verified email into coach/board access or links a parent to their shooters. Coaches count as organizers on every practice, so they can score any round.
+- **One practice, many rounds.** A practice is an event with `kind = 'practice'`; each round is a course with a game type and its stations (`packages/core/src/practice.ts` has the standard layouts). Trap and 5-Stand are shot in turn down the line; trap posts come from each shooter's start post. Practice scores never feed event standings.
+- **Every target is kept.** Taps go through `record_taps` like events, with an optional miss tag. Malfunctions are recorded but left out of scores.
+- **The team site reads one function.** `members_practice_data()` returns roster, practices, rounds and per-target results the signed-in person may see: coaches and board see everyone, parents only their own shooters, anyone else nothing. Names are always "First L.".
+- **Unverified:** the doubles skeet station order (1–7, 6–1, 2–7, 6–1). Coaches can edit the layout when they add the round.
 
 ## How the pieces fit
 
@@ -78,5 +96,11 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
      ('standings_function_url', 'https://<project>.supabase.co/functions/v1/build-standings'),
      ('standings_function_secret', '<same random secret>');
    ```
-5. Host `apps/web/dist` on any static host with a single-page-app fallback to `index.html` (Cloudflare Pages, Netlify or GitHub Pages), with the `VITE_*` variables set at build time.
-6. **Free tier:** projects pause after a week without activity. Resume the project a week before the pilot and the event.
+5. **Sign-in for coaches, board and parents** (Authentication settings):
+   - Keep **Confirm email** on: access is granted only to verified email addresses.
+   - **Google:** create an OAuth client (Google Cloud console → Credentials → Web application) with the redirect URI `https://<project>.supabase.co/auth/v1/callback`, then paste its client ID and secret under Providers → Google.
+   - **URL configuration:** set Site URL to the scoring app's address, and add redirect URLs for `https://<scoring app>/**` and the team site's address (e.g. `https://<team site>/**`).
+   - **First board member:** in the SQL editor run `insert into public.club_invites (email, role) values ('<their email>', 'board');`. After that, board members manage access in the app.
+   - On the team site, set `SITE.members` to the project URL, the anon key and the scoring app's address.
+6. Host `apps/web/dist` on any static host with a single-page-app fallback to `index.html` (Cloudflare Pages, Netlify or GitHub Pages), with the `VITE_*` variables set at build time.
+7. **Free tier:** projects pause after a week without activity. Resume the project a week before the pilot and the event.

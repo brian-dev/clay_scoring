@@ -12,3 +12,4 @@ test-results/
 playwright-report/
 supabase/.env.local
 **/deno.lock
+supabase/seed_practice.sql

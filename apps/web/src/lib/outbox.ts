@@ -29,7 +29,11 @@ export interface TapPayload {
   reason?: string;
   /** The event's scoring round when the squad was scanned; taps from before a clear are refused. */
   round?: number;
+  /** Why a target was missed (practice). "malfunction" logs a gun or ammo problem that doesn't count. */
+  miss_tag?: MissTag;
 }
+
+export type MissTag = 'behind' | 'ahead' | 'over' | 'under' | 'malfunction';
 
 export interface ConfirmPayload {
   squad_id: string;

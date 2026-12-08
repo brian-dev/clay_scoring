@@ -121,6 +121,12 @@ export function createDemoAdminApi(): AdminApi {
     async signUp() {
       signedIn = true;
     },
+    async sendSignInLink() {
+      signedIn = true;
+    },
+    async signInWithGoogle() {
+      signedIn = true;
+    },
     async signOut() {
       signedIn = false;
     },
