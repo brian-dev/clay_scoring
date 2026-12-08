@@ -4,6 +4,9 @@ import { createSupabaseAdminApi } from '../admin/supabaseAdminApi.ts';
 import type { ScoringApi } from './api.ts';
 import { createDemoApi } from './demoApi.ts';
 import { createSupabaseApi } from './supabaseApi.ts';
+import type { PracticeApi } from '../practice/practiceApi.ts';
+import { createDemoPracticeApi } from '../practice/demoPracticeApi.ts';
+import { createSupabasePracticeApi } from '../practice/supabasePracticeApi.ts';
 
 export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '';
 export const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? '';
@@ -30,4 +33,10 @@ let adminApi: AdminApi | null = null;
 export function getAdminApi(): AdminApi {
   adminApi ??= isDemo ? createDemoAdminApi() : createSupabaseAdminApi(SUPABASE_URL, SUPABASE_ANON_KEY);
   return adminApi;
+}
+
+let practiceApi: PracticeApi | null = null;
+export function getPracticeApi(): PracticeApi {
+  practiceApi ??= isDemo ? createDemoPracticeApi(getApi().transport) : createSupabasePracticeApi(SUPABASE_URL, SUPABASE_ANON_KEY);
+  return practiceApi;
 }

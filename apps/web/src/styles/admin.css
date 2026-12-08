@@ -114,3 +114,22 @@ textarea.text.csv { font-family: var(--f-mono); font-size: 0.85rem; resize: vert
 .danger-zone .eyebrow { color: var(--miss); }
 .btn-danger { background: var(--miss); color: #fff; border: none; }
 .btn-danger:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Practice tracker (coaches) */
+.prow { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.prow + .prow { border-top: 1px solid var(--row-line); padding-top: 10px; }
+.attend { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+.attend label { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.attend label small { color: var(--muted); margin-left: auto; font-size: 0.78rem; }
+.progress { font-family: var(--f-mono); font-size: 0.85rem; color: var(--muted); }
+.progress b { color: var(--ink); }
+.layout-st { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
+.layout-st .head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.layout-st .head .text { flex: 1; min-width: 140px; }
+.kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+.kind { font-family: var(--f-mono); font-size: 0.78rem; padding: 2px 6px; border-radius: 4px; background: var(--surface-2); }
+.stepper { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.stepper button { flex: none; min-width: 44px; min-height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-family: var(--f-mono); font-weight: 600; }
+.stepper button.on { background: var(--strong); color: var(--strong-text); border-color: var(--strong); }
+.stepper button.done { border-color: var(--hit); }
+.note-row { display: grid; gap: 4px; }

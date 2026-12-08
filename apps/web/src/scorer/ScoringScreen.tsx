@@ -8,19 +8,42 @@ import {
   cells,
   initialState,
   isComplete,
+  lastMiss,
+  malfunction,
   markFor,
   nextUnscored,
   select,
   shooterGroups,
+  tagMiss,
   tallies,
   tap,
   targetLabel,
   undo,
+  type Mark,
   type ScoringState,
   type StationInfo,
 } from './stationScoring.ts';
 
 type Phase = 'scoring' | 'confirm' | 'dispute';
+
+const MISS_TAGS = [
+  ['behind', 'Behind'],
+  ['ahead', 'Ahead'],
+  ['over', 'Over'],
+  ['under', 'Under'],
+] as const;
+
+/** Practice mode: signed-in coach, no confirming or disputes, optional miss tags. */
+export interface PracticeMode {
+  /** Shown above the shooter's name, e.g. "Group 1 · Round 2 · Trap singles". */
+  title: string;
+  /** Label for a target, e.g. "Post 3 · Shot 2" or "High house". */
+  labelFor: (shooterIndex: number, targetNo: number) => string;
+  /** Scores already on the server (another phone, or an earlier visit), keyed `${shooterId}:${targetNo}`. */
+  initialMarks: Record<string, Mark>;
+  doneLabel: string;
+  onDone: () => void;
+}
 
 export function ScoringScreen({
   station,
@@ -28,18 +51,26 @@ export function ScoringScreen({
   outbox,
   onQueued,
   onExit,
+  practice,
 }: {
   station: StationInfo;
   squad: SquadInfo;
   outbox: Outbox;
   onQueued: () => void;
   onExit: (message: string) => void;
+  practice?: PracticeMode;
 }) {
   const [state, setState] = useState<ScoringState>(() => {
     // The squad card carries the event's current turn order; a squad already in progress keeps its own.
     const fresh = squad.turnOrder ?? station.turnOrder ?? 'one-at-a-time';
     const saved = loadScoring(station.id, squad.id);
-    if (!saved) return initialState(station.id, squad.id, squad.isPractice ? 'practice' : 'official', fresh, squad.scoreRound);
+    if (!saved) {
+      const start = initialState(station.id, squad.id, squad.isPractice ? 'practice' : 'official', fresh, squad.scoreRound);
+      if (!practice) return start;
+      const withServer = { ...start, marks: { ...practice.initialMarks } };
+      const first = nextUnscored(withServer, cells(squad.shooters, station, fresh));
+      return first === -1 ? withServer : { ...withServer, cursor: first };
+    }
     const resumed = { ...saved, turnOrder: saved.turnOrder ?? fresh };
     // Resume at the first target still to score.
     const first = nextUnscored(resumed, cells(squad.shooters, station, resumed.turnOrder));
@@ -47,6 +78,7 @@ export function ScoringScreen({
   });
   const order = state.turnOrder ?? 'one-at-a-time';
   const alternating = order === 'alternating-pairs';
+  const rotation = order === 'squad-rotation';
   const all = useMemo(() => cells(squad.shooters, station, order), [squad, station, order]);
   const where = useMemo(() => cellIndex(all), [all]);
   const groups = useMemo(() => shooterGroups(squad.shooters.length, order), [squad, order]);
@@ -62,7 +94,7 @@ export function ScoringScreen({
   const group = groups[current.group]!;
   // In alternating mode, name who shoots after this turn so the scorer can see the hand-off coming.
   const upNext = (() => {
-    if (!alternating || complete) return null;
+    if ((!alternating && !rotation) || complete) return null;
     const next = all.slice(state.cursor + 1).find((c) => c.shooterIndex !== current.shooterIndex && !markFor(state, c.shooterId, c.targetNo));
     return next ? squad.shooters[next.shooterIndex]! : null;
   })();
@@ -72,19 +104,59 @@ export function ScoringScreen({
     return displayName(s);
   };
 
+  const ctx = () => ({ deviceId: deviceId(), newId: () => crypto.randomUUID() });
   const record = async (result: 'hit' | 'miss') => {
-    const out = tap(state, all, result, { deviceId: deviceId(), newId: () => crypto.randomUUID() });
+    const out = tap(state, all, result, ctx());
     setState(out.state);
     await outbox.add({ kind: 'tap', payload: out.payload });
     onQueued();
     if (navigator.vibrate) navigator.vibrate(30);
   };
+  const tagLast = async (tag: (typeof MISS_TAGS)[number][0]) => {
+    const out = tagMiss(state, tag, ctx());
+    if (!out) return;
+    setState(out.state);
+    await outbox.add({ kind: 'tap', payload: out.payload });
+    onQueued();
+  };
+  const logMalfunction = async () => {
+    const out = malfunction(state, all, ctx());
+    setState(out.state);
+    await outbox.add({ kind: 'tap', payload: out.payload });
+    onQueued();
+  };
+  const missed = practice ? lastMiss(state) : null;
+  const missedName = missed ? displayName(squad.shooters.find((x) => x.id === missed.shooterId)!) : '';
+  const label = (shooterIndex: number, targetNo: number) =>
+    practice ? practice.labelFor(shooterIndex, targetNo) : targetLabel(station, targetNo);
 
   const finish = (message: string) => {
     if (!squad.isPractice) markSquadDone(station.id, squad.id);
     clearScoring(station.id, squad.id);
     onExit(message);
   };
+
+  if (phase === 'confirm' && practice) {
+    return (
+      <div className="card stack">
+        <span className="eyebrow">{practice.title}</span>
+        <h2>{station.name || `Station ${station.number}`} done</h2>
+        <div className="totals">
+          {squad.shooters.map((s, i) => (
+            <div className="row" key={s.id}>
+              <span style={{ fontWeight: 600 }}>{displayName(s)}</span>
+              <span>
+                <span className="big">{totals[i]!.hits}</span>
+                <span className="muted"> / {station.targetCount}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+        <button className="btn btn-clay btn-block" onClick={practice.onDone}>{practice.doneLabel}</button>
+        <button className="btn btn-line btn-block" onClick={() => setPhase('scoring')}>Back to fix a target</button>
+      </div>
+    );
+  }
 
   if (phase === 'confirm') {
     return (
@@ -156,7 +228,7 @@ export function ScoringScreen({
     <div className="stack">
       <div className="card stack">
         <div className="score-head">
-          <span className="eyebrow">Squad {squad.number}{squad.isPractice ? ' · Practice' : ''}</span>
+          <span className="eyebrow">{practice ? practice.title : `Squad ${squad.number}${squad.isPractice ? ' · Practice' : ''}`}</span>
           <span className="lab muted">
             {alternating
               ? group.length > 1
@@ -168,18 +240,33 @@ export function ScoringScreen({
         {complete ? (
           <>
             <p className="shooter-name">All targets scored</p>
-            <button className="btn btn-clay btn-block" onClick={() => setPhase('confirm')}>Show totals to the squad</button>
+            <button className="btn btn-clay btn-block" onClick={() => setPhase('confirm')}>{practice ? 'Station totals' : 'Show totals to the squad'}</button>
           </>
         ) : (
           <>
             <p className="shooter-name">{displayName(shooter)}</p>
-            <p className="target-label">{targetLabel(station, current.targetNo)}</p>
+            <p className="target-label">{label(current.shooterIndex, current.targetNo)}</p>
             {upNext && <p className="up-next">Next turn: {displayName(upNext)}</p>}
             <div className="hm">
               <button className="hit" onClick={() => void record('hit')}>HIT</button>
               <button className="miss" onClick={() => void record('miss')}>MISS</button>
             </div>
+            {practice && (
+              <button className="btn btn-line btn-sm" onClick={() => void logMalfunction()}>
+                Gun or ammo problem · throw again{state.malfunctions ? ` (${state.malfunctions} logged)` : ''}
+              </button>
+            )}
           </>
+        )}
+        {missed && (
+          <div className="miss-tags" role="group" aria-label={`Why did ${missedName} miss? (optional)`}>
+            <span className="lab muted">Why the miss? {missedName} · {label(squad.shooters.findIndex((x) => x.id === missed.shooterId), missed.targetNo)}</span>
+            <div className="chips">
+              {MISS_TAGS.map(([tag, text]) => (
+                <button key={tag} className="chip" aria-pressed={missed.mark.tag === tag} onClick={() => void tagLast(tag)}>{text}</button>
+              ))}
+            </div>
+          </div>
         )}
         <button className="btn btn-line btn-sm" onClick={() => setState(undo(state))} disabled={state.cursor === 0}>
           ↶ Undo last tap
@@ -207,7 +294,7 @@ export function ScoringScreen({
                         <button
                           key={t}
                           className={cls}
-                          aria-label={`${displayName(s)} target ${t + 1}: ${m?.result ?? 'not scored'}`}
+                          aria-label={`${displayName(s)} target ${t + 1}: ${m?.result ?? 'not scored'}${m?.tag ? `, ${m.tag}` : ''}`}
                           onClick={() => setState(select(state, all, idx))}
                         >
                           {t + 1}
@@ -228,10 +315,11 @@ export function ScoringScreen({
       <button
         className="btn btn-line btn-sm"
         onClick={() => {
-          if (confirm('Leave this squad? Scores already tapped stay saved.')) onExit('Left the squad without confirming.');
+          if (practice) onExit('Scores so far are saved.');
+          else if (confirm('Leave this squad? Scores already tapped stay saved.')) onExit('Left the squad without confirming.');
         }}
       >
-        Leave squad
+        {practice ? 'Back to the practice' : 'Leave squad'}
       </button>
     </div>
   );

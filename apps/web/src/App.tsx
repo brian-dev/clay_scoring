@@ -8,6 +8,7 @@ import { Band } from './components/Brand.tsx';
 import { isDemo } from './lib/env.ts';
 import { RefereeApp } from './referee/RefereeApp.tsx';
 import { ScorerApp } from './scorer/ScorerApp.tsx';
+import { CoachApp } from './practice/CoachApp.tsx';
 
 function Home() {
   return (
@@ -20,6 +21,7 @@ function Home() {
         <Link className="btn btn-line btn-block" to="/tv">Clubhouse TV view</Link>
         <Link className="btn btn-line btn-block" to="/referee">Referee</Link>
         <Link className="btn btn-line btn-block" to="/admin">Organizers</Link>
+        <Link className="btn btn-line btn-block" to="/coach">Coaches · team practices</Link>
       </main>
     </>
   );
@@ -35,6 +37,10 @@ export function App() {
       <Route path="/tv" element={<TvPage />} />
       <Route path="/referee" element={<RefereeApp />} />
       <Route path="/admin" element={<AdminApp />} />
+      <Route path="/coach" element={<CoachApp />} />
+      <Route path="/coach/p/:practiceId" element={<CoachApp />} />
+      <Route path="/coach/p/:practiceId/score/:roundId/:squadId" element={<CoachApp />} />
+      <Route path="/coach/:tab" element={<CoachApp />} />
       <Route path="/admin/:eventId/print/:kind" element={<PrintPage />} />
       <Route path="/admin/:eventId/:tab?" element={<AdminApp />} />
       <Route path="*" element={<Navigate to="/" replace />} />

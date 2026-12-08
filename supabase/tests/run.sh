@@ -18,5 +18,12 @@ for f in migrations/*.sql; do
 done
 echo "seeding"
 "${PSQL[@]}" -d "$DB" -f seed.sql >/dev/null
-echo "running tests"
-"${PSQL[@]}" -d "$DB" -f tests/database_test.sql 2>&1 | sed -e 's/^psql:[^ ]* NOTICE:  /  /' -e 's/^NOTICE:  /  /'
+for f in seed_*.sql; do
+  [ -e "$f" ] || continue
+  echo "seeding $f"
+  "${PSQL[@]}" -d "$DB" -f "$f" >/dev/null
+done
+for f in tests/*_test.sql; do
+  echo "running $f"
+  "${PSQL[@]}" -d "$DB" -f "$f" 2>&1 | sed -e 's/^psql:[^ ]* NOTICE:  /  /' -e 's/^NOTICE:  /  /'
+done

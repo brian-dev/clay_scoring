@@ -1,4 +1,4 @@
-import type { Result, TapKind, TapPayload } from '../lib/outbox.ts';
+import type { MissTag, Result, TapKind, TapPayload } from '../lib/outbox.ts';
 
 /**
  * Pure state for scoring one squad at one station.
@@ -10,11 +10,14 @@ import type { Result, TapKind, TapPayload } from '../lib/outbox.ts';
  *   and take turns on each presentation: A pair 1, B pair 1, A pair 2, B pair 2...
  *   With an odd number of shooters, the last one shoots the station alone.
  *
+ * - squad-rotation (practice trap and 5-Stand): the whole squad takes turns down the line,
+ *   one presentation each: everyone's shot 1, then everyone's shot 2, and so on.
+ *
  * Either way every target is still recorded against its shooter and target number,
  * so only the order the scorer is walked through changes.
  */
 
-export type TurnOrder = 'one-at-a-time' | 'alternating-pairs';
+export type TurnOrder = 'one-at-a-time' | 'alternating-pairs' | 'squad-rotation';
 
 export interface RosterShooter {
   id: string;
@@ -50,6 +53,8 @@ export interface Cell {
 export interface Mark {
   tapId: string;
   result: Result;
+  /** Why it was missed, when the scorer said. */
+  tag?: Exclude<MissTag, 'malfunction'>;
 }
 
 export interface ScoringState {
@@ -64,6 +69,10 @@ export interface ScoringState {
   marks: Record<string, Mark>;
   /** Index into cells() of the target being scored now. */
   cursor: number;
+  /** Key of the most recent HIT/MISS, so a miss can be tagged right after it. */
+  last?: string;
+  /** Gun or ammo problems logged at this station (they don't count). */
+  malfunctions?: number;
 }
 
 const key = (shooterId: string, targetNo: number) => `${shooterId}:${targetNo}`;
@@ -90,8 +99,9 @@ export function turnRanges(station: Layout): [number, number][] {
   return out;
 }
 
-/** Roster positions grouped by who shoots together: pairs when alternating, else one each. */
+/** Roster positions grouped by who shoots together: pairs when alternating, the whole squad in rotation, else one each. */
 export function shooterGroups(count: number, order: TurnOrder = 'one-at-a-time'): number[][] {
+  if (order === 'squad-rotation') return count > 0 ? [Array.from({ length: count }, (_, i) => i)] : [];
   const size = order === 'alternating-pairs' ? 2 : 1;
   const out: number[][] = [];
   for (let i = 0; i < count; i += size) out.push(Array.from({ length: Math.min(size, count - i) }, (_, k) => i + k));
@@ -101,7 +111,7 @@ export function shooterGroups(count: number, order: TurnOrder = 'one-at-a-time')
 /** Every target at the station, in the order the scorer records them. */
 export function cells(roster: readonly RosterShooter[], station: number | Layout, order: TurnOrder = 'one-at-a-time'): Cell[] {
   const layout: Layout = typeof station === 'number' ? { targetCount: station, presentations: [] } : station;
-  const ranges = order === 'alternating-pairs' ? turnRanges(layout) : [[1, layout.targetCount] as [number, number]];
+  const ranges = order === 'one-at-a-time' ? [[1, layout.targetCount] as [number, number]] : turnRanges(layout);
   const out: Cell[] = [];
   shooterGroups(roster.length, order).forEach((members, group) => {
     for (const [first, last] of ranges) {
@@ -177,9 +187,76 @@ export function tap(
     ...(state.round ? { round: state.round } : {}),
   };
   const marks = { ...state.marks, [k]: { tapId: id, result } };
-  const next = { ...state, marks };
+  const next = { ...state, marks, last: k };
   const after = nextUnscored(next, all, state.cursor + 1);
   return { state: { ...next, cursor: after === -1 ? state.cursor : after }, payload };
+}
+
+/** The most recent tap, if it was a miss: the one the tag buttons apply to. */
+export function lastMiss(state: ScoringState): { shooterId: string; targetNo: number; mark: Mark } | null {
+  if (!state.last) return null;
+  const mark = state.marks[state.last];
+  if (!mark || mark.result !== 'miss') return null;
+  const i = state.last.lastIndexOf(':');
+  return { shooterId: state.last.slice(0, i), targetNo: Number(state.last.slice(i + 1)), mark };
+}
+
+/**
+ * Say why the last target was missed. Stored as a corrected miss that supersedes the
+ * untagged one, so the score log keeps both. Tapping the same tag again clears it.
+ */
+export function tagMiss(
+  state: ScoringState,
+  tag: Exclude<MissTag, 'malfunction'>,
+  ctx: { deviceId: string; newId: () => string; now?: () => Date },
+): TapOutcome | null {
+  const miss = lastMiss(state);
+  if (!miss) return null;
+  const id = ctx.newId();
+  const clear = miss.mark.tag === tag;
+  const payload: TapPayload = {
+    id,
+    shooter_id: miss.shooterId,
+    station_id: state.stationId,
+    squad_id: state.squadId,
+    target_no: miss.targetNo,
+    result: 'miss',
+    kind: state.kind,
+    device_id: ctx.deviceId,
+    device_ts: (ctx.now?.() ?? new Date()).toISOString(),
+    supersedes_id: miss.mark.tapId,
+    ...(clear ? {} : { miss_tag: tag }),
+    ...(state.round ? { round: state.round } : {}),
+  };
+  const mark: Mark = clear ? { tapId: id, result: 'miss' } : { tapId: id, result: 'miss', tag };
+  return { state: { ...state, marks: { ...state.marks, [state.last!]: mark } }, payload };
+}
+
+/**
+ * Log a gun or ammo problem on the target at the cursor. It never counts, and the
+ * cursor stays put because the target is thrown again.
+ */
+export function malfunction(
+  state: ScoringState,
+  all: readonly Cell[],
+  ctx: { deviceId: string; newId: () => string; now?: () => Date },
+): TapOutcome {
+  const cell = all[state.cursor];
+  if (!cell) throw new Error('Nothing left to score at this station.');
+  const payload: TapPayload = {
+    id: ctx.newId(),
+    shooter_id: cell.shooterId,
+    station_id: state.stationId,
+    squad_id: state.squadId,
+    target_no: cell.targetNo,
+    result: 'miss',
+    kind: state.kind,
+    device_id: ctx.deviceId,
+    device_ts: (ctx.now?.() ?? new Date()).toISOString(),
+    miss_tag: 'malfunction',
+    ...(state.round ? { round: state.round } : {}),
+  };
+  return { state: { ...state, malfunctions: (state.malfunctions ?? 0) + 1 }, payload };
 }
 
 /** Step back to the previous target so the next tap re-scores it. */

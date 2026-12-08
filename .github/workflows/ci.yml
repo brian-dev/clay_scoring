@@ -38,6 +38,11 @@ jobs:
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Sample practice season (git-ignored); applying it checks it still fits the schema.
+      - run: node scripts/practice-seed.mts
       - run: bash supabase/tests/run.sh
 
   edge-function:

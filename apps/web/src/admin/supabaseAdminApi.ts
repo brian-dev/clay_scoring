@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { getStaffClient } from '../lib/staffClient.ts';
 import {
   AdminError,
   presentationRows,
@@ -14,7 +14,7 @@ type Row = Record<string, any>; // eslint-ish: rows come straight from PostgREST
 
 export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
   // Separate session from the volunteer app, so a phone can be both.
-  const db = createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'cs.admin.auth' } });
+  const db = getStaffClient(url, anonKey);
 
   const must = <T>(res: { data: T | null; error: { message: string } | null }): T => {
     if (res.error) throw new AdminError(res.error.message);
@@ -30,6 +30,14 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
     },
     async signIn(email, password) {
       const { error } = await db.auth.signInWithPassword({ email, password });
+      if (error) throw new AdminError(error.message);
+    },
+    async sendSignInLink(email) {
+      const { error } = await db.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href, shouldCreateUser: true } });
+      if (error) throw new AdminError(error.message);
+    },
+    async signInWithGoogle() {
+      const { error } = await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href } });
       if (error) throw new AdminError(error.message);
     },
     async signUp(email, password) {

@@ -95,6 +95,10 @@ export interface AdminApi {
   readonly mode: 'supabase' | 'demo';
   currentUser(): Promise<{ email: string } | null>;
   signIn(email: string, password: string): Promise<void>;
+  /** Email a one-time sign-in link (coaches and organizers without a password). */
+  sendSignInLink(email: string): Promise<void>;
+  /** Leaves the page for Google, then comes back signed in. */
+  signInWithGoogle(): Promise<void>;
   signUp(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
 

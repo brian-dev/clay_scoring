@@ -20,12 +20,48 @@ const TABS: [Tab, string][] = [
   ['squads', 'Squads & printing'],
 ];
 
-function SignIn({ onDone }: { onDone: () => void }) {
+export function SignIn({ onDone, eyebrow = 'Organizers', intro }: { onDone: () => void; eyebrow?: string; intro?: string }) {
   const api = getAdminApi();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [mode, setMode] = useState<'in' | 'up' | 'link'>('link');
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  if (mode === 'link') {
+    return (
+      <form
+        className="card stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError(null);
+          try {
+            await api.sendSignInLink(email);
+            if (isDemo) onDone();
+            else setSent(true);
+          } catch (err) {
+            setError(errText(err));
+          }
+        }}
+      >
+        <span className="eyebrow">{eyebrow}</span>
+        <h2>Sign in</h2>
+        {intro && <p className="muted" style={{ margin: 0 }}>{intro}</p>}
+        {error && <div className="error" role="alert">{error}</div>}
+        {sent ? (
+          <div className="ok" role="status">Check your email for a sign-in link. Open it on this phone or computer.</div>
+        ) : (
+          <>
+            <button type="button" className="btn btn-ink btn-block" onClick={() => void api.signInWithGoogle().then(() => isDemo && onDone(), (err) => setError(errText(err)))}>
+              Continue with Google
+            </button>
+            <label className="field"><span>Or email me a sign-in link</span><input className="text" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
+            <button className="btn btn-clay">Email me a link</button>
+          </>
+        )}
+        <button type="button" className="btn btn-line btn-sm" onClick={() => setMode('in')}>Use a password instead</button>
+      </form>
+    );
+  }
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -48,6 +84,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
       <button type="button" className="btn btn-line btn-sm" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
         {mode === 'in' ? 'New organizer? Create an account' : 'Have an account? Sign in'}
       </button>
+      <button type="button" className="btn btn-line btn-sm" onClick={() => setMode('link')}>Sign in with Google or an email link</button>
     </form>
   );
 }

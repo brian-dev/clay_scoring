@@ -12,7 +12,7 @@ Volunteers at each station tap HIT or MISS on their own phones. Scores save on t
 | Path | What it is |
 | --- | --- |
 | `packages/core` | Pure TypeScript scoring rules: effective scores, totals, rankings, countback, Lewis Class, minor display names, standings file builder. Shared by the app and the standings publisher. |
-| `apps/web` | React + TypeScript + Vite app: scorer PWA (`/score`), leaderboards (`/board`, `/me/<squad>`), TV view (`/tv`), referee queue (`/referee`) and organizer console with registration import and printable QR cards (`/admin`). |
+| `apps/web` | React + TypeScript + Vite app: scorer PWA (`/score`), leaderboards (`/board`, `/me/<squad>`), TV view (`/tv`), referee queue (`/referee`), organizer console with registration import and printable QR cards (`/admin`), and the coaches' practice tracker (`/coach`). |
 | `supabase/` | Database migrations, row-level security, RPCs, seed data, and the `build-standings` Edge Function. |
 
 ## Key rules (enforced in code and tests)
@@ -21,6 +21,7 @@ Volunteers at each station tap HIT or MISS on their own phones. Scores save on t
 - **The score log is append-only.** Every tap has a client-generated UUID, so a tap re-sent after a dropped connection is stored once. Corrections are new records that supersede the old one.
 - **Clearing scores keeps the setup.** Organizers can wipe scores, confirmations and disputes after a practice run; taps from before the clear are refused, so an offline phone can't bring them back.
 - **Turn order is an event setting.** One shooter at a time, or two shooters alternating on each pair or single. Either way each target is stored against its shooter, so boards, referees and disputes work the same.
+- **Team practices score every target too.** Coaches run practices with any number of rounds (trap, skeet, sporting, 5-Stand, FITASC and their variants), with optional miss tags. The Poth Shooting Sports team site's members area reads the results; parents see only their own shooter.
 - **Minors are always "First L." on every public view (phone leaderboards, TV, awards list).
 - **Free tier.** Public screens poll cached standings files; only staff consoles use realtime connections.
 
