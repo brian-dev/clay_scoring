@@ -37,7 +37,7 @@ Work paused here so Brian could change direction. Pick up from this list.
 
 - Events can mix games (trap incl. handicap, doubles and wobble; skeet and doubles skeet; sporting, super sporting, Compak, 5-Stand, FITASC, Whizbang, 4-H Clover Clays). One scorer per post/station (Brian's choice). Per-game leaderboards plus combined High Overall.
 - Organizers can remove the practice squad (Squad 99); coaches can remove a group from a practice.
-- **Cloud deploy pending:** migration `20261216070000_event_games` (courses.sort_order, add/rename/delete_event_game, new start_station_session) was not applied to project joksphdxhjtlvkvqjnef (the confirmation went unanswered). `20261216060000_more_game_types` is applied. Apply event_games, then redeploy the build-standings function (it now reads courses.sort_order) and rebuild birdline-app. Until then app.birdlinescoring.com runs the previous version; the demo has the new features.
+- **Cloud deploy done (Dec 16, 2026):** migration `20261216070000_event_games` applied to joksphdxhjtlvkvqjnef, build-standings redeployed (v4, reads courses.sort_order and per-station games; smoke-tested 200 ok), birdline-app rebuilt. app.birdlinescoring.com and the demo both have events with several games.
 - Still to do: per-game results on the TV board (it shows High Overall today); per-game division awards; shooters who only enter some games (today everyone is expected to shoot every game); starting posts for wobble trap in practices; confirm the 4-H Clover Clays default layout (3 stations, 25 targets) against the current 4-H handbook.
 
 ## Done 2026-12-16: per-event board addresses
