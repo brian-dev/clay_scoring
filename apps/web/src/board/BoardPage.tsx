@@ -7,7 +7,7 @@ import { useStandings } from './useStandings.ts';
 import { useBranding } from '../lib/branding.ts';
 import { useEventScope } from './eventScope.tsx';
 
-type Tab = 'overall' | 'divisions' | 'teams' | 'me';
+type Tab = 'overall' | 'games' | 'divisions' | 'teams' | 'me';
 
 export function RankChip({ rank }: { rank: number }) {
   return <span className={`rk${rank === 1 ? ' g' : rank <= 3 ? ' s' : ''}`}>{rank}</span>;
@@ -50,6 +50,8 @@ function Updated({ data, updatedAt }: { data: StandingsFile; updatedAt: number |
 export function BoardPage() {
   const { data, error, updatedAt } = useStandings(30_000);
   const { base, notFound } = useEventScope();
+  const games = data?.games && data.games.length > 1 ? data.games : null;
+  const [game, setGame] = useState(0);
   useBranding(data ? data.branding ?? normalizeBranding(undefined, data.eventName) : undefined);
   const [tab, setTab] = useState<Tab>('overall');
   const [division, setDivision] = useState(0);
@@ -64,10 +66,13 @@ export function BoardPage() {
 
   return (
     <div className="board">
-      <Band label={tab === 'divisions' ? 'Division rankings' : tab === 'teams' ? 'Team awards' : 'Live standings'} right={<span className="live">LIVE</span>} />
+      <Band
+        label={tab === 'divisions' ? 'Division rankings' : tab === 'teams' ? 'Team awards' : tab === 'games' ? 'Results by game' : games ? 'High overall' : 'Live standings'}
+        right={<span className="live">LIVE</span>}
+      />
       <main className="page stack">
         <div className="tabs">
-          {(['overall', 'divisions', 'teams', 'me'] as Tab[]).map((t) => (
+          {((games ? ['overall', 'games', 'divisions', 'teams', 'me'] : ['overall', 'divisions', 'teams', 'me']) as Tab[]).map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
               {t === 'me' ? 'Me' : t}
             </button>
@@ -80,6 +85,28 @@ export function BoardPage() {
         {data && tab === 'overall' && (
           <>
             <Rows rows={data.overall} />
+            <Updated data={data} updatedAt={updatedAt} />
+          </>
+        )}
+
+        {data && tab === 'games' && games && (
+          <>
+            <div className="tabs sub">
+              {games.map((g, i) => (
+                <button key={g.id} className={game === i ? 'on' : ''} onClick={() => setGame(i)}>
+                  {g.name}
+                </button>
+              ))}
+            </div>
+            {games[game] && (
+              <>
+                <div className="divhead">
+                  <span className="lab">{games[game]!.name}</span>
+                  <span className="muted small">{games[game]!.targets} targets</span>
+                </div>
+                <Rows rows={games[game]!.rows} />
+              </>
+            )}
             <Updated data={data} updatedAt={updatedAt} />
           </>
         )}

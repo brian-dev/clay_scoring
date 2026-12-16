@@ -25,6 +25,16 @@ export interface Station {
   number: number;
   name: string;
   targetCount: number;
+  /** The game (course) this station belongs to, when the event has several games. */
+  gameId?: string;
+}
+
+/** One game in an event (trap, skeet, a sporting course...). */
+export interface Game {
+  id: string;
+  name: string;
+  gameType: string | null;
+  sortOrder: number;
 }
 
 export interface Division {

@@ -49,8 +49,9 @@ async function buildOnce(client: SupabaseClient, eventId: string) {
     .single();
   if (evErr || !ev) throw new Error(`event: ${evErr?.message ?? 'not found'}`);
 
-  const [stations, divisions, teams, shooters, squads, scores, confirmations, disputes] = await Promise.all([
-    selectAll(client, 'stations', 'id, number, name, target_count', eventId),
+  const [stations, courses, divisions, teams, shooters, squads, scores, confirmations, disputes] = await Promise.all([
+    selectAll(client, 'stations', 'id, number, name, target_count, course_id', eventId),
+    selectAll(client, 'courses', 'id, name, game_type, sort_order', eventId),
     selectAll(client, 'divisions', 'id, name, sort_order, awards_depth', eventId),
     selectAll(client, 'teams', 'id, name', eventId),
     selectAll(client, 'shooters', 'id, first_name, last_name, is_minor, division_id, team_id', eventId),
@@ -88,7 +89,10 @@ async function buildOnce(client: SupabaseClient, eventId: string) {
       adultNameFormat: ev.adult_name_format,
       branding: normalizeBranding(ev.branding, ev.name),
     },
-    stations: stations.map((s) => ({ id: s.id as string, number: s.number as number, name: s.name as string, targetCount: s.target_count as number })),
+    stations: stations.map((s) => ({
+      id: s.id as string, number: s.number as number, name: s.name as string, targetCount: s.target_count as number, gameId: s.course_id as string,
+    })),
+    games: courses.map((c) => ({ id: c.id as string, name: c.name as string, gameType: (c.game_type as string | null) ?? null, sortOrder: c.sort_order as number })),
     divisions: divisions.map((d) => ({ id: d.id as string, name: d.name as string, sortOrder: d.sort_order as number, awardsDepth: d.awards_depth as number })),
     teams: teams.map((t) => ({ id: t.id as string, name: t.name as string })),
     // Only shooters in a real (non-practice) squad appear on the boards.

@@ -1,6 +1,8 @@
+import { gameType, type RoundLayout } from '@slayin/core';
 import { useState } from 'react';
+import { RoundBuilder } from '../practice/RoundBuilder.tsx';
 import { getAdminApi } from '../lib/env.ts';
-import type { AdminStation, EventSetup, PresentationKind, StationInput } from './adminApi.ts';
+import type { AdminGame, AdminStation, EventSetup, PresentationKind, StationInput } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
 
 const KINDS: [PresentationKind, string][] = [
@@ -31,56 +33,149 @@ function StationRow({ station, onSave, onDelete }: { station: StationInput; onSa
   );
 }
 
+function GameName({ game, onRename }: { game: AdminGame; onRename: (name: string) => Promise<void> }) {
+  const [name, setName] = useState(game.name);
+  return (
+    <div className="game-name">
+      <input className="text" value={name} onChange={(e) => setName(e.target.value)} aria-label="Game name" maxLength={60} />
+      {name.trim() !== game.name && <button className="btn btn-ink btn-sm" onClick={() => void onRename(name)}>Rename</button>}
+    </div>
+  );
+}
+
+/** Organizer console → Games & stations: the event's custom course plus games added from templates. */
 export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
   const api = getAdminApi();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
   const total = setup.stations.reduce((n, s) => n + s.targetCount, 0);
   const nextNumber = Math.max(0, ...setup.stations.map((s) => s.number)) + 1;
+  const withStations = setup.games.filter((g) => setup.stations.some((s) => s.gameId === g.id));
 
   const run = async (fn: () => Promise<void>, ok: string) => {
     try {
       await fn();
       await onChange();
       setMsg({ ok: true, text: ok });
+      return true;
     } catch (e) {
       setMsg({ ok: false, text: errText(e) });
+      return false;
     }
+  };
+  const save = (v: StationInput, ok: string) => {
+    if (setup.stations.some((s) => s.number === v.number && s.id !== v.id)) {
+      setMsg({ ok: false, text: `Station ${v.number} is already used in this event. Station numbers run across all games.` });
+      return Promise.resolve();
+    }
+    return run(() => api.saveStation(setup.event.id, setup.courseId, v), ok).then(() => {});
   };
 
   const toInput = (s: AdminStation): StationInput => ({ id: s.id, number: s.number, name: s.name, targetCount: s.targetCount, presentation: s.presentation });
+  const addGame = async (layout: RoundLayout) => {
+    const name = newName.trim() || gameType(layout.gameType).name;
+    if (await run(() => api.addGame(setup.event.id, name, layout), `${name} added with ${layout.stations.length} stations.`)) {
+      setAdding(false);
+      setNewName('');
+    }
+  };
 
   return (
     <div className="stack">
       {msg && <div className={msg.ok ? 'ok' : 'error'} role="status">{msg.text}</div>}
       <div className="card stack">
         <div className="divhead">
-          <span className="eyebrow">Course</span>
-          <span className="muted small"><b>{setup.stations.length}</b> stations · <b>{total}</b> targets per shooter</span>
+          <span className="eyebrow">Games</span>
+          <span className="muted small"><b>{withStations.length || 1}</b> {withStations.length === 1 ? 'game' : 'games'} · <b>{setup.stations.length}</b> stations · <b>{total}</b> targets per shooter</span>
         </div>
-        <p className="muted small">Pairs need an even number of targets; odd counts are scored as singles. Each station gets its own QR sign (Squads &amp; printing tab).</p>
-        <table className="tbl">
-          <thead><tr><th>#</th><th>Name</th><th>Targets</th><th>Presentation</th><th /></tr></thead>
-          <tbody>
-            {setup.stations.map((s) => (
-              <StationRow
-                key={`${s.id}-${s.number}-${s.targetCount}-${s.name}-${s.presentation}`}
-                station={toInput(s)}
-                onSave={(v) => run(() => api.saveStation(setup.event.id, setup.courseId, v), `Station ${v.number} saved.`)}
-                onDelete={() =>
-                  confirm(`Remove station ${s.number}? Any scores already recorded there are deleted too.`)
-                    ? run(() => api.deleteStation(s.id), `Station ${s.number} removed.`)
-                    : Promise.resolve()
-                }
-              />
-            ))}
-            <StationRow
-              key={`new-${nextNumber}`}
-              station={{ number: nextNumber, name: '', targetCount: 10, presentation: 'report_pair' }}
-              onSave={(v) => run(() => api.saveStation(setup.event.id, setup.courseId, v), `Station ${v.number} added.`)}
-            />
-          </tbody>
-        </table>
+        <p className="muted small" style={{ margin: 0 }}>
+          Run one game or several (trap, skeet, sporting, 5-Stand, Whizbang…). With two or more, each game gets its own leaderboard and the
+          High Overall adds them up. Every station gets its own QR sign (Squads &amp; printing tab); station numbers run across all games.
+        </p>
       </div>
+
+      {setup.games.map((g) => {
+        const stations = setup.stations.filter((s) => s.gameId === g.id);
+        const targets = stations.reduce((n, s) => n + s.targetCount, 0);
+        const custom = g.gameType === null;
+        return (
+          <section className="card stack game" key={g.id} aria-label={g.name}>
+            <div className="divhead">
+              <GameName key={g.name} game={g} onRename={(name) => run(() => api.renameGame(g.id, name), `Renamed to ${name.trim()}.`).then(() => {})} />
+              <span className="muted small">
+                {custom ? 'Your own stations' : gameType(g.gameType!).name} · <b>{stations.length}</b> stations · <b>{targets}</b> targets
+              </span>
+            </div>
+            <p className="muted small" style={{ margin: 0 }}>
+              {g.turnOrder === 'squad-rotation'
+                ? 'The squad takes turns down the line; the scorer follows the shooting order shot by shot.'
+                : 'Shooters take turns by the event’s turn order (Event tab).'}
+            </p>
+            {custom ? (
+              <>
+                <p className="muted small" style={{ margin: 0 }}>Pairs need an even number of targets; odd counts are scored as singles.</p>
+                <table className="tbl">
+                  <thead><tr><th>#</th><th>Name</th><th>Targets</th><th>Presentation</th><th /></tr></thead>
+                  <tbody>
+                    {stations.map((s) => (
+                      <StationRow
+                        key={`${s.id}-${s.number}-${s.targetCount}-${s.name}-${s.presentation}`}
+                        station={toInput(s)}
+                        onSave={(v) => save(v, `Station ${v.number} saved.`)}
+                        onDelete={() =>
+                          confirm(`Remove station ${s.number}? Any scores already recorded there are deleted too.`)
+                            ? run(() => api.deleteStation(s.id), `Station ${s.number} removed.`).then(() => {})
+                            : Promise.resolve()
+                        }
+                      />
+                    ))}
+                    <StationRow
+                      key={`new-${nextNumber}`}
+                      station={{ number: nextNumber, name: '', targetCount: 10, presentation: 'report_pair' }}
+                      onSave={(v) => save(v, `Station ${v.number} added.`)}
+                    />
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <table className="tbl">
+                <thead><tr><th>#</th><th>Name</th><th>Targets</th><th>Thrown as</th></tr></thead>
+                <tbody>
+                  {stations.map((s) => (
+                    <tr key={s.id}><td>{s.number}</td><td>{s.name}</td><td>{s.targetCount}</td><td className="muted">{s.presentationSummary}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {setup.games.length > 1 && (
+              <div>
+                <button
+                  className="btn btn-line btn-sm"
+                  onClick={() =>
+                    confirm(`Remove ${g.name} and its ${stations.length} stations? This isn't allowed once it has scores.`) &&
+                    void run(() => api.deleteGame(g.id), `${g.name} removed.`)
+                  }
+                >
+                  Remove {g.name}
+                </button>
+              </div>
+            )}
+          </section>
+        );
+      })}
+
+      {adding ? (
+        <div className="stack">
+          <label className="field">
+            <span>Name for this game (optional)</span>
+            <input className="text" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Trap · Field 2" maxLength={60} />
+          </label>
+          <RoundBuilder heading="Add a game" action={(n) => `Add ${n}`} onAdd={addGame} onCancel={() => setAdding(false)} />
+        </div>
+      ) : (
+        <button className="btn btn-clay" onClick={() => setAdding(true)}>+ Add a game</button>
+      )}
     </div>
   );
 }

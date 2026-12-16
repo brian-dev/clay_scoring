@@ -279,6 +279,22 @@ select tests.assert(public.claim_club_access() -> 'roles' = '[]'::jsonb, 'and si
 select tests.assert(public.members_practice_data() ->> 'role' is null, 'and they no longer see members data');
 reset role;
 
+\echo '--- removing a group from a practice'
+select tests.login('dddddddd-0000-4000-8000-0000000000b1');
+set role authenticated;
+do $$
+declare pv uuid; q uuid; n int;
+begin
+  select ids.v into pv from ids where k = 'ev';
+  select id into q from public.squads where event_id = pv order by number desc limit 1;
+  select count(*) into n from public.squads where event_id = pv;
+  delete from public.shooters where id in (select shooter_id from public.squad_members where squad_id = q) and event_id = pv;
+  delete from public.squads where id = q;
+  perform tests.assert((select count(*) from public.squads where event_id = pv) = n - 1, 'a coach removes a group from a practice');
+  perform tests.assert(exists (select 1 from public.club_members), 'its shooters stay on the club roster');
+end $$;
+reset role;
+
 \echo '--- club look'
 set role anon;
 select tests.assert((select branding from public.club_settings) is not null, 'anyone can read the club''s look (sign-in page)');

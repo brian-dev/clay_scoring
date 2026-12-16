@@ -2,6 +2,7 @@ import {
   AdminError,
   type AdminApi,
   type AdminDivision,
+  type AdminGame,
   type AdminStation,
   type EventSettings,
   type EventSetup,
@@ -9,6 +10,7 @@ import {
 } from './adminApi.ts';
 import { DIVISION_PRESET } from './registration.ts';
 import { clearDemoScoring } from '../lib/demoApi.ts';
+import { summarizeKinds } from './games.ts';
 import { demoBranding, DEMO_EVENT_NAME, DEMO_JOIN_CODE, saveDemoBranding } from '../lib/demoBranding.ts';
 
 /**
@@ -34,6 +36,7 @@ interface DemoSquad {
 }
 interface DemoState {
   event: EventSettings;
+  games?: AdminGame[];
   stations: AdminStation[];
   divisions: AdminDivision[];
   teams: { id: string; name: string }[];
@@ -54,6 +57,8 @@ function seed(): DemoState {
     targetCount: 8,
     qrToken: `station-${i + 1}`,
     presentation: 'report_pair',
+    gameId: 'demo-course',
+    presentationSummary: '4 report pairs',
   }));
   const divisions: AdminDivision[] = DIVISION_PRESET.map((d, i) => ({ id: `dv${i + 1}`, name: d.name, sortOrder: d.sortOrder, awardsDepth: 3 }));
   const sh = (id: string, firstName: string, lastName: string, div: number | null, isMinor = false, teamId: string | null = null): DemoShooter => ({
@@ -78,6 +83,7 @@ function seed(): DemoState {
       id: 'demo-event', name: DEMO_EVENT_NAME, eventDate: '2027-04-10', venue: 'Cedar Creek Sporting Grounds',
       joinCode: DEMO_JOIN_CODE, status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time', branding: demoBranding(), publicSlug: 'cedar-creek-classic',
     },
+    games: [{ id: 'demo-course', name: 'Sporting clays', gameType: null, turnOrder: 'one-at-a-time', sortOrder: 0 }],
     stations,
     divisions,
     teams: [{ id: 'tm1', name: 'Sponsor Team A' }, { id: 'tm2', name: 'Alumni Squad' }],
@@ -98,6 +104,12 @@ export function createDemoAdminApi(): AdminApi {
     state = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? seed();
     // Saved before turn order existed.
     state.event.turnOrder ??= 'one-at-a-time';
+    // Saved before events could hold several games.
+    state.games ??= [{ id: 'demo-course', name: 'Sporting clays', gameType: null, turnOrder: 'one-at-a-time', sortOrder: 0 }];
+    for (const st of state.stations) {
+      st.gameId ??= 'demo-course';
+      st.presentationSummary ??= '';
+    }
     // Saved before branding existed, or under the old demo event name and code.
     if (state.event.joinCode !== DEMO_JOIN_CODE) state = seed();
     state.event.branding = demoBranding();
@@ -158,6 +170,7 @@ export function createDemoAdminApi(): AdminApi {
       return structuredClone({
         event: state.event,
         courseId: 'demo-course',
+        games: [...(state.games ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
         stations: [...state.stations].sort((a, b) => a.number - b.number),
         divisions: [...state.divisions].sort((a, b) => a.sortOrder - b.sortOrder),
         teams: state.teams,
@@ -207,11 +220,37 @@ export function createDemoAdminApi(): AdminApi {
     async saveStation(_e, _c, s) {
       if (state.stations.some((x) => x.number === s.number && x.id !== s.id)) throw new AdminError(`Station ${s.number} already exists.`);
       if (s.id) state.stations = state.stations.map((x) => (x.id === s.id ? { ...x, ...s, id: x.id } : x));
-      else state.stations.push({ ...s, id: id('st'), qrToken: id('stn') });
+      else state.stations.push({ ...s, id: id('st'), qrToken: id('stn'), gameId: 'demo-course', presentationSummary: '' });
       save();
     },
     async deleteStation(stationId) {
       state.stations = state.stations.filter((s) => s.id !== stationId);
+      save();
+    },
+    async addGame(_e, name, layout) {
+      if (!name.trim()) throw new AdminError('Give the game a name.');
+      const gameId = id('game');
+      const games = (state.games ??= []);
+      games.push({ id: gameId, name: name.trim(), gameType: layout.gameType, turnOrder: layout.turnOrder, sortOrder: Math.max(0, ...games.map((g) => g.sortOrder)) + 1 });
+      let next = Math.max(0, ...state.stations.map((x) => x.number)) + 1;
+      for (const st of layout.stations) {
+        const kinds = st.presentations.map((p) => p.kind);
+        state.stations.push({
+          id: id('st'), number: next++, name: st.name, targetCount: st.targets.length, qrToken: id('stn'),
+          presentation: kinds[0] ?? 'single', gameId, presentationSummary: summarizeKinds(kinds),
+        });
+      }
+      save();
+    },
+    async renameGame(gameId, name) {
+      if (!name.trim()) throw new AdminError('Give the game a name.');
+      state.games = (state.games ?? []).map((g) => (g.id === gameId ? { ...g, name: name.trim() } : g));
+      save();
+    },
+    async deleteGame(gameId) {
+      if ((state.games ?? []).length <= 1) throw new AdminError('An event needs at least one game.');
+      state.games = (state.games ?? []).filter((g) => g.id !== gameId);
+      state.stations = state.stations.filter((s) => s.gameId !== gameId);
       save();
     },
 

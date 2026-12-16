@@ -101,6 +101,8 @@ export interface PracticeApi {
   addShooters(practiceId: string, memberIds: string[], groupSize: number): Promise<number>;
   addRound(practiceId: string, layout: RoundLayout): Promise<string>;
   deleteRound(courseId: string): Promise<void>;
+  /** Removes a group and its shooters' scores from a practice (club members stay on the roster). */
+  removeGroup(practiceId: string, squadId: string): Promise<void>;
   setEntry(entry: RoundEntry & { practiceId: string }): Promise<void>;
   saveNote(practiceId: string, memberId: string, note: string): Promise<void>;
 

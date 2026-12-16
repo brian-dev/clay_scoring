@@ -17,7 +17,7 @@ type Tab = 'event' | 'look' | 'stations' | 'divisions' | 'registration' | 'squad
 const TABS: [Tab, string][] = [
   ['event', 'Event'],
   ['look', 'Look & branding'],
-  ['stations', 'Stations'],
+  ['stations', 'Games & stations'],
   ['divisions', 'Divisions'],
   ['registration', 'Registration'],
   ['squads', 'Squads & printing'],

@@ -52,7 +52,7 @@ export function ScorerApp() {
         const st = await api.startStation(token, deviceId(), APP_VERSION);
         saveStation(st);
         setStation(st);
-        setNotice(`Scoring station ${st.number}${st.name ? ` · ${st.name}` : ''}.`);
+        setNotice(`Scoring ${st.gameName ? `${st.gameName}, ` : ''}station ${st.number}${st.name ? ` · ${st.name}` : ''}.`);
       } catch (e) {
         setError(message(e));
       } finally {
@@ -101,7 +101,7 @@ export function ScorerApp() {
     [status],
   );
 
-  const label = station ? `Station ${station.number}${session ? ` · ${session.displayName}` : ''}` : session ? session.eventName : 'Volunteer scoring';
+  const label = station ? `${station.gameName ? `${station.gameName} · ` : ''}Station ${station.number}${session ? ` · ${session.displayName}` : ''}` : session ? session.eventName : 'Volunteer scoring';
 
   return (
     <>

@@ -1,4 +1,4 @@
-import type { Branding } from '@slayin/core';
+import type { Branding, GameType, RoundLayout } from '@slayin/core';
 import type { ImportRow } from './registration.ts';
 
 /** Organizer-side operations. Implemented for Supabase and for demo mode. */
@@ -38,6 +38,20 @@ export interface AdminStation {
   qrToken: string;
   /** How targets are presented; applied to the whole station. */
   presentation: PresentationKind;
+  /** The game (course) this station belongs to. */
+  gameId: string;
+  /** Number of presentations of each kind, for stations built from a game template (e.g. "5 true pairs"). */
+  presentationSummary: string;
+}
+
+/** A game in the event: the custom sporting course, or one added from a template (trap, skeet, Whizbang...). */
+export interface AdminGame {
+  id: string;
+  name: string;
+  /** null = the event's own custom course (stations edited one by one). */
+  gameType: GameType | null;
+  turnOrder: 'one-at-a-time' | 'squad-rotation';
+  sortOrder: number;
 }
 
 export interface AdminDivision {
@@ -68,7 +82,9 @@ export interface AdminSquad {
 
 export interface EventSetup {
   event: EventSettings;
+  /** The event's custom course (the first game). */
   courseId: string;
+  games: AdminGame[];
   stations: AdminStation[];
   divisions: AdminDivision[];
   teams: { id: string; name: string }[];
@@ -122,6 +138,11 @@ export interface AdminApi {
 
   saveStation(eventId: string, courseId: string, station: StationInput): Promise<void>;
   deleteStation(stationId: string): Promise<void>;
+  /** Adds a game from a layout (a standard one, or edited); its stations get the next numbers. */
+  addGame(eventId: string, name: string, layout: RoundLayout): Promise<void>;
+  renameGame(gameId: string, name: string): Promise<void>;
+  /** Refused once the game has scores. */
+  deleteGame(gameId: string): Promise<void>;
 
   addDivisions(eventId: string, divisions: { name: string; sortOrder: number }[]): Promise<void>;
   updateDivision(divisionId: string, patch: { awardsDepth?: number; sortOrder?: number }): Promise<void>;

@@ -160,3 +160,6 @@ textarea.text.csv { font-family: var(--f-mono); font-size: 0.85rem; resize: vert
 .logo-preview { height: 56px; max-width: 180px; object-fit: contain; background: var(--band); border-radius: 8px; padding: 6px 10px; }
 textarea.sponsors { width: 100%; padding: 12px; border: 1.5px solid var(--line); border-radius: 8px; font: inherit; font-size: 1rem; line-height: 1.5; resize: vertical; }
 textarea.sponsors:focus { border-color: var(--clay); outline: none; }
+.game-name { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 0; }
+.game-name .text { font-weight: 700; font-size: 1.05rem; padding: 6px 10px; max-width: 320px; }
+.game .divhead { flex-wrap: wrap; gap: 8px; }

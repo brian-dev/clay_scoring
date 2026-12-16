@@ -12,14 +12,26 @@ import {
 import { useState } from 'react';
 
 /** Game types whose layout varies by club or course, so coaches can edit the stations. */
-const EDITABLE = new Set<GameType>(['sporting', 'five_stand', 'fitasc', 'skeet_doubles']);
+const EDITABLE = new Set<GameType>(['sporting', 'five_stand', 'fitasc', 'skeet_doubles', 'super_sporting', 'compak', 'clover_clays']);
 
 const KIND_SHORT: Record<PresentationKind, string> = { single: 'S', report_pair: 'RP', true_pair: 'TP', following_pair: 'FP' };
 const KIND_NAME: Record<PresentationKind, string> = { single: 'Single', report_pair: 'Report pair', true_pair: 'True pair', following_pair: 'Following pair' };
 
-export function RoundBuilder({ onAdd, onCancel }: { onAdd: (layout: RoundLayout) => Promise<void>; onCancel: () => void }) {
-  const [type, setType] = useState<GameType>('trap_singles');
-  const [layout, setLayout] = useState<RoundLayout>(() => standardLayout('trap_singles'));
+export function RoundBuilder({
+  onAdd,
+  onCancel,
+  heading = 'Add a round',
+  action = (name: string) => `Add ${name} round`,
+  initial = 'trap_singles',
+}: {
+  onAdd: (layout: RoundLayout) => Promise<void>;
+  onCancel: () => void;
+  heading?: string;
+  action?: (gameName: string) => string;
+  initial?: GameType;
+}) {
+  const [type, setType] = useState<GameType>(initial);
+  const [layout, setLayout] = useState<RoundLayout>(() => standardLayout(initial));
   const [busy, setBusy] = useState(false);
   const editable = EDITABLE.has(type);
   const errors = validateLayout(layout);
@@ -34,7 +46,7 @@ export function RoundBuilder({ onAdd, onCancel }: { onAdd: (layout: RoundLayout)
 
   return (
     <div className="card stack">
-      <span className="eyebrow">Add a round</span>
+      <span className="eyebrow">{heading}</span>
       <label className="field">
         <span>Game</span>
         <select className="text" value={type} onChange={(e) => pick(e.target.value as GameType)}>
@@ -104,7 +116,7 @@ export function RoundBuilder({ onAdd, onCancel }: { onAdd: (layout: RoundLayout)
             }
           }}
         >
-          Add {gameType(type).name} round
+          {action(gameType(type).name)}
         </button>
         <button type="button" className="btn btn-line" onClick={onCancel}>Cancel</button>
       </div>

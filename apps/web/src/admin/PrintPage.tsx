@@ -66,16 +66,18 @@ function SquadCard({ squad, setup, origin }: { squad: AdminSquad; setup: EventSe
 }
 
 function StationSign({ station, setup, origin }: { station: AdminStation; setup: EventSetup; origin: string }) {
+  const games = setup.games.filter((g) => setup.stations.some((s) => s.gameId === g.id));
+  const game = games.length > 1 ? games.find((g) => g.id === station.gameId) : undefined;
   return (
     <section className="psign">
       <header className="pband">
         <BrandTitle branding={setup.event.branding} />
       </header>
       <div className="psign-body">
-        <div className="lab clay">Station</div>
+        <div className="lab clay">{game ? `${game.name} · Station` : 'Station'}</div>
         <div className="disp huge">{station.number}</div>
         <div className="sname">{station.name}</div>
-        <div className="muted">{station.targetCount} targets · {presentationName[station.presentation]}</div>
+        <div className="muted">{station.targetCount} targets · {station.presentationSummary || presentationName[station.presentation]}</div>
         <Qr url={stationQrUrl(origin, station.qrToken)} label={`QR code for station ${station.number}`} />
         <b className="cta">Volunteers: scan to score this station</b>
         <span className="mono code">Code: {station.qrToken} · Event {setup.event.joinCode}</span>

@@ -40,6 +40,12 @@ export interface StationInfo {
   presentations: Presentation[];
   /** Set by the event; missing means one-at-a-time. */
   turnOrder?: TurnOrder;
+  /** True when the station's game always rotates the whole squad (trap, 5-Stand, Whizbang, Compak). */
+  squadRotation?: boolean;
+  /** What each target is (e.g. "High house", "Pair 2 · 1st"), from the game template. */
+  targetLabels?: string[];
+  /** The game this station belongs to, in events with several games. */
+  gameName?: string;
 }
 
 export interface Cell {
@@ -292,7 +298,9 @@ export function tallies(state: ScoringState, roster: readonly RosterShooter[], t
 }
 
 /** "Report pair 2 · Target 1 of 2" for a target number, using the station's presentations. */
-export function targetLabel(station: Pick<StationInfo, 'presentations' | 'targetCount'>, targetNo: number): string {
+export function targetLabel(station: Pick<StationInfo, 'presentations' | 'targetCount' | 'targetLabels'>, targetNo: number): string {
+  const fromTemplate = station.targetLabels?.[targetNo - 1];
+  if (fromTemplate) return `${fromTemplate} · Target ${targetNo} of ${station.targetCount}`;
   const names: Record<Presentation['kind'], string> = {
     single: 'Single',
     report_pair: 'Report pair',

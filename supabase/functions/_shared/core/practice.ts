@@ -20,7 +20,12 @@ export type GameType =
   | 'skeet_doubles'
   | 'sporting'
   | 'five_stand'
-  | 'fitasc';
+  | 'fitasc'
+  | 'wobble_trap'
+  | 'whizbang'
+  | 'super_sporting'
+  | 'compak'
+  | 'clover_clays';
 
 export type Discipline = 'trap' | 'skeet' | 'sporting';
 
@@ -43,6 +48,11 @@ export const GAME_TYPES: readonly GameTypeInfo[] = [
   { id: 'sporting', name: 'Sporting clays', short: 'Sporting', discipline: 'sporting', targets: 50, description: 'Coach sets the stations · default 10 stations × 5 targets' },
   { id: 'five_stand', name: '5-Stand', short: '5-Stand', discipline: 'sporting', targets: 25, description: '5 stands × 5 targets: a single, then two pairs' },
   { id: 'fitasc', name: 'FITASC', short: 'FITASC', discipline: 'sporting', targets: 25, description: 'Parcours of 25 · singles, then pairs at each peg' },
+  { id: 'wobble_trap', name: 'Wobble trap', short: 'Wobble', discipline: 'trap', targets: 25, description: '5 posts × 5 targets · height and angle vary' },
+  { id: 'whizbang', name: 'Whizbang', short: 'Whizbang', discipline: 'sporting', targets: 50, description: '5 stands × 5 true pairs · squad rotates stands (Texas 4-H / TPWD)' },
+  { id: 'super_sporting', name: 'Super sporting', short: 'Super sporting', discipline: 'sporting', targets: 25, description: 'Organizer sets the stands · default 5 stands × 5 targets: single, report pair, true pair' },
+  { id: 'compak', name: 'Compak sporting', short: 'Compak', discipline: 'sporting', targets: 25, description: '5 stands × 5 targets: a single, then two pairs · squad rotates stands' },
+  { id: 'clover_clays', name: '4-H Clover Clays', short: 'Clover Clays', discipline: 'sporting', targets: 25, description: 'Short sporting course for 4-H · default 3 stations, organizer can change them' },
 ];
 
 export const gameType = (id: GameType): GameTypeInfo => GAME_TYPES.find((g) => g.id === id)!;
@@ -170,6 +180,22 @@ function fiveStand(): StationLayout[] {
   );
 }
 
+/** Whizbang: five stands, five true pairs at each; the squad rotates stands after each series. */
+function whizbang(): StationLayout[] {
+  return Array.from({ length: 5 }, (_, i) =>
+    station(i + 1, `Stand ${i + 1}`, Array.from({ length: 5 }, () => ({ kind: 'true_pair' as const }))),
+  );
+}
+
+/** 4-H Clover Clays starting layout: three stations (9, 8 and 8 targets); organizers adjust to their course. */
+function cloverClays(): StationLayout[] {
+  return [
+    station(1, 'Station 1', [{ kind: 'single' }, { kind: 'report_pair' }, { kind: 'report_pair' }, { kind: 'true_pair' }, { kind: 'true_pair' }]),
+    station(2, 'Station 2', [{ kind: 'report_pair' }, { kind: 'report_pair' }, { kind: 'true_pair' }, { kind: 'true_pair' }]),
+    station(3, 'Station 3', [{ kind: 'report_pair' }, { kind: 'report_pair' }, { kind: 'true_pair' }, { kind: 'true_pair' }]),
+  ];
+}
+
 function fitasc(): StationLayout[] {
   const peg = (n: number, singles: number) =>
     station(n, `Peg ${n}`, [
@@ -199,6 +225,16 @@ export function standardLayout(id: GameType): RoundLayout {
       return { gameType: id, turnOrder: 'squad-rotation', stations: fiveStand() };
     case 'fitasc':
       return { gameType: id, turnOrder: 'one-at-a-time', stations: fitasc() };
+    case 'wobble_trap':
+      return { gameType: id, turnOrder: 'squad-rotation', stations: trap(false) };
+    case 'whizbang':
+      return { gameType: id, turnOrder: 'squad-rotation', stations: whizbang() };
+    case 'super_sporting':
+      return { gameType: id, turnOrder: 'one-at-a-time', stations: Array.from({ length: 5 }, (_, i) => station(i + 1, `Stand ${i + 1}`, [{ kind: 'single' }, { kind: 'report_pair' }, { kind: 'true_pair' }])) };
+    case 'compak':
+      return { gameType: id, turnOrder: 'squad-rotation', stations: fiveStand() };
+    case 'clover_clays':
+      return { gameType: id, turnOrder: 'one-at-a-time', stations: cloverClays() };
   }
 }
 

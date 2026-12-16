@@ -184,6 +184,14 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
       must(await db.from('courses').delete().eq('id', courseId));
     },
 
+    async removeGroup(practiceId, squadId) {
+      const members = must(await db.from('squad_members').select('shooter_id').eq('squad_id', squadId)) as Row[];
+      const ids = members.map((m) => m.shooter_id as string);
+      // Practice shooters are per-practice copies of club members; removing them removes their taps too.
+      if (ids.length) must(await db.from('shooters').delete().in('id', ids).eq('event_id', practiceId));
+      must(await db.from('squads').delete().eq('id', squadId).eq('event_id', practiceId));
+    },
+
     async setEntry({ practiceId, courseId, shooterId, startPost, yardage }) {
       must(
         await db.from('round_entries').upsert(

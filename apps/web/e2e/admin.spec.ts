@@ -70,3 +70,26 @@ test('organizer removes the practice squad and can add it back', async ({ page }
   await expect(page.getByRole('status')).toHaveText('Practice squad added.');
   await expect(page.getByRole('button', { name: 'Remove the practice squad' })).toBeVisible();
 });
+
+test('organizer adds a Whizbang game next to the sporting course, then removes it', async ({ page }) => {
+  page.on('dialog', (d) => void d.accept());
+  await page.goto('/admin/demo-event/stations');
+  await page.getByRole('button', { name: '+ Add a game' }).click();
+  await page.getByRole('combobox', { name: /^Game/ }).selectOption('whizbang');
+  await page.getByRole('button', { name: 'Add Whizbang' }).click();
+  await expect(page.getByRole('status')).toHaveText('Whizbang added with 5 stations.');
+  const game = page.getByRole('region', { name: 'Whizbang' });
+  await expect(game).toContainText('5 stations');
+  await expect(game).toContainText('50 targets');
+  await expect(game).toContainText('5 true pairs');
+  await expect(page.getByText('2 games · 10 stations')).toBeVisible();
+
+  // Signs show the game name once the event has two games.
+  await page.goto('/admin/demo-event/print/stations');
+  await expect(page.locator('.psign').last()).toContainText('Whizbang · Station');
+
+  await page.goto('/admin/demo-event/stations');
+  await page.getByRole('button', { name: 'Remove Whizbang' }).click();
+  await expect(page.getByRole('status')).toHaveText('Whizbang removed.');
+  await expect(page.getByRole('region', { name: 'Whizbang' })).toHaveCount(0);
+});

@@ -33,6 +33,12 @@ Work paused here so Brian could change direction. Pick up from this list.
 6. Done 2026-12-16: scoring app hosted at https://app.birdlinescoring.com (demo at demo., landing page at the apex). `scoringAppUrl` set on team-site branch `members-live`.
 7. Housekeeping: delete the "Branding smoke test" event (code BRANDT1) and files under `standings/11111111-2222-4333-8444-555555555555/`. Also: delete the two leftover smoke-test files under `standings/1897326a-bdf2-4a04-b913-506882185f6f/` in the Storage dashboard (SQL can't).
 
+## Done 2026-12-16: games in events, practice clean-up
+
+- Events can mix games (trap incl. handicap, doubles and wobble; skeet and doubles skeet; sporting, super sporting, Compak, 5-Stand, FITASC, Whizbang, 4-H Clover Clays). One scorer per post/station (Brian's choice). Per-game leaderboards plus combined High Overall.
+- Organizers can remove the practice squad (Squad 99); coaches can remove a group from a practice.
+- Still to do: per-game results on the TV board (it shows High Overall today); per-game division awards; shooters who only enter some games (today everyone is expected to shoot every game); starting posts for wobble trap in practices; confirm the 4-H Clover Clays default layout (3 stations, 25 targets) against the current 4-H handbook.
+
 ## Done 2026-12-16: per-event board addresses
 
 Each event has a public address (`events.public_slug`, set on the Event tab): `/e/<address>/board`, `/e/<address>/tv`, `/e/<address>/me/<squad>`. Anyone can look an address up (`event_by_slug`); squad-card QR codes use it. Plain `/board` and `/tv` only work in the demo or a build with `VITE_PUBLIC_EVENT_ID`.

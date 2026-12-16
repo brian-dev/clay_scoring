@@ -59,3 +59,15 @@ test('coach keeps the roster with parent emails', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('Tessa saved.');
   await expect(page.getByLabel('Parent emails').and(page.locator('[value="quinn.family@example.com"]'))).toBeVisible();
 });
+
+test('coach removes a group from a practice', async ({ page }) => {
+  page.on('dialog', (d) => void d.accept());
+  await page.goto('/coach');
+  await page.getByRole('button', { name: 'Everyone' }).click();
+  await page.getByRole('button', { name: 'Start practice with 8' }).click();
+  await expect(page.getByText('Group 2', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove group 2' }).click();
+  await expect(page.getByRole('status')).toHaveText('Group 2 removed.');
+  await expect(page.getByText('Group 2', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Group 1', { exact: true })).toBeVisible();
+});

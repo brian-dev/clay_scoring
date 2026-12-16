@@ -217,6 +217,11 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
       save();
       return round.id;
     },
+    async removeGroup(practiceId, squadId) {
+      const p = practice(practiceId);
+      p.squads = p.squads.filter((q) => q.id !== squadId).map((q, i) => ({ ...q, number: i + 1 }));
+      save();
+    },
     async deleteRound(courseId) {
       for (const p of state.practices) {
         p.rounds = p.rounds.filter((r) => r.id !== courseId);

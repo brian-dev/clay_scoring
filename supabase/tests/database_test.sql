@@ -442,6 +442,38 @@ update public.events set public_slug = 'hijack' where id = '00000000-0000-4000-8
 select tests.assert((select public_slug from public.events where id = '00000000-0000-4000-8000-000000000001') is null, 'scorers cannot set the public address');
 reset role;
 
+\echo '--- events with several games'
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
+set role authenticated;
+do $$
+declare v uuid; g uuid; j jsonb; tok text; first_num int;
+begin
+  select id into v from public.events where join_code = 'TEST01';
+  select coalesce(max(number), 0) + 1 into first_num from public.stations where event_id = v;
+  g := public.add_event_game(v, 'Trap', 'trap_singles', '{"turn_order": "squad-rotation", "stations": [
+    {"name": "Rotation 1", "presentations": [{"ord": 1, "kind": "single", "target_count": 1}, {"ord": 2, "kind": "single", "target_count": 1}],
+     "targets": [{"label": "Shot 1"}, {"label": "Shot 2"}]},
+    {"name": "Rotation 2", "presentations": [{"ord": 1, "kind": "single", "target_count": 1}, {"ord": 2, "kind": "single", "target_count": 1}],
+     "targets": [{"label": "Shot 1"}, {"label": "Shot 2"}]}]}');
+  perform tests.assert((select count(*) from public.stations where course_id = g) = 2, 'a game is added with its stations');
+  perform tests.assert((select min(number) from public.stations where course_id = g) = first_num, 'its stations continue the event''s numbering');
+  select qr_token into tok from public.stations where course_id = g order by number limit 1;
+  j := public.start_station_session(tok, gen_random_uuid());
+  perform tests.assert(j ->> 'turn_order' = 'squad-rotation', 'trap stations rotate the whole squad');
+  perform tests.assert(j -> 'game' ->> 'name' = 'Trap', 'scorers see which game the station belongs to');
+  perform tests.assert(j -> 'station' -> 'targets' -> 0 ->> 'label' = 'Shot 1', 'and what each target is');
+  perform public.rename_event_game(g, 'Trap · Field 2');
+  perform tests.assert((select name from public.courses where id = g) = 'Trap · Field 2', 'games can be renamed');
+  perform public.delete_event_game(g);
+  perform tests.assert(not exists (select 1 from public.courses where id = g), 'a game without scores can be removed');
+end $$;
+select tests.expect_error($$select public.add_event_game((select id from public.events where join_code = 'TEST01'), 'Empty', 'skeet', '{"stations": []}')$$, 'at least one station');
+reset role;
+select tests.login('bbbbbbbb-0000-4000-8000-000000000001', true);  -- scorer on SLAYIN
+set role authenticated;
+select tests.expect_error($$select public.add_event_game('00000000-0000-4000-8000-000000000001', 'Trap', 'trap_singles', '{"stations": [{"name": "x", "presentations": [{"ord": 1, "kind": "single", "target_count": 1}]}]}')$$, 'Only the event''s organizers');
+reset role;
+
 \echo '--- standings function secret'
 select tests.assert(length((select value from private.settings where key = 'standings_function_secret')) = 64,
   'the database generates its own standings secret');

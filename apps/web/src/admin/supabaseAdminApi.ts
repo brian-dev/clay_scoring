@@ -1,4 +1,5 @@
-import { normalizeBranding } from '@slayin/core';
+import { normalizeBranding, type GameType } from '@slayin/core';
+import { summarizeKinds } from './games.ts';
 import { getStaffClient } from '../lib/staffClient.ts';
 import { rememberSignInReturn } from '../lib/signInReturn.ts';
 import {
@@ -73,8 +74,8 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
     async loadSetup(eventId): Promise<EventSetup> {
       const [ev, courses, stations, presentations, divisions, teams, shooters, squads] = await Promise.all([
         db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug').eq('id', eventId).single(),
-        db.from('courses').select('id').eq('event_id', eventId).limit(1),
-        db.from('stations').select('id, number, name, target_count, qr_token').eq('event_id', eventId).order('number'),
+        db.from('courses').select('id, name, game_type, turn_order, sort_order').eq('event_id', eventId).order('sort_order').order('id'),
+        db.from('stations').select('id, number, name, target_count, qr_token, course_id').eq('event_id', eventId).order('number'),
         db.from('presentations').select('station_id, kind').order('ord'),
         db.from('divisions').select('id, name, sort_order, awards_depth').eq('event_id', eventId).order('sort_order'),
         db.from('teams').select('id, name').eq('event_id', eventId).order('name'),
@@ -88,7 +89,8 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       const tms = must(teams) as Row[];
       const shs = must(shooters) as Row[];
       const sqs = must(squads) as Row[];
-      const courseId = ((must(courses) as Row[])[0]?.id as string | undefined) ?? '';
+      const crs = must(courses) as Row[];
+      const courseId = (crs.find((c) => !c.game_type)?.id ?? crs[0]?.id ?? '') as string;
 
       const divName = new Map(divs.map((d) => [d.id, d.name as string]));
       const teamName = new Map(tms.map((t) => [t.id, t.name as string]));
@@ -119,7 +121,11 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
           .filter((m): m is NonNullable<typeof m> => m !== null),
       }));
       const firstKind = new Map<string, PresentationKind>();
-      for (const p of pres) if (!firstKind.has(p.station_id)) firstKind.set(p.station_id, p.kind);
+      const kindsOf = new Map<string, PresentationKind[]>();
+      for (const p of pres) {
+        if (!firstKind.has(p.station_id)) firstKind.set(p.station_id, p.kind);
+        kindsOf.set(p.station_id, [...(kindsOf.get(p.station_id) ?? []), p.kind]);
+      }
 
       const event: EventSettings = {
         id: e.id,
@@ -146,6 +152,15 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
           targetCount: s.target_count,
           qrToken: s.qr_token,
           presentation: firstKind.get(s.id) ?? 'single',
+          gameId: s.course_id as string,
+          presentationSummary: summarizeKinds(kindsOf.get(s.id) ?? []),
+        })),
+        games: crs.map((c) => ({
+          id: c.id as string,
+          name: c.name as string,
+          gameType: (c.game_type as GameType | null) ?? null,
+          turnOrder: c.turn_order === 'squad-rotation' ? 'squad-rotation' : 'one-at-a-time',
+          sortOrder: c.sort_order as number,
         })),
         divisions: divs.map((d) => ({ id: d.id, name: d.name, sortOrder: d.sort_order, awardsDepth: d.awards_depth })),
         teams: tms.map((t) => ({ id: t.id, name: t.name })),
@@ -204,6 +219,21 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
 
     async deleteStation(stationId) {
       must(await db.from('stations').delete().eq('id', stationId));
+    },
+
+    async addGame(eventId, name, layout) {
+      must(await db.rpc('add_event_game', {
+        p_event: eventId,
+        p_name: name,
+        p_game_type: layout.gameType,
+        p_layout: { turn_order: layout.turnOrder, stations: layout.stations.map((st) => ({ name: st.name, presentations: st.presentations, targets: st.targets })) },
+      }));
+    },
+    async renameGame(gameId, name) {
+      must(await db.rpc('rename_event_game', { p_course: gameId, p_name: name }));
+    },
+    async deleteGame(gameId) {
+      must(await db.rpc('delete_event_game', { p_course: gameId }));
     },
 
     async addDivisions(eventId, divisions) {

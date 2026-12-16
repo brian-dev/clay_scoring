@@ -73,7 +73,12 @@ export interface RawStation {
   event_id: string;
   /** Older servers don't send it; that means one shooter at a time. */
   turn_order?: TurnOrder;
-  station: { id: string; number: number; name: string; target_count: number; presentations: Presentation[] };
+  game?: { id: string; name: string; game_type: string | null } | null;
+  station: {
+    id: string; number: number; name: string; target_count: number; presentations: Presentation[];
+    targets?: { label?: string }[];
+    turn_order?: TurnOrder | null;
+  };
 }
 export interface RawSquad {
   id: string;
@@ -91,6 +96,9 @@ export const toStation = (raw: RawStation): StationInfo => ({
   targetCount: raw.station.target_count,
   presentations: raw.station.presentations ?? [],
   turnOrder: raw.turn_order ?? 'one-at-a-time',
+  ...(raw.station.turn_order === 'squad-rotation' ? { squadRotation: true } : {}),
+  ...(raw.station.targets?.some((t) => t?.label) ? { targetLabels: raw.station.targets.map((t) => t?.label ?? '') } : {}),
+  ...(raw.game?.name ? { gameName: raw.game.name } : {}),
 });
 
 export const toSquad = (raw: RawSquad): SquadInfo => ({

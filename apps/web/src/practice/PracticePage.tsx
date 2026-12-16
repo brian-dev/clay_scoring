@@ -166,7 +166,19 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
         <div className="squads">
           {detail.squads.map((q) => (
             <div className="sq" key={q.id}>
-              <span className="lab">Group {q.number}</span>
+              <div className="prow">
+                <span className="lab">Group {q.number}</span>
+                <button
+                  className="btn btn-line btn-sm"
+                  aria-label={`Remove group ${q.number}`}
+                  onClick={() =>
+                    confirm(`Remove group ${q.number} from this practice? Their scores from today go with it. They stay on the club roster.`) &&
+                    void run(() => api.removeGroup(detail.id, q.id), `Group ${q.number} removed.`)
+                  }
+                >
+                  Remove
+                </button>
+              </div>
               <ol>{q.shooters.map((s) => <li key={s.id}>{displayName({ ...s, isMinor: false })}</li>)}</ol>
             </div>
           ))}

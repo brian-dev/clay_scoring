@@ -6,6 +6,7 @@ import type {
   Dispute,
   Division,
   EventConfig,
+  Game,
   ScoreRecord,
   Shooter,
   Squad,
@@ -32,6 +33,8 @@ export interface StandingsInput {
   scores: ScoreRecord[];
   confirmations: StationConfirmation[];
   disputes: Dispute[];
+  /** The event's games; results per game are added when two or more have stations. */
+  games?: Game[];
   /** Injected for deterministic tests. */
   now?: Date;
 }
@@ -68,6 +71,15 @@ export interface TeamRow {
   finished: boolean;
 }
 
+/** Results for one game of a multi-game event (e.g. Trap, Skeet), ranked on that game's targets only. */
+export interface GameBoard {
+  id: string;
+  name: string;
+  gameType: string | null;
+  targets: number;
+  rows: BoardRow[];
+}
+
 export interface LewisBoard {
   group: number;
   rows: BoardRow[];
@@ -91,6 +103,8 @@ export interface StandingsFile {
   teams: TeamRow[];
   /** Present when the event uses Lewis Class. Provisional until `final`. */
   lewis: LewisBoard[] | null;
+  /** Present when the event has two or more games; `overall` is then the combined High Overall. */
+  games?: GameBoard[] | null;
   /** Scores two devices disagree on; shown to staff, not on public boards. */
   conflictCount: number;
 }
@@ -218,6 +232,8 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
     else if (done > 0) squadsOnCourse++;
   }
 
+  const games = buildGames(input.games ?? [], stationsAsc, rankInputs, toRow, event);
+
   const branding = event.branding ?? normalizeBranding(undefined, event.name);
   const standings: StandingsFile = {
     version: 1,
@@ -234,6 +250,7 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
     divisions,
     teams,
     lewis,
+    games,
     conflictCount: conflicts.length,
   };
 
@@ -266,6 +283,38 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
   }
 
   return { standings, squads };
+}
+
+/** Per-game results when the event has two or more games with stations. */
+function buildGames(
+  games: Game[],
+  stationsAsc: Station[],
+  shooters: ShooterRankInput[],
+  toRow: (r: Ranked<ShooterRankInput>) => BoardRow,
+  event: EventConfig,
+): GameBoard[] | null {
+  const withStations = [...games]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((g) => ({ game: g, stations: stationsAsc.filter((s) => s.gameId === g.id) }))
+    .filter((g) => g.stations.length > 0);
+  if (withStations.length < 2) return null;
+  return withStations.map(({ game, stations }) => {
+    const desc = [...stations].reverse();
+    const entries: ShooterRankInput[] = shooters.map((r) => {
+      const per = stations.map((s) => r.totals.stations.get(s.id)!);
+      const total = per.reduce((n, s) => n + s.hits, 0);
+      const done = per.filter((s) => s.complete).length;
+      return {
+        ...r,
+        total,
+        finished: done === stations.length,
+        countback: desc.map((s) => r.totals.stations.get(s.id)?.hits ?? 0),
+        totals: { ...r.totals, total, stationsComplete: done, stationCount: stations.length, finished: done === stations.length },
+      };
+    });
+    const ranked = rankEntries(entries, { tieBreak: event.tieBreak, awardsDepth: 1 });
+    return { id: game.id, name: game.name, gameType: game.gameType, targets: courseTargetCount(stations), rows: ranked.map(toRow) };
+  });
 }
 
 function buildTeams(teams: Team[], shooters: ShooterRankInput[], bestN: number | null): TeamRow[] {

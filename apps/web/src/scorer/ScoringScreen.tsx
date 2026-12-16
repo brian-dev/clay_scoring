@@ -61,8 +61,9 @@ export function ScoringScreen({
   practice?: PracticeMode;
 }) {
   const [state, setState] = useState<ScoringState>(() => {
-    // The squad card carries the event's current turn order; a squad already in progress keeps its own.
-    const fresh = squad.turnOrder ?? station.turnOrder ?? 'one-at-a-time';
+    // Trap-style games always rotate the whole squad. Otherwise the squad card carries the event's
+    // current turn order; a squad already in progress keeps its own.
+    const fresh = station.squadRotation ? 'squad-rotation' : squad.turnOrder ?? station.turnOrder ?? 'one-at-a-time';
     const saved = loadScoring(station.id, squad.id);
     if (!saved) {
       const start = initialState(station.id, squad.id, squad.isPractice ? 'practice' : 'official', fresh, squad.scoreRound);
@@ -140,7 +141,7 @@ export function ScoringScreen({
     return (
       <div className="card stack">
         <span className="eyebrow">{practice.title}</span>
-        <h2>{station.name || `Station ${station.number}`} done</h2>
+        <h2>{station.gameName ? `${station.gameName} · ` : ''}{station.name || `Station ${station.number}`} done</h2>
         <div className="totals">
           {squad.shooters.map((s, i) => (
             <div className="row" key={s.id}>
