@@ -2,6 +2,13 @@
 
 Work paused here so Brian could change direction. Pick up from this list.
 
+## Product and hosting (2026-12-16)
+
+- Name **Birdline**; domain birdlinescoring.com. Landing page at the apex, live app at app., demo at demo. Details: `docs/DEVELOPMENT.md` → Hosting.
+- Pushes to `main` don't auto-deploy yet: give the Cloudflare GitHub app access to this repo (GitHub → Settings → Applications → Cloudflare Workers and Pages → Configure). Until then, retry builds from the Cloudflare dashboard.
+- Birdline sits in the same Cloudflare account as the club site; move it to Brian's own account before the club account changes hands.
+- Still to check: trademark (USPTO classes 9 and 42) and app-store names.
+
 ## Where things stand
 
 - **Plan:** no separate API server. Supabase *is* the API: private data through database functions that check access in the database (e.g. `members_practice_data`); public data as cached, versioned JSON feeds in the `standings` storage bucket. The team site is the first client, because the scoring app may later be a commercial product other teams use.
