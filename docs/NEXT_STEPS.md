@@ -49,6 +49,14 @@ Each event has a public address (`events.public_slug`, set on the Event tab): `/
 5. **Team season stats.** Aggregate, name-level season stats feed for public display (no contact info).
 6. **Feed docs + embeddable widget.** Document the feed format (versioned) and a drop-in script/iframe so other teams' sites can use it.
 
+## Later: private (members-only) events (requested 2026-12-16)
+
+An event setting: **Public** (today: anyone with the link sees the boards) or **Members only** (only signed-in people the club or event lets in). Needs the teams step first, since "members" means the club's members. Design notes:
+- Private events' standings can't live in the public `standings` bucket: write them to a private bucket and serve them through a function that checks access (or short-lived signed links), so the "cached files, no live queries" free-tier design still holds.
+- Decide who counts as a member: club staff and coaches, parents linked to a shooter, shooters registered for the event, plus anyone the organizer invites.
+- The clubhouse TV needs a way in without a person signing in (e.g. a TV-only link that can be revoked).
+- Squad-card QR codes then open a sign-in first; volunteer scoring by event code and PIN stays as it is.
+
 ## Other loose ends
 
 - The brian-dev/slayin-clays repo docs still state the old "First L." names rule — update when that repo is next touched.
