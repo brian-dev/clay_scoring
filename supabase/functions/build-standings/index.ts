@@ -147,17 +147,28 @@ async function buildOnce(client: SupabaseClient, eventId: string) {
   );
 }
 
+/**
+ * Only the database may ask for a build. It sends the shared secret it keeps in
+ * private.settings. If STANDINGS_SECRET is set (local development) compare with that;
+ * otherwise ask the database, so the secret never has to be copied anywhere.
+ */
+async function callerAllowed(client: SupabaseClient, provided: string): Promise<boolean> {
+  if (!provided) return false;
+  const local = Deno.env.get('STANDINGS_SECRET');
+  if (local) return provided === local;
+  const { data, error } = await client.rpc('check_standings_secret', { p_secret: provided });
+  return !error && data === true;
+}
+
 Deno.serve(async (req) => {
-  const secret = Deno.env.get('STANDINGS_SECRET');
-  if (!secret || req.headers.get('x-standings-secret') !== secret) {
+  const client = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false },
+  });
+  if (!(await callerAllowed(client, req.headers.get('x-standings-secret') ?? ''))) {
     return new Response('forbidden', { status: 403 });
   }
   const { event_id: eventId } = (await req.json().catch(() => ({}))) as { event_id?: string };
   if (!eventId) return new Response('event_id required', { status: 400 });
-
-  const client = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
-    auth: { persistSession: false },
-  });
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     // Claim the build lock for this event (stale after 60 seconds).

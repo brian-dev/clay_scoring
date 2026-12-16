@@ -88,14 +88,15 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
 ## Deploying (summary)
 
 1. Create a free Supabase project. Enable **Anonymous sign-ins** (Authentication > Providers).
-2. `npx supabase link` then `npx supabase db push` to apply the migration.
-3. Deploy the function: `npx supabase functions deploy build-standings --no-verify-jwt` and set its secret: `npx supabase secrets set STANDINGS_SECRET=<random>`.
-4. Enable the `pg_net` extension, then tell the database where the function is:
+2. `npx supabase link` then `npx supabase db push` to apply the migrations. This also turns on `pg_net` and has the database generate the secret it sends to the standings function (`private.settings`); nothing secret is ever copied by hand.
+3. Deploy the function: `npx supabase functions deploy build-standings --no-verify-jwt`. No secret to set: it checks each request against the database (`check_standings_secret`, service role only).
+4. Tell the database where the function is:
    ```sql
-   insert into private.settings (key, value) values
-     ('standings_function_url', 'https://<project>.supabase.co/functions/v1/build-standings'),
-     ('standings_function_secret', '<same random secret>');
+   insert into private.settings (key, value)
+   values ('standings_function_url', 'https://<project>.supabase.co/functions/v1/build-standings')
+   on conflict (key) do update set value = excluded.value;
    ```
+   To check it end to end, confirm a station on a test event: `net._http_response` should show `200 ok`, and `<event_id>/standings.json` appears in the `standings` bucket within seconds.
 5. **Sign-in for coaches, board and parents** (Authentication settings):
    - Keep **Confirm email** on: access is granted only to verified email addresses.
    - **Google:** create an OAuth client (Google Cloud console → Credentials → Web application) with the redirect URI `https://<project>.supabase.co/auth/v1/callback`, then paste its client ID and secret under Providers → Google.
@@ -104,3 +105,5 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
    - On the team site, set `SITE.members` to the project URL, the anon key and the scoring app's address.
 6. Host `apps/web/dist` on any static host with a single-page-app fallback to `index.html` (Cloudflare Pages, Netlify or GitHub Pages), with the `VITE_*` variables set at build time.
 7. **Free tier:** projects pause after a week without activity. Resume the project a week before the pilot and the event.
+
+**Club project:** Supabase project `joksphdxhjtlvkvqjnef` (us-east-1), set up December 2026 with all migrations, the `build-standings` function and the function URL in place. Web app settings: `VITE_SUPABASE_URL=https://joksphdxhjtlvkvqjnef.supabase.co` and the project's publishable key (`sb_publishable_…`, Settings → API Keys) as `VITE_SUPABASE_ANON_KEY`.

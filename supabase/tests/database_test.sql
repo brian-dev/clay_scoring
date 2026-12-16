@@ -400,4 +400,16 @@ reset role;
 select tests.assert(exists (select 1 from public.score_events where event_id = '00000000-0000-4000-8000-000000000001'),
   'clearing one event leaves other events'' scores alone');
 
+\echo '--- standings function secret'
+select tests.assert(length((select value from private.settings where key = 'standings_function_secret')) = 64,
+  'the database generates its own standings secret');
+select tests.assert(public.check_standings_secret((select value from private.settings where key = 'standings_function_secret')),
+  'the right secret is accepted');
+select tests.assert(not public.check_standings_secret('guess') and not public.check_standings_secret(''),
+  'wrong or empty secrets are refused');
+select tests.login('bbbbbbbb-0000-4000-8000-000000000001', true);
+set role authenticated;
+select tests.expect_error($$select public.check_standings_secret('x')$$, 'permission denied');
+reset role;
+
 \echo 'ALL DATABASE TESTS PASSED'
