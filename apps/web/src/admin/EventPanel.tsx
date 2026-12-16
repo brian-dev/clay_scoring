@@ -3,6 +3,14 @@ import { Link } from 'react-router-dom';
 import { getAdminApi } from '../lib/env.ts';
 import type { EventSetup, EventSettings } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
+import { boardUrl, eventKey, tvUrl } from '../lib/qr.ts';
+
+/** A suggested public address from the event name and year, e.g. "Slayin' Clays" + 2027 → slayin-clays-2027. */
+export function suggestSlug(name: string, date: string | null): string {
+  const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
+  const year = date?.slice(0, 4) ?? '';
+  return [base, base.endsWith(year) ? '' : year].filter(Boolean).join('-') || 'my-shoot';
+}
 
 export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
   const api = getAdminApi();
@@ -16,7 +24,7 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
     e.preventDefault();
     try {
       await api.updateEvent(ev.id, {
-        name: ev.name, eventDate: ev.eventDate, venue: ev.venue, status: ev.status, tieBreak: ev.tieBreak,
+        name: ev.name, eventDate: ev.eventDate, venue: ev.venue, status: ev.status, tieBreak: ev.tieBreak, publicSlug: ev.publicSlug,
         lewisGroups: ev.lewisGroups, teamBestN: ev.teamBestN, adultNameFormat: ev.adultNameFormat, turnOrder: ev.turnOrder,
       });
       await onChange();
@@ -79,6 +87,11 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
             </li>
           ))}
         </ul>
+        <p className="muted small" style={{ margin: 0 }}>
+          Leaderboard: <a href={boardUrl(location.origin, eventKey(setup.event))} target="_blank" rel="noopener" className="mono">{boardUrl(location.origin, eventKey(setup.event))}</a>
+          <br />
+          Clubhouse TV: <a href={tvUrl(location.origin, eventKey(setup.event))} target="_blank" rel="noopener" className="mono">{tvUrl(location.origin, eventKey(setup.event))}</a>
+        </p>
         <p className="muted small">
           Volunteers join at <b>/score</b> with event code <b className="mono">{setup.event.joinCode}</b>. Referees use the referee PIN, then open <b>/referee</b>.
         </p>
@@ -99,6 +112,15 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
           </label>
         </div>
         <label className="field"><span>Venue</span><input className="text" value={ev.venue ?? ''} onChange={(e) => setEv({ ...ev, venue: e.target.value })} /></label>
+        <label className="field">
+          <span>Public address for the leaderboards</span>
+          <input className="text mono" value={ev.publicSlug ?? ''} placeholder={suggestSlug(ev.name, ev.eventDate)} maxLength={40}
+            onChange={(e) => setEv({ ...ev, publicSlug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-') || null })}
+            aria-describedby="slug-help" />
+        </label>
+        <p className="muted small" id="slug-help" style={{ margin: 0 }}>
+          Short name in the leaderboard links, like <b className="mono">slayin-2027</b>. Set it before printing squad cards: their QR codes use it.
+        </p>
 
         <span className="eyebrow" style={{ marginTop: 8 }}>Scoring rules</span>
         <fieldset className="choice" aria-label="Turn order at each station">

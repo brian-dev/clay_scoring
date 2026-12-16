@@ -425,6 +425,23 @@ select tests.assert((select branding from public.events where id = '00000000-000
 select tests.assert(not public.is_branding_folder_admin('00000000-0000-4000-8000-000000000001/logo.png'), 'scorers cannot upload logos');
 reset role;
 
+\echo '--- public event addresses'
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
+set role authenticated;
+update public.events set public_slug = 'test-shoot-2027' where join_code = 'TEST01';
+select tests.expect_error($$update public.events set public_slug = 'Bad Slug!' where join_code = 'TEST01'$$, 'events_public_slug_shape');
+reset role;
+select id as test01_id from public.events where join_code = 'TEST01' \gset
+set role anon;
+select tests.assert(public.event_by_slug('Test-Shoot-2027 ') = :'test01_id', 'anyone can look up an event by its public address');
+select tests.assert(public.event_by_slug('no-such-shoot') is null, 'unknown addresses find nothing');
+reset role;
+select tests.login('bbbbbbbb-0000-4000-8000-000000000001', true);  -- scorer on SLAYIN
+set role authenticated;
+update public.events set public_slug = 'hijack' where id = '00000000-0000-4000-8000-000000000001';
+select tests.assert((select public_slug from public.events where id = '00000000-0000-4000-8000-000000000001') is null, 'scorers cannot set the public address');
+reset role;
+
 \echo '--- standings function secret'
 select tests.assert(length((select value from private.settings where key = 'standings_function_secret')) = 64,
   'the database generates its own standings secret');

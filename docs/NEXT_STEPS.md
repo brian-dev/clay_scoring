@@ -33,6 +33,10 @@ Work paused here so Brian could change direction. Pick up from this list.
 6. Done 2026-12-16: scoring app hosted at https://app.birdlinescoring.com (demo at demo., landing page at the apex). `scoringAppUrl` set on team-site branch `members-live`.
 7. Housekeeping: delete the "Branding smoke test" event (code BRANDT1) and files under `standings/11111111-2222-4333-8444-555555555555/`. Also: delete the two leftover smoke-test files under `standings/1897326a-bdf2-4a04-b913-506882185f6f/` in the Storage dashboard (SQL can't).
 
+## Done 2026-12-16: per-event board addresses
+
+Each event has a public address (`events.public_slug`, set on the Event tab): `/e/<address>/board`, `/e/<address>/tv`, `/e/<address>/me/<squad>`. Anyone can look an address up (`event_by_slug`); squad-card QR codes use it. Plain `/board` and `/tv` only work in the demo or a build with `VITE_PUBLIC_EVENT_ID`.
+
 ## Remaining plan (do step 2 before 3–6)
 
 2. **Teams (multi-tenant).** Add a `teams` table (`slug`, name, `branding`); every club, event, roster and practice row gets `team_id`; RLS and RPCs check team membership; Poth is the first team (slug `poth`). This is also **how the team site and Birdline find each other and pick the right look**:

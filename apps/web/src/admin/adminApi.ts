@@ -26,6 +26,8 @@ export interface EventSettings extends EventSummary {
   turnOrder: TurnOrder;
   /** Theme, title, tagline, accent, mark or logo, sponsors (validated). */
   branding: Branding;
+  /** Public address name for the boards (/e/<publicSlug>/board), e.g. "slayin-2027". */
+  publicSlug: string | null;
 }
 
 export interface AdminStation {

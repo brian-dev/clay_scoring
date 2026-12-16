@@ -6,6 +6,7 @@ import { PrintPage } from './admin/PrintPage.tsx';
 import { BoardPage } from './board/BoardPage.tsx';
 import { SquadPage } from './board/SquadPage.tsx';
 import { TvPage } from './board/TvPage.tsx';
+import { EventScopeRoute } from './board/eventScope.tsx';
 import { Band } from './components/Brand.tsx';
 import { applyBranding, BrandingContext, lastBranding, useBranding } from './lib/branding.ts';
 import { isDemo } from './lib/env.ts';
@@ -26,9 +27,9 @@ function Home() {
       <Band label="Scoring & live standings" />
       <main className="page stack">
         {isDemo && <div className="note">Demo mode: no backend connected. Everything runs in this browser with made-up data.</div>}
-        <Link className="btn btn-clay btn-block" to="/board">Live leaderboard</Link>
+        <Link className="btn btn-clay btn-block" to={isDemo ? '/e/cedar-creek-classic/board' : '/board'}>Live leaderboard</Link>
         <Link className="btn btn-ink btn-block" to="/score">Volunteer scoring</Link>
-        <Link className="btn btn-line btn-block" to="/tv">Clubhouse TV view</Link>
+        <Link className="btn btn-line btn-block" to={isDemo ? '/e/cedar-creek-classic/tv' : '/tv'}>Clubhouse TV view</Link>
         <Link className="btn btn-line btn-block" to="/referee">Referee</Link>
         <Link className="btn btn-line btn-block" to="/admin">Organizers</Link>
         <Link className="btn btn-line btn-block" to="/coach">Coaches · team practices</Link>
@@ -49,6 +50,12 @@ export function App() {
       <Route path="/board" element={<BoardPage />} />
       <Route path="/me/:token" element={<SquadPage />} />
       <Route path="/tv" element={<TvPage />} />
+      <Route path="/e/:eventKey" element={<EventScopeRoute />}>
+        <Route index element={<Navigate to="board" replace />} />
+        <Route path="board" element={<BoardPage />} />
+        <Route path="tv" element={<TvPage />} />
+        <Route path="me/:token" element={<SquadPage />} />
+      </Route>
       <Route path="/referee" element={<RefereeApp />} />
       <Route path="/admin" element={<AdminApp />} />
       <Route path="/coach" element={<CoachApp />} />

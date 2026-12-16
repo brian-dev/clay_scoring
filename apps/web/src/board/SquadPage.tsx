@@ -4,6 +4,7 @@ import { Band } from '../components/Brand.tsx';
 import { useSquadCard } from './useStandings.ts';
 import { useBranding } from '../lib/branding.ts';
 import { normalizeBranding } from '@slayin/core';
+import { useEventScope } from './eventScope.tsx';
 
 const ordinal = (n: number) => {
   const s = ['th', 'st', 'nd', 'rd'];
@@ -22,6 +23,7 @@ const progressText = (p: string) => {
 export function SquadPage() {
   const { token = '' } = useParams();
   const { data, error } = useSquadCard(token);
+  const { base, notFound } = useEventScope();
   useBranding(data ? data.branding ?? normalizeBranding(undefined, '') : undefined);
   const [pick, setPick] = useState(0);
   const shooter = data?.shooters[pick];
@@ -30,7 +32,7 @@ export function SquadPage() {
     <div className="board">
       <Band label={data ? `Squad ${data.squadNumber}` : 'My scorecard'} right={<span className="live">LIVE</span>} />
       <main className="page stack">
-        {error && <div className="note">{error}</div>}
+        {notFound ? <div className="note">No event uses this address. Check the link on your squad card or ask the organizers.</div> : error && <div className="note">{error}</div>}
         {!data && !error && <p className="muted">Loading scorecard…</p>}
         {data && (
           <>
@@ -73,7 +75,7 @@ export function SquadPage() {
             )}
           </>
         )}
-        <Link to="/board" className="btn btn-line btn-sm">Full leaderboard</Link>
+        <Link to={`${base}/board`} className="btn btn-line btn-sm">Full leaderboard</Link>
       </main>
     </div>
   );

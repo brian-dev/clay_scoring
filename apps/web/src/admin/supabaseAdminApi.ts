@@ -72,7 +72,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
 
     async loadSetup(eventId): Promise<EventSetup> {
       const [ev, courses, stations, presentations, divisions, teams, shooters, squads] = await Promise.all([
-        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding').eq('id', eventId).single(),
+        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug').eq('id', eventId).single(),
         db.from('courses').select('id').eq('event_id', eventId).limit(1),
         db.from('stations').select('id, number, name, target_count, qr_token').eq('event_id', eventId).order('number'),
         db.from('presentations').select('station_id, kind').order('ord'),
@@ -134,6 +134,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         adultNameFormat: e.adult_name_format,
         turnOrder: e.turn_order ?? 'one-at-a-time',
         branding: normalizeBranding(e.branding, e.name as string),
+        publicSlug: (e.public_slug as string | null) ?? null,
       };
       return {
         event,
@@ -166,7 +167,11 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       if (patch.adultNameFormat !== undefined) row.adult_name_format = patch.adultNameFormat;
       if (patch.turnOrder !== undefined) row.turn_order = patch.turnOrder;
       if (patch.branding !== undefined) row.branding = patch.branding;
-      must(await db.from('events').update(row).eq('id', eventId));
+      if (patch.publicSlug !== undefined) row.public_slug = patch.publicSlug || null;
+      const res = await db.from('events').update(row).eq('id', eventId);
+      if (res.error?.message.includes('events_public_slug_key')) throw new AdminError('Another event already uses that public address. Pick a different one.');
+      if (res.error?.message.includes('events_public_slug_shape')) throw new AdminError('Public address: 3 to 40 lowercase letters, numbers and single dashes, like slayin-2027.');
+      must(res);
     },
 
     async uploadLogo(eventId, file) {

@@ -7,6 +7,7 @@ import { isDemo } from '../lib/env.ts';
 import { diffStandings, type Mover, type RowChange } from './movement.ts';
 import { AnimatedNumber, ClayBurst, TvSky, useFlip } from './tvMotion.tsx';
 import { useStandings } from './useStandings.ts';
+import { useEventScope } from './eventScope.tsx';
 
 // The demo changes every few seconds, so its effects fade sooner and don't pile up.
 const HIGHLIGHT_MS = isDemo ? 2_600 : 8_000;
@@ -22,6 +23,7 @@ export function TvPage() {
   // Demo only: ?demoInterval=3000 refreshes more often (pair it with ?demoSpeed=N to run the shoot faster).
   const demoInterval = isDemo ? Math.max(1000, Number(params.get('demoInterval')) || 0) : 0;
   const { data, error } = useStandings(demoInterval || 15_000);
+  const { notFound } = useEventScope();
   const branding = data ? data.branding ?? normalizeBranding(undefined, data.eventName) : null;
   useBranding(branding ?? undefined);
 
@@ -103,7 +105,7 @@ export function TvPage() {
         )}
       </header>
 
-      {error && <p className="tv-msg">{error}</p>}
+      {notFound ? <p className="tv-msg">No event uses this address. Check the link on the event's printed cards.</p> : error && <p className="tv-msg">{error}</p>}
       {data && (
         <div className="tv-body">
           <section ref={listRef}>

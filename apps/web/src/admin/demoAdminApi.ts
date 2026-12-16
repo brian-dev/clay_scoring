@@ -76,7 +76,7 @@ function seed(): DemoState {
   return {
     event: {
       id: 'demo-event', name: DEMO_EVENT_NAME, eventDate: '2027-04-10', venue: 'Cedar Creek Sporting Grounds',
-      joinCode: DEMO_JOIN_CODE, status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time', branding: demoBranding(),
+      joinCode: DEMO_JOIN_CODE, status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time', branding: demoBranding(), publicSlug: 'cedar-creek-classic',
     },
     stations,
     divisions,
@@ -101,6 +101,7 @@ export function createDemoAdminApi(): AdminApi {
     // Saved before branding existed, or under the old demo event name and code.
     if (state.event.joinCode !== DEMO_JOIN_CODE) state = seed();
     state.event.branding = demoBranding();
+    state.event.publicSlug ??= 'cedar-creek-classic';
   } catch {
     state = seed();
   }
@@ -175,6 +176,7 @@ export function createDemoAdminApi(): AdminApi {
       if (patch.branding) {
         saveDemoBranding(patch.branding);
         state.event.branding = demoBranding();
+    state.event.publicSlug ??= 'cedar-creek-classic';
       }
       save();
     },

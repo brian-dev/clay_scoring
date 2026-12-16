@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { BrandTitle } from '../components/Brand.tsx';
 import { useBranding } from '../lib/branding.ts';
 import { getAdminApi } from '../lib/env.ts';
-import { squadQrUrl, stationQrUrl } from '../lib/qr.ts';
+import { eventKey, squadQrUrl, stationQrUrl } from '../lib/qr.ts';
 import type { AdminSquad, AdminStation, EventSetup } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
 
@@ -53,7 +53,7 @@ function SquadCard({ squad, setup, origin }: { squad: AdminSquad; setup: EventSe
           ))}
         </ol>
         <div className="pqr">
-          <Qr url={squadQrUrl(origin, squad.qrToken)} label={`QR code for squad ${squad.number}`} />
+          <Qr url={squadQrUrl(origin, squad.qrToken, eventKey(setup.event))} label={`QR code for squad ${squad.number}`} />
           <div>
             <b>Scan for your live scores</b>
             <p>Station scorers scan this card when your squad arrives.</p>

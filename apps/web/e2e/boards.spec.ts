@@ -70,3 +70,16 @@ test('dark mode follows the device and can be pinned from the header', async ({ 
   await expect(page.locator('.theme-toggle')).toHaveText('Light');
   await ctx.close();
 });
+
+test('each event has its own board, TV and squad-card addresses', async ({ page }) => {
+  await page.goto('/e/cedar-creek-classic/board');
+  await expect(page.locator('.band .mark')).toContainText('Cedar Creek Classic');
+  await expect(page.locator('.lrow').first()).toBeVisible();
+  // The squad-card link keeps the event in the address, and "Full leaderboard" comes back to it.
+  await page.goto('/e/cedar-creek-classic/me/squad-1');
+  await expect(page.locator('.band .sub')).toContainText('Squad 1');
+  await page.getByRole('link', { name: 'Full leaderboard' }).click();
+  await expect(page).toHaveURL(/\/e\/cedar-creek-classic\/board$/);
+  await page.goto('/e/cedar-creek-classic/tv');
+  await expect(page.locator('.tv-head')).toContainText('Cedar Creek Classic');
+});

@@ -5,6 +5,7 @@ import { Band } from '../components/Brand.tsx';
 import { parseCode } from '../lib/qr.ts';
 import { useStandings } from './useStandings.ts';
 import { useBranding } from '../lib/branding.ts';
+import { useEventScope } from './eventScope.tsx';
 
 type Tab = 'overall' | 'divisions' | 'teams' | 'me';
 
@@ -48,6 +49,7 @@ function Updated({ data, updatedAt }: { data: StandingsFile; updatedAt: number |
 
 export function BoardPage() {
   const { data, error, updatedAt } = useStandings(30_000);
+  const { base, notFound } = useEventScope();
   useBranding(data ? data.branding ?? normalizeBranding(undefined, data.eventName) : undefined);
   const [tab, setTab] = useState<Tab>('overall');
   const [division, setDivision] = useState(0);
@@ -57,7 +59,7 @@ export function BoardPage() {
   const openCard = (e: FormEvent) => {
     e.preventDefault();
     const token = parseCode(code, 'squad');
-    if (token) navigate(`/me/${encodeURIComponent(token)}`);
+    if (token) navigate(`${base}/me/${encodeURIComponent(token)}`);
   };
 
   return (
@@ -72,7 +74,7 @@ export function BoardPage() {
           ))}
         </div>
 
-        {error && <div className="note">{error}</div>}
+        {notFound ? <div className="note">No event uses this address. Check the link on your squad card or ask the organizers.</div> : error && <div className="note">{error}</div>}
         {!data && !error && <p className="muted">Loading standings…</p>}
 
         {data && tab === 'overall' && (

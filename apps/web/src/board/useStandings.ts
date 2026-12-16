@@ -1,6 +1,7 @@
 import type { SquadFile, StandingsFile } from '@slayin/core';
 import { useEffect, useRef, useState } from 'react';
 import { isDemo, standingsUrl } from '../lib/env.ts';
+import { useEventScope } from './eventScope.tsx';
 import { demoSquadIdForToken, demoStandings } from './demoStandings.ts';
 
 /**
@@ -24,9 +25,13 @@ export function usePolledJson<T>(url: string | null, requestedMs: number, demo: 
 
     const load = async () => {
       if (document.visibilityState !== 'visible') return;
-      if (isDemo || !url) {
+      if (isDemo) {
         setData(demo());
         setUpdatedAt(Date.now());
+        return;
+      }
+      if (!url) {
+        setError('Open your event’s leaderboard link (it’s on the squad cards and the event page).');
         return;
       }
       try {
@@ -83,13 +88,15 @@ export function demoSpeed(): number {
 const demoBoard = () => demoStandings(Date.now(), demoSpeed()).standings;
 
 export function useStandings(intervalMs = 30_000) {
-  return usePolledJson<StandingsFile>(standingsUrl('standings.json'), intervalMs, demoBoard);
+  const { eventId } = useEventScope();
+  return usePolledJson<StandingsFile>(standingsUrl(eventId, 'standings.json'), intervalMs, demoBoard);
 }
 
 export function useSquadCard(token: string, intervalMs = 30_000) {
+  const { eventId } = useEventScope();
   const demo = useRef(() => {
     const id = demoSquadIdForToken(token);
     return id ? demoStandings(Date.now(), demoSpeed()).squads.get(id) ?? null : null;
   }).current;
-  return usePolledJson<SquadFile>(standingsUrl(`squads/${encodeURIComponent(token)}.json`), intervalMs, demo);
+  return usePolledJson<SquadFile>(standingsUrl(eventId, `squads/${encodeURIComponent(token)}.json`), intervalMs, demo);
 }

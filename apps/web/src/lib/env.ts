@@ -23,9 +23,9 @@ export function getApi(): ScoringApi {
 }
 
 /** Public URL of a cached standings file in the `standings` Storage bucket. */
-export function standingsUrl(path: string): string | null {
-  if (isDemo || !PUBLIC_EVENT_ID) return null;
-  return `${SUPABASE_URL}/storage/v1/object/public/standings/${PUBLIC_EVENT_ID}/${path}`;
+export function standingsUrl(eventId: string | null, path: string): string | null {
+  if (isDemo || !eventId) return null;
+  return `${SUPABASE_URL}/storage/v1/object/public/standings/${eventId}/${path}`;
 }
 
 
