@@ -1,41 +1,26 @@
 import type { Branding } from '@slayin/core';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AdminApp } from './admin/AdminApp.tsx';
 import { PrintPage } from './admin/PrintPage.tsx';
 import { BoardPage } from './board/BoardPage.tsx';
 import { SquadPage } from './board/SquadPage.tsx';
 import { TvPage } from './board/TvPage.tsx';
 import { EventScopeRoute } from './board/eventScope.tsx';
-import { Band } from './components/Brand.tsx';
-import { applyBranding, BrandingContext, lastBranding, useBranding } from './lib/branding.ts';
-import { isDemo } from './lib/env.ts';
+import { applyBranding, BrandingContext, lastBranding } from './lib/branding.ts';
 import { hasSignInResult, signInReturnPath } from './lib/signInReturn.ts';
 import { RefereeApp } from './referee/RefereeApp.tsx';
 import { ScorerApp } from './scorer/ScorerApp.tsx';
 import { CoachApp } from './practice/CoachApp.tsx';
+import { HomePage } from './pages/HomePage.tsx';
 
 function Home() {
-  useBranding(null);
   // Landed here from a sign-in link or Google (Supabase fell back to the front page):
   // pass the sign-in on to the page it started from, which finishes it.
   if (hasSignInResult(location.search, location.hash)) {
     return <Navigate to={`${signInReturnPath()}${location.search}${location.hash}`} replace />;
   }
-  return (
-    <>
-      <Band label="Scoring & live standings" />
-      <main className="page stack">
-        {isDemo && <div className="note">Demo mode: no backend connected. Everything runs in this browser with made-up data.</div>}
-        <Link className="btn btn-clay btn-block" to={isDemo ? '/e/cedar-creek-classic/board' : '/board'}>Live leaderboard</Link>
-        <Link className="btn btn-ink btn-block" to="/score">Volunteer scoring</Link>
-        <Link className="btn btn-line btn-block" to={isDemo ? '/e/cedar-creek-classic/tv' : '/tv'}>Clubhouse TV view</Link>
-        <Link className="btn btn-line btn-block" to="/referee">Referee</Link>
-        <Link className="btn btn-line btn-block" to="/admin">Organizers</Link>
-        <Link className="btn btn-line btn-block" to="/coach">Coaches · team practices</Link>
-      </main>
-    </>
-  );
+  return <HomePage />;
 }
 
 export function App() {

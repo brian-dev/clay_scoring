@@ -83,3 +83,17 @@ test('each event has its own board, TV and squad-card addresses', async ({ page 
   await page.goto('/e/cedar-creek-classic/tv');
   await expect(page.locator('.tv-head')).toContainText('Cedar Creek Classic');
 });
+
+test('front page: follow an event by its address, or pick a role', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Every bird, scored right.' })).toBeVisible();
+  await page.getByLabel('Event address').fill('not valid!');
+  await page.getByRole('button', { name: 'Open leaderboard' }).click();
+  await expect(page.getByRole('alert')).toContainText('squad card');
+  await page.getByLabel('Event address').fill('https://app.birdlinescoring.com/e/cedar-creek-classic/board');
+  await page.getByRole('button', { name: 'Open leaderboard' }).click();
+  await expect(page).toHaveURL(/\/e\/cedar-creek-classic\/board$/);
+  await page.goto('/');
+  await page.getByRole('link', { name: /Score a station/ }).click();
+  await expect(page).toHaveURL(/\/score$/);
+});

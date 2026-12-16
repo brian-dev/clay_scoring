@@ -20,3 +20,15 @@ describe('event addresses', () => {
     expect(parseCode('https://app.birdlinescoring.com/me/old-card', 'squad')).toBe('old-card');
   });
 });
+
+import { eventAddressFrom } from '../src/pages/HomePage.tsx';
+describe('front page event box', () => {
+  it('accepts an address, a path or a pasted link', () => {
+    expect(eventAddressFrom('slayin-2027')).toBe('slayin-2027');
+    expect(eventAddressFrom(' Slayin-2027 ')).toBe('slayin-2027');
+    expect(eventAddressFrom('/e/slayin-2027/board')).toBe('slayin-2027');
+    expect(eventAddressFrom('https://app.birdlinescoring.com/e/slayin-2027/me/k9x2')).toBe('slayin-2027');
+    expect(eventAddressFrom('not valid!')).toBeNull();
+    expect(eventAddressFrom('')).toBeNull();
+  });
+});

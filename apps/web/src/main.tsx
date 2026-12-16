@@ -7,6 +7,7 @@ import './styles/theme.css';
 import './styles/board.css';
 import './styles/admin.css';
 import './styles/brands.css';
+import './styles/home.css';
 
 applyTheme();
 watchSystemTheme();
