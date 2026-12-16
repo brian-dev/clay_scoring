@@ -82,7 +82,18 @@ export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: 
       <div className="card stack">
         <span className="eyebrow">Practice squad</span>
         {practice ? (
-          <p className="muted small" style={{ margin: 0 }}>Squad {practice.number} is the practice squad for volunteer phone checks. Its scores never count. It prints with the squad cards, marked PRACTICE.</p>
+          <>
+            <p className="muted small" style={{ margin: 0 }}>Squad {practice.number} is the practice squad for volunteer phone checks. Its scores never count. It prints with the squad cards, marked PRACTICE.</p>
+            <button
+              className="btn btn-line"
+              onClick={() =>
+                confirm(`Remove practice squad ${practice.number}? Its two practice shooters and any practice taps go with it. Real squads and scores are not touched.`) &&
+                void run(() => api.removePracticeSquad(setup.event.id), 'Practice squad removed.')
+              }
+            >
+              Remove the practice squad
+            </button>
+          </>
         ) : (
           <button className="btn btn-ink" onClick={() => void run(() => api.ensurePracticeSquad(setup.event.id), 'Practice squad added.')}>Add a practice squad</button>
         )}

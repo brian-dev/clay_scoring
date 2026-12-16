@@ -131,6 +131,8 @@ export interface AdminApi {
   setSquadStart(squadId: string, stationId: string | null): Promise<void>;
   /** Squad 99 with two practice shooters, for the volunteer phone check. */
   ensurePracticeSquad(eventId: string): Promise<void>;
+  /** Removes the practice squad, its two practice shooters and any practice taps. Real squads are untouched. */
+  removePracticeSquad(eventId: string): Promise<void>;
 }
 
 /** Problems the organizer can fix (wrong password, duplicate code...). */

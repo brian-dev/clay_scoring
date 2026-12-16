@@ -59,3 +59,14 @@ test('organizer adds a station and prints station signs', async ({ page }) => {
   await expect(page.locator('.psign').last()).toContainText('Long crosser');
   await expect(page.locator('.psign .qr svg')).toHaveCount(6);
 });
+
+test('organizer removes the practice squad and can add it back', async ({ page }) => {
+  await page.goto('/admin/demo-event/squads');
+  page.on('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Remove the practice squad' }).click();
+  await expect(page.getByRole('status')).toHaveText('Practice squad removed.');
+  await expect(page.getByRole('button', { name: 'Add a practice squad' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add a practice squad' }).click();
+  await expect(page.getByRole('status')).toHaveText('Practice squad added.');
+  await expect(page.getByRole('button', { name: 'Remove the practice squad' })).toBeVisible();
+});

@@ -243,5 +243,15 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       ) as Row[];
       must(await db.from('squad_members').insert(shooters.map((s, i) => ({ squad_id: squad.id, shooter_id: s.id, shoot_order: i + 1 }))));
     },
+
+    async removePracticeSquad(eventId) {
+      const squads = must(await db.from('squads').select('id, squad_members(shooter_id)').eq('event_id', eventId).eq('is_practice', true)) as Row[];
+      for (const sq of squads) {
+        const ids = ((sq.squad_members as Row[] | null) ?? []).map((m) => m.shooter_id as string);
+        // Practice shooters only exist for the phone check; removing them also removes their practice taps.
+        if (ids.length) must(await db.from('shooters').delete().in('id', ids).eq('event_id', eventId));
+        must(await db.from('squads').delete().eq('id', sq.id as string).eq('is_practice', true));
+      }
+    },
   };
 }

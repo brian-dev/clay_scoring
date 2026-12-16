@@ -281,7 +281,22 @@ export function createDemoAdminApi(): AdminApi {
       save();
     },
     async ensurePracticeSquad() {
-      /* the demo already has one */
+      if (state.squads.some((q) => q.isPractice)) return;
+      state.shooters.push(
+        { id: 'd111', firstName: 'Practice', lastName: 'Shooter A', isMinor: false, divisionId: null, teamId: null },
+        { id: 'd112', firstName: 'Practice', lastName: 'Shooter B', isMinor: false, divisionId: null, teamId: null },
+      );
+      state.squads.push({ id: 'demo-sq-99', number: 99, isPractice: true, qrToken: 'squad-practice', startStationId: null,
+        members: [{ shooterId: 'd111', shootOrder: 1 }, { shooterId: 'd112', shootOrder: 2 }] });
+      save();
+    },
+    async removePracticeSquad() {
+      const practice = state.squads.find((q) => q.isPractice);
+      if (!practice) return;
+      const ids = new Set(practice.members.map((m) => m.shooterId));
+      state.squads = state.squads.filter((q) => !q.isPractice);
+      state.shooters = state.shooters.filter((s) => !ids.has(s.id));
+      save();
     },
   };
 }
