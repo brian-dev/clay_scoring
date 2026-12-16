@@ -1,0 +1,9 @@
+// Landing page: https://birdlinescoring.com (www redirects to the apex).
+// Static files in apps/site; no build step.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "birdline-site",
+  "main": "site-worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../apps/site", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "404-page" }
+}

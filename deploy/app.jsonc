@@ -1,0 +1,8 @@
+// Hosted scoring app, connected to the cloud database: https://app.birdlinescoring.com
+// Built by `pnpm build:live`; deployed by Cloudflare Workers Builds on pushes to main.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "birdline-app",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../apps/web/dist", "not_found_handling": "single-page-application" }
+}

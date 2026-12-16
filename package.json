@@ -9,7 +9,9 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "db:test": "bash supabase/tests/run.sh",
-    "db:seed:practice": "node scripts/practice-seed.mts"
+    "db:seed:practice": "node scripts/practice-seed.mts",
+    "build:web": "pnpm --filter @slayin/web build",
+    "build:live": "pnpm --filter @slayin/web build:live"
   },
   "engines": {
     "node": ">=20"

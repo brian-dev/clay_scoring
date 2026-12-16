@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Birdline — live clay target scoring</title>
+<meta name="description" content="Birdline replaces paper scorecards with independent station scoring on volunteers' own phones and live leaderboards for clubs, teams and clay shooting events.">
+<meta name="theme-color" content="#121a22">
+<meta property="og:title" content="Birdline — live clay target scoring">
+<meta property="og:description" content="Station scoring on volunteers' phones, live leaderboards, automatic division rankings.">
+<meta property="og:image" content="https://birdlinescoring.com/img/tv.webp">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root{
+  --ink:#121a22; --ink-2:#1b2631; --paper:#f6f2ea; --paper-2:#ece6da; --line:#d9d1c2;
+  --clay:#e0582a; --clay-deep:#b8431c; --gold:#d9a441; --muted:#5b6570; --muted-dark:#a7b0b9;
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Public Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+.eyebrow{font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--clay-deep)}
+h1,h2,h3{font-family:var(--display);line-height:1.02;letter-spacing:-.02em;margin:0}
+h2{font-size:clamp(32px,4.4vw,52px);font-weight:800}
+h3{font-size:21px;font-weight:700;letter-spacing:-.01em}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:999px;font:600 16px/1 var(--body);text-decoration:none;transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.btn-clay{background:var(--clay);color:#fff}
+.btn-clay:hover{background:var(--clay-deep)}
+.btn-ghost{border:1.5px solid currentColor}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:16px;top:16px;background:#fff;padding:8px 12px;z-index:9}
+
+/* nav */
+.nav{position:absolute;inset:0 0 auto;z-index:5;color:var(--paper)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:76px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:800 24px/1 var(--display);letter-spacing:-.02em}
+.logo svg{width:34px;height:34px}
+.nav ul{display:flex;gap:28px;list-style:none;margin:0;padding:0;font-size:15px}
+.nav ul a{text-decoration:none;opacity:.82}
+.nav ul a:hover{opacity:1}
+@media (max-width:720px){.nav ul{display:none}}
+
+/* hero */
+.hero{background:var(--ink);color:var(--paper);position:relative;overflow:hidden;padding:150px 0 0}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(900px 500px at 85% 10%,rgba(224,88,42,.22),transparent 60%),radial-gradient(700px 400px at 0% 100%,rgba(217,164,65,.12),transparent 60%)}
+.trail{position:absolute;right:-40px;top:70px;width:620px;opacity:.55;pointer-events:none}
+.hero .wrap{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:end}
+.hero h1{font-size:clamp(46px,7.2vw,92px);font-weight:800}
+.hero h1 em{font-style:normal;color:var(--clay)}
+.hero p.lede{font-size:20px;color:#d6dbe0;max-width:34ch;margin:24px 0 32px}
+.hero .ctas{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:110px}
+.hero .ctas .btn-ghost{color:var(--paper)}
+.phones{position:relative;height:520px}
+.phone{position:absolute;bottom:-60px;width:270px;border-radius:38px;padding:10px;background:#0a0f14;box-shadow:0 40px 80px rgba(0,0,0,.45),inset 0 0 0 1.5px #2b3742}
+.phone img{border-radius:29px;width:100%;height:auto;aspect-ratio:390/720;object-fit:cover;object-position:top}
+.phone.a{right:200px;transform:rotate(-5deg)}
+.phone.b{right:0;bottom:-20px;transform:rotate(4deg)}
+@media (max-width:900px){
+  .hero .wrap{grid-template-columns:1fr}
+  .hero .ctas{margin-bottom:40px}
+  .phones{height:360px}
+  .trail{display:none}
+  .phone{width:210px}
+  .phone.a{right:auto;left:4%}
+  .phone.b{right:4%}
+}
+
+/* proof strip */
+.strip{background:var(--clay);color:#fff}
+.strip .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding-top:26px;padding-bottom:26px}
+.strip b{display:block;font:800 22px/1.1 var(--display)}
+.strip span{font-size:15px;opacity:.92}
+@media (max-width:720px){.strip .wrap{grid-template-columns:1fr}}
+
+section{padding:110px 0}
+
+/* problem */
+.problem .wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:64px;align-items:start}
+.problem .lead{color:var(--muted);font-size:19px;margin:20px 0 0}
+.scorecard{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px 28px;box-shadow:0 1px 0 var(--line)}
+.scorecard .row{display:grid;grid-template-columns:130px 1fr;gap:16px;padding:14px 0;border-top:1px dashed var(--line)}
+.scorecard .row:first-child{border-top:0}
+.scorecard .k{font:600 12px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.scorecard .old{text-decoration:line-through;text-decoration-color:var(--clay);color:var(--muted)}
+.scorecard .new{font-weight:600}
+@media (max-width:900px){.problem .wrap{grid-template-columns:1fr;gap:36px}}
+
+/* steps */
+.how{background:var(--paper-2)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:48px;counter-reset:s}
+.step{background:var(--paper);border-radius:18px;padding:26px 24px 28px;position:relative}
+.step::before{counter-increment:s;content:"0" counter(s);font:600 13px/1 var(--mono);color:var(--clay-deep);display:block;margin-bottom:38px}
+.step p{color:var(--muted);margin:10px 0 0;font-size:16px}
+@media (max-width:900px){.steps{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.steps{grid-template-columns:1fr}}
+
+/* tv */
+.tv{background:var(--ink);color:var(--paper)}
+.tv .head{display:flex;justify-content:space-between;align-items:end;gap:32px;flex-wrap:wrap}
+.tv .head .lead{color:var(--muted-dark);max-width:44ch;margin:0}
+.tv .eyebrow{color:var(--gold)}
+.screen{margin-top:48px;border-radius:16px;padding:12px;background:#05080b;box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 0 0 1.5px #26313b}
+.screen img{border-radius:8px}
+
+/* features */
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:48px}
+.feature{background:var(--paper);padding:30px 28px}
+.feature p{color:var(--muted);margin:8px 0 0;font-size:16px}
+.feature .ic{width:38px;height:38px;border-radius:10px;background:var(--ink);color:var(--paper);display:grid;place-items:center;margin-bottom:18px}
+.feature .ic svg{width:20px;height:20px}
+@media (max-width:900px){.features{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.features{grid-template-columns:1fr}}
+
+/* audiences */
+.who{background:var(--paper-2)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:48px}
+.card{background:var(--paper);border-radius:18px;padding:30px 28px;border-top:5px solid var(--clay)}
+.card:nth-child(2){border-top-color:var(--gold)}
+.card:nth-child(3){border-top-color:var(--ink)}
+.card ul{margin:16px 0 0;padding:0;list-style:none;color:var(--muted);font-size:16px}
+.card li{padding:7px 0 7px 22px;position:relative}
+.card li::before{content:"";position:absolute;left:0;top:15px;width:10px;height:4px;border-radius:50%;background:var(--clay)}
+@media (max-width:900px){.cards{grid-template-columns:1fr}}
+
+/* cta */
+.cta{background:var(--ink);color:var(--paper);text-align:center;position:relative;overflow:hidden}
+.cta h2{font-size:clamp(36px,5.4vw,68px);max-width:16ch;margin:0 auto}
+.cta p{color:var(--muted-dark);max-width:46ch;margin:22px auto 34px;font-size:19px}
+.cta .ctas{display:flex;justify-content:center;flex-wrap:wrap;gap:14px}
+.cta .btn-ghost{color:var(--paper)}
+.cta small{display:block;margin-top:26px;font:500 13px/1.5 var(--mono);color:var(--muted-dark)}
+footer{background:#0b1117;color:var(--muted-dark);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:28px;padding-bottom:28px}
+footer a{text-decoration:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="Birdline home">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 46 C 22 40, 34 30, 48 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/><ellipse cx="44" cy="22" rx="13" ry="5.5" transform="rotate(-24 44 22)" fill="#e0582a"/><ellipse cx="44" cy="20.5" rx="6.5" ry="2.2" transform="rotate(-24 44 20.5)" fill="#f59a68"/></svg>
+      Birdline
+    </a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#who">Who it's for</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" aria-labelledby="hero-title">
+  <svg class="trail" viewBox="0 0 620 360" aria-hidden="true"><path d="M0 340 C 180 300, 380 180, 560 40" fill="none" stroke="#f6f2ea" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 14"/></svg>
+  <div class="wrap">
+    <div>
+      <p class="eyebrow" style="color:var(--gold)">Live clay target scoring</p>
+      <h1 id="hero-title" style="margin-top:18px">Every bird,<br><em>scored right.</em></h1>
+      <p class="lede">Birdline replaces paper scorecards with independent station scoring on volunteers' own phones, and puts live leaderboards in every shooter's pocket.</p>
+      <div class="ctas">
+        <a class="btn btn-clay" href="https://demo.birdlinescoring.com/">Try the live demo <span aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="#contact">Talk to us</a>
+      </div>
+    </div>
+    <div class="phones" aria-hidden="true">
+      <div class="phone a"><img src="/img/scorer.webp" width="390" height="844" alt=""></div>
+      <div class="phone b"><img src="/img/board.webp" width="390" height="844" alt=""></div>
+    </div>
+  </div>
+</section>
+
+<div class="strip">
+  <div class="wrap">
+    <div><b>No app store</b><span>Volunteers open a link and add it to their home screen.</span></div>
+    <div><b>Works without signal</b><span>Every tap saves on the phone and sends when it can.</span></div>
+    <div><b>Results as they happen</b><span>Standings update minutes after each station, not hours after the shoot.</span></div>
+  </div>
+</div>
+
+<section class="problem" aria-labelledby="problem-title">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Why we built it</p>
+      <h2 id="problem-title" style="margin-top:14px">Paper scorecards are where good shoots go wrong.</h2>
+      <p class="lead">Squads score themselves, cards get rained on, and someone spends the afternoon adding up columns while everyone waits for awards. Photographing the cards just moves the errors somewhere else.</p>
+    </div>
+    <div class="scorecard" role="table" aria-label="Paper versus Birdline">
+      <div class="row" role="row"><div class="k" role="rowheader">Who scores</div><div role="cell"><span class="old">The squad, on its own card</span><br><span class="new">An independent scorer at each station</span></div></div>
+      <div class="row" role="row"><div class="k" role="rowheader">What's kept</div><div role="cell"><span class="old">A total per station</span><br><span class="new">Every target, hit or miss, with who scored it</span></div></div>
+      <div class="row" role="row"><div class="k" role="rowheader">Mistakes</div><div role="cell"><span class="old">Found at the scoring table, if at all</span><br><span class="new">Squad confirms each station; a referee settles disputes</span></div></div>
+      <div class="row" role="row"><div class="k" role="rowheader">Results</div><div role="cell"><span class="old">Hours after the last squad</span><br><span class="new">Live on phones and the clubhouse TV</span></div></div>
+      <div class="row" role="row"><div class="k" role="rowheader">Awards</div><div role="cell"><span class="old">Sorted by hand</span><br><span class="new">Division rankings and Lewis Class worked out automatically</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how" aria-labelledby="how-title">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2 id="how-title" style="margin-top:14px">Four taps from paper to podium.</h2>
+    <div class="steps">
+      <div class="step"><h3>Scan the station</h3><p>A volunteer scans the station's QR sign once, then the squad's card when it walks up.</p></div>
+      <div class="step"><h3>Tap hit or miss</h3><p>Big buttons, one per target. It follows your format: one shooter at a time or pairs alternating.</p></div>
+      <div class="step"><h3>Squad confirms</h3><p>Shooters check their totals on the scorer's phone before moving on. Any dispute goes to a referee.</p></div>
+      <div class="step"><h3>Boards update</h3><p>Overall, division, team and personal standings refresh on every phone and the clubhouse TV.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="tv" aria-labelledby="tv-title">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <p class="eyebrow">The clubhouse board</p>
+        <h2 id="tv-title" style="margin-top:14px">A leaderboard worth<br>standing around.</h2>
+      </div>
+      <p class="lead">Put it on any TV with a browser. Leaders by division, team awards, who's on the move and a sponsor rail, all updating while squads are still on the course.</p>
+    </div>
+    <div class="screen"><img src="/img/tv.webp" width="1600" height="900" alt="Clubhouse TV leaderboard showing the top ten overall, division leaders, team awards and a ticker of shooters moving up the standings."></div>
+  </div>
+</section>
+
+<section id="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <p class="eyebrow">Features</p>
+    <h2 id="features-title" style="margin-top:14px">Built for the range, not the office.</h2>
+    <div class="features">
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M3 3l18 18"/></svg></div><h3>Offline first</h3><p>Scores live on the phone until they're safely sent. A dead spot on the course loses nothing.</p></div>
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></div><h3>Volunteers' own phones</h3><p>iPhone or Android, installed from a link. No devices to buy, charge or collect.</p></div>
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h6"/></svg></div><h3>Every target recorded</h3><p>Fix any target with a tap. Full per-target scorecards for every shooter afterward.</p></div>
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></div><h3>Awards done for you</h3><p>Divisions, tie-breaks, team scores and Lewis Class, calculated as the shoot runs.</p></div>
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6"/></svg></div><h3>Pairs or singles</h3><p>Set the turn order per event. The scorer screen always shows who shoots next.</p></div>
+      <div class="feature"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20V10M9 20V4M15 20v-7M21 20v-11"/></svg></div><h3>Practice tracker</h3><p>Coaches score weekly practice; each parent sees only their own shooter's progress.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="who" id="who" aria-labelledby="who-title">
+  <div class="wrap">
+    <p class="eyebrow">Who it's for</p>
+    <h2 id="who-title" style="margin-top:14px">From Tuesday practice to the big shoot.</h2>
+    <div class="cards">
+      <div class="card"><h3>Youth teams &amp; clubs</h3><ul><li>Weekly practice scoring for every game</li><li>Season progress for each shooter</li><li>A private view for parents</li></ul></div>
+      <div class="card"><h3>Fundraiser shoots</h3><ul><li>Volunteer scorers, trained in minutes</li><li>Live boards that keep the crowd around</li><li>Awards ready when the last squad finishes</li></ul></div>
+      <div class="card"><h3>Larger events</h3><ul><li>Many courses, stations and rotations</li><li>Referee console for disputes</li><li>Per-target records you can stand behind</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="cta" id="contact" aria-labelledby="cta-title">
+  <div class="wrap">
+    <h2 id="cta-title">Run your next shoot on Birdline.</h2>
+    <p>We're piloting with a South Texas youth shooting team and a 150-shooter sporting clays fundraiser. If your club or event wants in, we'd like to hear from you.</p>
+    <div class="ctas">
+      <a class="btn btn-clay" href="mailto:hello@birdlinescoring.com?subject=Birdline">hello@birdlinescoring.com</a>
+      <a class="btn btn-ghost" href="https://demo.birdlinescoring.com/">Try the demo</a>
+    </div>
+    <small>Demo: event code SLAYIN · PIN 1234 · it runs on sample data in your browser.</small>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Birdline</span>
+    <span><a href="mailto:hello@birdlinescoring.com">hello@birdlinescoring.com</a></span>
+  </div>
+</footer>
+</body>
+</html>

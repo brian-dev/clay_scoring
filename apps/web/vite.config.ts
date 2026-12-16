@@ -13,9 +13,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/icon.svg'],
       manifest: {
-        name: "Slayin' Clays Scoring",
-        short_name: 'Clay Scoring',
-        description: "Station scoring for Slayin' Clays volunteers.",
+        name: 'Birdline Scoring',
+        short_name: 'Birdline',
+        description: 'Live clay target scoring for station scorers, coaches and squads.',
         start_url: '/score',
         scope: '/',
         display: 'standalone',
