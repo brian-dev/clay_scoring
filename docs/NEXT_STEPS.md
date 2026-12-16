@@ -49,6 +49,12 @@ Each event has a public address (`events.public_slug`, set on the Event tab): `/
 5. **Team season stats.** Aggregate, name-level season stats feed for public display (no contact info).
 6. **Feed docs + embeddable widget.** Document the feed format (versioned) and a drop-in script/iframe so other teams' sites can use it.
 
+## To pick up later (noted by Brian, 2026-12-16)
+
+1. **Animated TV templates.** Offer a few animated TV board styles an event can choose, like the motion the clubhouse TV already has (rows sliding to new places, scores counting up, "new leader" banner, ticker, drifting sky on Frontier). Ideas: per-theme motion sets, a calmer "big numbers" style for large rooms, a rotating "division spotlight" style. Pick in Look & branding next to the theme; respect reduced-motion.
+2. **Speed up the end-to-end tests.** A normal run is about 50 seconds for 24 tests on one phone-size browser, and it grows with every feature. Options: run in parallel workers, share one demo build across specs, move logic checks down to unit tests, keep a short smoke set for every push and the full set nightly or before deploys. Gotcha: if a preview server is already running on port 4173 (e.g. a live-mode build), Playwright reuses it and most tests fail slowly; kill it first or set `reuseExistingServer: false`.
+3. **Birdline look until sign-in.** Right now the coaches' page (`/coach`) shows the club's look (Poth Shooting Sports) on its sign-in screen. It should show Birdline's own look until someone signs in, then switch to their club's look. (Same rule for any future team pages: the club look comes from who you are, or from a team link like `/t/poth`, not from the database default.) Fix in `practice/CoachApp.tsx`: call `useBranding(null)` while signed out, the club look once `access` has roles.
+
 ## Later: private (members-only) events (requested 2026-12-16)
 
 An event setting: **Public** (today: anyone with the link sees the boards) or **Members only** (only signed-in people the club or event lets in). Needs the teams step first, since "members" means the club's members. Design notes:
