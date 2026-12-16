@@ -9,6 +9,7 @@ import {
   type StationConfirmation,
   type StandingsOutput,
 } from '@slayin/core';
+import { demoBranding, DEMO_EVENT_NAME } from '../lib/demoBranding.ts';
 
 /**
  * A simulated shoot for demo mode: 32 made-up shooters in 8 squads on a 100-target,
@@ -52,7 +53,7 @@ const SQUAD_COUNT = 8;
 
 const event: EventConfig = {
   id: 'demo-event',
-  name: "Slayin' Clays Demo",
+  name: DEMO_EVENT_NAME,
   tieBreak: 'countback',
   lewisGroups: 3,
   teamBestN: null,
@@ -62,7 +63,7 @@ const event: EventConfig = {
 const stationNames = ['Springing teal', 'Crossing pair', 'Rabbit', 'Incomer', 'Tower', 'Quartering', 'Chandelle', 'Battue', 'Rising pair', 'Long crosser'];
 const stations: Station[] = stationNames.map((name, i) => ({ id: `st${i + 1}`, number: i + 1, name, targetCount: 10 }));
 
-const teams = ['Sponsor Team A', 'Pirates Alumni', 'Sponsor Team B', 'Brush Country', 'Ranch Hands', 'Booster Parents'].map((name, i) => ({
+const teams = ['Sponsor Team A', 'Alumni Squad', 'Sponsor Team B', 'Brush Country', 'Ranch Hands', 'Booster Parents'].map((name, i) => ({
   id: `tm${i + 1}`,
   name,
 }));
@@ -145,7 +146,7 @@ export function demoStandingsAfter(done: number, now = new Date()): StandingsOut
   }
   // A dispute stays open for a while mid-shoot, to show "under review".
   const disputes = done >= 20 && done < 26 ? [{ id: 'dp1', shooterId: 'sh7', stationId: 'st2', open: true }] : [];
-  return buildStandings({ event, stations, divisions: DIVISIONS, teams, shooters, squads, scores, confirmations, disputes, now });
+  return buildStandings({ event: { ...event, branding: demoBranding() }, stations, divisions: DIVISIONS, teams, shooters, squads, scores, confirmations, disputes, now });
 }
 
 /** Standings at a moment on the real clock. `speed` > 1 runs the shoot faster (previews only). */

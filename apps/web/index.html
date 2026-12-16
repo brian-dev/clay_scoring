@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-brand="birdline">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Rye&family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Rye&family=Archivo:wght@400;500;600;700;800&family=Archivo+Narrow:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Big+Shoulders+Display:wght@800&family=Oswald:wght@600&family=Playfair+Display:wght@700&display=swap"
     />
     <title>Birdline Scoring</title>
     <script>
@@ -22,6 +22,8 @@
         var p = localStorage.getItem('cs.theme');
         var dark = p === 'dark' || (p !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        var b = JSON.parse(localStorage.getItem('birdline.lastBranding') || '{}');
+        document.documentElement.dataset.brand = /^(birdline|frontier|varsity|timber|clubhouse)$/.test(b.theme) ? b.theme : 'birdline';
       } catch (e) {}
     </script>
   </head>

@@ -1,3 +1,4 @@
+import type { Branding } from '@slayin/core';
 import type { Transport } from './sync.ts';
 import type { Presentation, RosterShooter, StationInfo, TurnOrder } from '../scorer/stationScoring.ts';
 
@@ -51,6 +52,8 @@ export interface TargetScore {
 export interface ScoringApi {
   readonly mode: 'supabase' | 'demo';
   join(joinCode: string, pin: string, displayName: string): Promise<StaffSession>;
+  /** The event's look (theme, title, logo) for the scorer and referee screens. */
+  eventBranding(eventId: string): Promise<Branding>;
   startStation(stationToken: string, deviceId: string, appVersion: string): Promise<StationInfo>;
   squadByToken(squadToken: string): Promise<SquadInfo>;
   transport: Transport;

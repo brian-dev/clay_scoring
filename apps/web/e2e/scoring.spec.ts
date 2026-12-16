@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function join(page: Page) {
   await page.goto('/score');
-  await page.getByLabel('Event code').fill('slayin');
+  await page.getByLabel('Event code').fill('demo');
   await page.getByLabel('PIN').fill('1234');
   await page.getByLabel('Your name').fill('Pat');
   await page.getByRole('button', { name: 'Join' }).click();
@@ -15,7 +15,7 @@ async function typeCode(page: Page, code: string) {
 
 test('wrong PIN is refused with a clear message', async ({ page }) => {
   await page.goto('/score');
-  await page.getByLabel('Event code').fill('SLAYIN');
+  await page.getByLabel('Event code').fill('DEMO');
   await page.getByLabel('PIN').fill('0000');
   await page.getByLabel('Your name').fill('Pat');
   await page.getByRole('button', { name: 'Join' }).click();
@@ -169,7 +169,7 @@ test('organizer clears the scores after a practice run; the same squad can be sc
   await page.goto('/admin/demo-event/event');
   const clear = page.getByRole('button', { name: 'Clear all scores' });
   await expect(clear).toBeDisabled();
-  await page.getByLabel(/Type the event code/).fill('slayin');
+  await page.getByLabel(/Type the event code/).fill('demo');
   page.once('dialog', (d) => void d.accept());
   await clear.click();
   await expect(page.getByText(/Scores cleared: 16 score records, 1 station confirmation and 0 disputes removed/)).toBeVisible();

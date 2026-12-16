@@ -2,7 +2,8 @@ import { displayName } from '@slayin/core';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Sabers } from '../components/Brand.tsx';
+import { BrandTitle } from '../components/Brand.tsx';
+import { useBranding } from '../lib/branding.ts';
 import { getAdminApi } from '../lib/env.ts';
 import { squadQrUrl, stationQrUrl } from '../lib/qr.ts';
 import type { AdminSquad, AdminStation, EventSetup } from './adminApi.ts';
@@ -27,20 +28,19 @@ function SquadCard({ squad, setup, origin }: { squad: AdminSquad; setup: EventSe
   return (
     <section className="pcard">
       <header className="pband">
-        <Sabers />
-        <span className="rye">Slayin' Clays</span>
+        <BrandTitle branding={setup.event.branding} />
         {squad.isPractice && <span className="practice">PRACTICE</span>}
       </header>
       <div className="pbody">
         <div className="phead">
           <div>
             <div className="lab clay">Squad</div>
-            <div className="rye big">{squad.number}</div>
+            <div className="disp big">{squad.number}</div>
           </div>
           {squad.startStationNumber !== null && (
             <div className="start">
               <div className="lab">Start at</div>
-              <div className="rye">Station {squad.startStationNumber}</div>
+              <div className="disp">Station {squad.startStationNumber}</div>
             </div>
           )}
         </div>
@@ -69,12 +69,11 @@ function StationSign({ station, setup, origin }: { station: AdminStation; setup:
   return (
     <section className="psign">
       <header className="pband">
-        <Sabers />
-        <span className="rye">Slayin' Clays</span>
+        <BrandTitle branding={setup.event.branding} />
       </header>
       <div className="psign-body">
         <div className="lab clay">Station</div>
-        <div className="rye huge">{station.number}</div>
+        <div className="disp huge">{station.number}</div>
         <div className="sname">{station.name}</div>
         <div className="muted">{station.targetCount} targets · {presentationName[station.presentation]}</div>
         <Qr url={stationQrUrl(origin, station.qrToken)} label={`QR code for station ${station.number}`} />
@@ -89,6 +88,7 @@ function StationSign({ station, setup, origin }: { station: AdminStation; setup:
 export function PrintPage() {
   const { eventId = '', kind = 'squads' } = useParams();
   const [setup, setSetup] = useState<EventSetup | null>(null);
+  useBranding(setup?.event.branding);
   const [error, setError] = useState<string | null>(null);
   const origin = window.location.origin;
 

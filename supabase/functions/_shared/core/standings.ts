@@ -1,4 +1,5 @@
 // GENERATED from packages/core/src by scripts/sync-core.mjs. Do not edit here.
+import { normalizeBranding, type Branding } from './branding.ts';
 import { displayName } from './names.ts';
 import { lewisClasses, rankEntries, type RankInput, type Ranked } from './rankings.ts';
 import { courseTargetCount, effectiveScores, shooterTotals, type ShooterTotal } from './scoring.ts';
@@ -77,6 +78,8 @@ export interface StandingsFile {
   version: 1;
   eventId: string;
   eventName: string;
+  /** How the boards should look (theme, title, logo, sponsors). Missing in files written before Dec 2026. */
+  branding?: Branding;
   generatedAt: string;
   courseTargets: number;
   stationCount: number;
@@ -114,6 +117,7 @@ export interface SquadShooterCard {
 export interface SquadFile {
   version: 1;
   eventId: string;
+  branding?: Branding;
   generatedAt: string;
   squadId: string;
   squadNumber: number;
@@ -215,10 +219,12 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
     else if (done > 0) squadsOnCourse++;
   }
 
+  const branding = event.branding ?? normalizeBranding(undefined, event.name);
   const standings: StandingsFile = {
     version: 1,
     eventId: event.id,
     eventName: event.name,
+    branding,
     generatedAt,
     courseTargets: courseTargetCount(stationsAsc),
     stationCount: stationsAsc.length,
@@ -257,7 +263,7 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
           };
         }),
       }));
-    squads.set(squad.id, { version: 1, eventId: event.id, generatedAt, squadId: squad.id, squadNumber: squad.number, shooters });
+    squads.set(squad.id, { version: 1, eventId: event.id, branding, generatedAt, squadId: squad.id, squadNumber: squad.number, shooters });
   }
 
   return { standings, squads };

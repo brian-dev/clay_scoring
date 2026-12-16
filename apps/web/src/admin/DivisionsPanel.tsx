@@ -31,7 +31,7 @@ export function DivisionsPanel({ setup, onChange }: { setup: EventSetup; onChang
             className="btn btn-ink"
             onClick={() => void run(() => api.addDivisions(setup.event.id, missingPreset.map((p) => ({ name: p.name, sortOrder: p.sortOrder }))), 'Added the 2026 divisions.')}
           >
-            Add the 2026 Slayin' Clays divisions
+            Add standard divisions (Adult, Intermediate, Junior · male and female)
           </button>
         )}
         <table className="tbl">

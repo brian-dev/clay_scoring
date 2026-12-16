@@ -9,6 +9,7 @@ import { PracticesPanel } from './PracticesPanel.tsx';
 import type { ClubAccess } from './practiceApi.ts';
 import { RosterPanel } from './RosterPanel.tsx';
 import { RoundScoring } from './RoundScoring.tsx';
+import { useBranding } from '../lib/branding.ts';
 
 /**
  * Coaches' practice tracker: start a practice, add rounds of any game type, score them
@@ -21,6 +22,7 @@ import { RoundScoring } from './RoundScoring.tsx';
  * /coach/p/:practiceId/score/:roundId/:squadId   score a group's round
  */
 export function CoachApp() {
+  useBranding(null);
   const admin = getAdminApi();
   const api = getPracticeApi();
   const { practiceId, roundId, squadId, tab = 'practices' } = useParams();

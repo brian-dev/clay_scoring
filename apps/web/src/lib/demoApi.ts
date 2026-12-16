@@ -2,13 +2,14 @@ import { UserFacingError, type DisputeView, type ScoringApi, type SquadInfo, typ
 import type { ConfirmPayload, DisputePayload, TapPayload } from './outbox.ts';
 import { TransportError, type TapResult, type Transport } from './sync.ts';
 import type { StationInfo, TurnOrder } from '../scorer/stationScoring.ts';
+import { demoBranding, DEMO_EVENT_NAME, DEMO_JOIN_CODE } from './demoBranding.ts';
 
 /**
  * Demo mode: runs the whole scoring flow in the browser with no backend, using the
  * same data as supabase/seed.sql. Used when VITE_SUPABASE_URL is not set, for trying
  * the app, volunteer training, and UI work.
  *
- * Event code SLAYIN · scorer PIN 1234 · referee PIN 5678
+ * Event code DEMO · scorer PIN 1234 · referee PIN 5678
  * Station codes station-1 .. station-5 · squad cards squad-1, squad-2, squad-3, squad-practice
  */
 
@@ -174,16 +175,19 @@ export function createDemoApi(): ScoringApi {
     transport: server,
     async join(joinCode, pin, displayName) {
       if (!displayName.trim()) throw new UserFacingError('Please enter your name.');
-      if (joinCode.trim().toUpperCase() !== 'SLAYIN' || (pin !== '1234' && pin !== '5678')) {
+      if (joinCode.trim().toUpperCase() !== DEMO_JOIN_CODE || (pin !== '1234' && pin !== '5678')) {
         throw new UserFacingError('Invalid event code or PIN.');
       }
       return {
         eventId: 'demo-event',
-        eventName: "Slayin' Clays Demo",
+        eventName: DEMO_EVENT_NAME,
         staffId: 'demo-staff',
         role: pin === '5678' ? 'referee' : 'scorer',
         displayName: displayName.trim(),
       };
+    },
+    async eventBranding() {
+      return demoBranding();
     },
     async startStation(token) {
       const st = stations[token];

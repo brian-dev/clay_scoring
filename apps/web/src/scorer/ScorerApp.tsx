@@ -13,6 +13,7 @@ import type { StationInfo } from './stationScoring.ts';
 import { JoinScreen } from './JoinScreen.tsx';
 import { ScoringScreen } from './ScoringScreen.tsx';
 import { RejectedList } from './RejectedList.tsx';
+import { useEventBranding } from '../lib/useEventBranding.ts';
 
 // One outbox and syncer per page load.
 const outbox = new Outbox(isDemo ? 'clay-scoring-demo' : 'clay-scoring');
@@ -25,6 +26,7 @@ export function ScorerApp() {
   const api = getApi();
   const [params, setParams] = useSearchParams();
   const [session, setSession] = useState<StaffSession | null>(loadSession);
+  useEventBranding(session?.eventId ?? null);
   const [station, setStation] = useState<StationInfo | null>(loadStation);
   const [squad, setSquad] = useState<SquadInfo | null>(null);
   const [status, setStatus] = useState<SyncStatus>({ pending: 0, rejected: 0, syncing: false, lastSuccessAt: null, lastError: null });

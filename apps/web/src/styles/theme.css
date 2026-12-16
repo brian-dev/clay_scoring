@@ -1,4 +1,4 @@
-/* Slayin' Clays look: matches the event site.
+/* Base look = the Frontier theme (the Slayin' Clays event look: western poster type, wheat gold, sky TV header).
    Rye display, Archivo body, Archivo Narrow labels, IBM Plex Mono numbers.
    Charcoal band with a clay-orange rule; clay orange = live/actions, wheat gold = awards. */
 :root {
@@ -34,6 +34,10 @@
   --warn-fg: #7a5a00;
 
   --f-display: 'Rye', Georgia, serif;
+  --f-display-weight: 400;
+  --f-display-track: 0;
+  --on-clay: #ffffff;
+  --tv-bg: #16202a;
   --f-body: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --f-label: 'Archivo Narrow', 'Arial Narrow', sans-serif;
   --f-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
@@ -42,7 +46,7 @@
 }
 
 /* Dark mode: follows the device unless the person picks Light or Dark (see src/lib/theme.ts).
-   Same Slayin' Clays palette: charcoal surfaces, clay orange actions, wheat gold awards. */
+   Same Frontier palette: charcoal surfaces, clay orange actions, wheat gold awards. */
 :root[data-theme='dark'] {
   --ink: #e7edf2;
   --clay-text: #f2884d;
@@ -86,7 +90,7 @@ button, input { font: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--clay); outline-offset: 2px; }
 
-.rye { font-family: var(--f-display); font-weight: 400; }
+.disp { font-family: var(--f-display); font-weight: var(--f-display-weight); letter-spacing: var(--f-display-track); }
 .lab { font-family: var(--f-label); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 .mono { font-family: var(--f-mono); font-weight: 600; }
 .muted { color: var(--muted); }
@@ -103,7 +107,7 @@ button { cursor: pointer; }
 }
 .band .mark { display: flex; align-items: center; gap: 8px; }
 .band .mark svg { width: 30px; height: 21px; color: var(--clay); flex: none; }
-.band .mark .rye { font-size: 1.35rem; line-height: 1; }
+.band .mark .disp { font-size: 1.35rem; line-height: 1; }
 .band .mark .theme-toggle {
   margin-left: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 9px;
   background: rgba(255, 255, 255, 0.08); color: var(--band-text); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px;
@@ -115,7 +119,7 @@ button { cursor: pointer; }
 
 .live {
   font-family: var(--f-label); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.1em;
-  background: var(--clay); color: #fff; padding: 2px 8px; border-radius: 4px; white-space: nowrap;
+  background: var(--clay); color: var(--on-clay); padding: 2px 8px; border-radius: 4px; white-space: nowrap;
 }
 .live::before { content: '● '; }
 
@@ -124,7 +128,7 @@ button { cursor: pointer; }
 .stack { display: grid; gap: 12px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
 h1, h2, h3 { margin: 0; }
-h2 { font-family: var(--f-display); font-weight: 400; font-size: 1.6rem; line-height: 1.1; }
+h2 { font-family: var(--f-display); font-weight: var(--f-display-weight); letter-spacing: var(--f-display-track); font-size: 1.6rem; line-height: 1.1; }
 .eyebrow { font-family: var(--f-label); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--clay-text); }
 
 /* Forms */
@@ -142,7 +146,7 @@ input.text:focus { border-color: var(--clay); outline: none; }
   border: 2px solid transparent; border-radius: 8px; padding: 12px 18px; min-height: 48px;
 }
 .btn:disabled { opacity: 0.5; cursor: default; }
-.btn-clay { background: var(--clay); color: #fff; }
+.btn-clay { background: var(--clay); color: var(--on-clay); }
 .btn-ink { background: var(--strong); color: var(--strong-text); }
 .btn-line { background: transparent; color: var(--ink); border-color: currentColor; }
 .btn-block { width: 100%; }
@@ -182,7 +186,7 @@ input.text:focus { border-color: var(--clay); outline: none; }
   width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--dot-ring); background: transparent;
   font-family: var(--f-mono); font-size: 0.7rem; color: var(--muted); padding: 0;
 }
-.dot.hit { background: var(--clay); border-color: var(--clay); color: #fff; }
+.dot.hit { background: var(--clay); border-color: var(--clay); color: var(--on-clay); }
 .dot.miss { background: var(--surface); border-color: var(--ink); color: var(--ink); }
 .dot.cursor { box-shadow: 0 0 0 3px var(--ink); }
 .tally { font-family: var(--f-display); font-size: 1.2rem; min-width: 2ch; text-align: right; }

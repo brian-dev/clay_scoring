@@ -1,3 +1,4 @@
+import type { Branding } from './branding.ts';
 /**
  * Shared domain types. These mirror the database tables (see supabase/migrations)
  * but use camelCase and only the fields the scoring logic needs.
@@ -94,4 +95,6 @@ export interface EventConfig {
   /** Team total counts only the best N member scores; null = all members. */
   teamBestN: number | null;
   adultNameFormat: AdultNameFormat;
+  /** Look of the boards; defaults to Birdline with the event name as title. */
+  branding?: Branding;
 }

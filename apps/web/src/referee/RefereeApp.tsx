@@ -5,6 +5,7 @@ import { Band } from '../components/Brand.tsx';
 import { UserFacingError, type DisputeView, type TargetScore } from '../lib/api.ts';
 import { getApi } from '../lib/env.ts';
 import { deviceId, loadSession } from '../lib/session.ts';
+import { useEventBranding } from '../lib/useEventBranding.ts';
 
 const msg = (e: unknown) => (e instanceof UserFacingError || e instanceof Error ? e.message : 'Something went wrong.');
 const timeAgo = (iso: string) => {
@@ -126,6 +127,7 @@ function DisputeCard({ d, onDone }: { d: DisputeView; onDone: (text: string) => 
 export function RefereeApp() {
   const api = getApi();
   const session = loadSession();
+  useEventBranding(session?.eventId ?? null);
   const [disputes, setDisputes] = useState<DisputeView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

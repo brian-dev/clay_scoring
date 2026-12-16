@@ -9,6 +9,7 @@ import {
 } from './adminApi.ts';
 import { DIVISION_PRESET } from './registration.ts';
 import { clearDemoScoring } from '../lib/demoApi.ts';
+import { demoBranding, DEMO_EVENT_NAME, DEMO_JOIN_CODE, saveDemoBranding } from '../lib/demoBranding.ts';
 
 /**
  * Demo-mode admin backend: an in-browser copy of the event, saved in localStorage so
@@ -74,12 +75,12 @@ function seed(): DemoState {
   });
   return {
     event: {
-      id: 'demo-event', name: "Slayin' Clays Demo", eventDate: '2027-04-10', venue: 'Buck Horn Creek Ranch, McCoy, Texas',
-      joinCode: 'SLAYIN', status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time',
+      id: 'demo-event', name: DEMO_EVENT_NAME, eventDate: '2027-04-10', venue: 'Cedar Creek Sporting Grounds',
+      joinCode: DEMO_JOIN_CODE, status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time', branding: demoBranding(),
     },
     stations,
     divisions,
-    teams: [{ id: 'tm1', name: 'Sponsor Team A' }, { id: 'tm2', name: 'Pirates Alumni' }],
+    teams: [{ id: 'tm1', name: 'Sponsor Team A' }, { id: 'tm2', name: 'Alumni Squad' }],
     shooters,
     squads: [
       squad(1, ['d101', 'd102', 'd103', 'd104'], 1),
@@ -97,6 +98,9 @@ export function createDemoAdminApi(): AdminApi {
     state = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? seed();
     // Saved before turn order existed.
     state.event.turnOrder ??= 'one-at-a-time';
+    // Saved before branding existed, or under the old demo event name and code.
+    if (state.event.joinCode !== DEMO_JOIN_CODE) state = seed();
+    state.event.branding = demoBranding();
   } catch {
     state = seed();
   }
@@ -168,7 +172,21 @@ export function createDemoAdminApi(): AdminApi {
 
     async updateEvent(_eventId, patch) {
       state.event = { ...state.event, ...patch };
+      if (patch.branding) {
+        saveDemoBranding(patch.branding);
+        state.event.branding = demoBranding();
+      }
       save();
+    },
+    async uploadLogo(_eventId, file) {
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new AdminError('Use a PNG, JPEG or WebP image.');
+      if (file.size > 256 * 1024) throw new AdminError('In the demo, logos must be 256 KB or smaller.');
+      return await new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.onerror = () => reject(new AdminError('Could not read that file.'));
+        r.readAsDataURL(file);
+      });
     },
     async setPins(_e, scorer, referee) {
       if (!/^\d{4,8}$/.test(scorer) || !/^\d{4,8}$/.test(referee)) throw new AdminError('PINs must be 4 to 8 digits.');

@@ -55,14 +55,14 @@ test('dark mode follows the device and can be pinned from the header', async ({ 
   const toggle = page.locator('.theme-toggle');
   await expect(toggle).toHaveText('Auto');
   const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(await bg()).toBe('rgb(14, 21, 28)');
+  expect(await bg()).toBe('rgb(15, 20, 24)'); // Birdline theme, dark
 
   await toggle.click(); // Auto → Dark (pinned)
   await expect(toggle).toHaveText('Dark');
   await toggle.click(); // Dark → Light
   await expect(toggle).toHaveText('Light');
   await expect(html).toHaveAttribute('data-theme', 'light');
-  expect(await bg()).toBe('rgb(241, 245, 248)');
+  expect(await bg()).toBe('rgb(243, 243, 241)'); // Birdline theme, light
 
   // Remembered on this device, and applied before the page draws.
   await page.goto('/score');

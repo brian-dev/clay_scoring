@@ -6,6 +6,7 @@ import { applyTheme, watchSystemTheme } from './lib/theme.ts';
 import './styles/theme.css';
 import './styles/board.css';
 import './styles/admin.css';
+import './styles/brands.css';
 
 applyTheme();
 watchSystemTheme();

@@ -10,7 +10,7 @@ test.use({ viewport: { width: 1100, height: 900 }, isMobile: false, hasTouch: fa
 
 test('organizer imports registrations, then prints squad cards with QR codes', async ({ page }) => {
   await page.goto('/admin');
-  await page.getByRole('button', { name: /Slayin' Clays Demo/ }).click();
+  await page.getByRole('button', { name: /Cedar Creek Classic/ }).click();
   await expect(page.getByText('Ready for the shoot?')).toBeVisible();
 
   await page.getByRole('link', { name: 'Registration' }).click();

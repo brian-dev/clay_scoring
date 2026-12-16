@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Band } from '../components/Brand.tsx';
 import { useSquadCard } from './useStandings.ts';
+import { useBranding } from '../lib/branding.ts';
+import { normalizeBranding } from '@slayin/core';
 
 const ordinal = (n: number) => {
   const s = ['th', 'st', 'nd', 'rd'];
@@ -20,6 +22,7 @@ const progressText = (p: string) => {
 export function SquadPage() {
   const { token = '' } = useParams();
   const { data, error } = useSquadCard(token);
+  useBranding(data ? data.branding ?? normalizeBranding(undefined, '') : undefined);
   const [pick, setPick] = useState(0);
   const shooter = data?.shooters[pick];
 
@@ -41,7 +44,7 @@ export function SquadPage() {
             {shooter && (
               <>
                 <div className="ticket">
-                  <span className="rye">{shooter.total}</span>
+                  <span className="disp">{shooter.total}</span>
                   <span className="t">
                     {progressText(shooter.progress)}
                     <br />

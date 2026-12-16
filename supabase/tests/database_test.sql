@@ -400,6 +400,31 @@ reset role;
 select tests.assert(exists (select 1 from public.score_events where event_id = '00000000-0000-4000-8000-000000000001'),
   'clearing one event leaves other events'' scores alone');
 
+\echo '--- event branding'
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
+set role authenticated;
+do $$
+declare v uuid;
+begin
+  select id into v from public.events where join_code = 'TEST01';
+  perform tests.assert((select branding from public.events where id = v) = '{}'::jsonb, 'new events start with no branding (Birdline look)');
+  update public.events set branding = '{"theme": "frontier", "title": "Slayin'' Clays", "mark": "sabers"}' where id = v;
+  perform tests.assert((select branding ->> 'theme' from public.events where id = v) = 'frontier', 'admins set the event''s theme');
+  perform tests.assert(exists (select 1 from public.standings_builds where event_id = v), 'a new look asks for fresh standings files');
+end $$;
+select tests.expect_error($$update public.events set branding = '["frontier"]' where join_code = 'TEST01'$$, 'events_branding_shape');
+select tests.expect_error($$update public.events set branding = jsonb_build_object('title', repeat('x', 9000)) where join_code = 'TEST01'$$, 'events_branding_shape');
+select tests.assert(not public.is_branding_folder_admin('not-a-uuid/logo.png'), 'logo paths must start with an event id');
+reset role;
+
+select tests.login('bbbbbbbb-0000-4000-8000-000000000001', true);  -- scorer on SLAYIN
+set role authenticated;
+select tests.assert((select branding from public.events where id = '00000000-0000-4000-8000-000000000001') is not null, 'scorers can read their event''s look');
+update public.events set branding = '{"theme": "varsity"}' where id = '00000000-0000-4000-8000-000000000001';
+select tests.assert((select branding from public.events where id = '00000000-0000-4000-8000-000000000001') = '{}'::jsonb, 'scorers cannot change the look');
+select tests.assert(not public.is_branding_folder_admin('00000000-0000-4000-8000-000000000001/logo.png'), 'scorers cannot upload logos');
+reset role;
+
 \echo '--- standings function secret'
 select tests.assert(length((select value from private.settings where key = 'standings_function_secret')) = 64,
   'the database generates its own standings secret');

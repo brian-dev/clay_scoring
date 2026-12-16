@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function join(page: Page, pin: string, name: string) {
   await page.goto('/score');
-  await page.getByLabel('Event code').fill('SLAYIN');
+  await page.getByLabel('Event code').fill('DEMO');
   await page.getByLabel('PIN').fill(pin);
   await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'Join' }).click();

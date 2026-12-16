@@ -1,0 +1,73 @@
+/*
+ * Event themes. The base variables in theme.css are the Frontier look (western poster type,
+ * wheat gold, sky-and-field TV header), so Frontier needs no block here. Each other theme
+ * overrides colours and type; <html data-brand="…"> picks the theme and an event's own accent
+ * colour is layered on top by lib/branding.ts.
+ */
+
+/* Birdline: the product's own look, used wherever no event is in play. */
+:root[data-brand='birdline'] {
+  --ink: #121a22;
+  --clay: #e0582a; --clay-text: #b8431c; --clay-tint: #fbe5da;
+  --wheat: #d9a441; --wheat-ink: #3a2805;
+  --bg: #f3f3f1; --surface-2: #e8e8e4; --line: #d6d6d0; --muted: #575f68; --row-line: #e8e8e4;
+  --band: #121a22; --band-muted: #aeb6bf; --strong: #121a22;
+  --tv-bg: #121a22; --tv-head-bg: #0b1016;
+  --f-display: 'Bricolage Grotesque', 'Archivo', system-ui, sans-serif; --f-display-weight: 800; --f-display-track: -0.01em;
+}
+:root[data-brand='birdline'][data-theme='dark'] {
+  --ink: #eceae6; --clay-text: #f2884d; --clay-tint: #3a2417;
+  --bg: #0f1418; --surface: #182027; --surface-2: #222c35; --line: #2e3a44; --muted: #a6aeb6; --row-line: #222c35;
+  --band: #090d11; --strong: #eceae6;
+}
+
+/* Varsity: navy and gold, tall athletic numbers. */
+:root[data-brand='varsity'] {
+  --ink: #0f1f3d;
+  --clay: #c8102e; --clay-text: #a50d26; --clay-tint: #fbe1e5;
+  --wheat: #f2b81b; --wheat-ink: #3a2a00;
+  --bg: #f0f3f9; --surface-2: #e3e9f4; --line: #cdd6e6; --muted: #4a5670; --row-line: #e3e9f4;
+  --band: #0e2a5e; --band-muted: #a9b8d6; --strong: #0e2a5e;
+  --tv-bg: #091d44; --tv-head-bg: #0e2a5e;
+  --f-display: 'Big Shoulders Display', 'Archivo Narrow', sans-serif; --f-display-weight: 800; --f-display-track: 0.01em;
+}
+:root[data-brand='varsity'][data-theme='dark'] {
+  --ink: #e8edf7; --clay-text: #ff6b7f; --clay-tint: #3b1219;
+  --bg: #0a1222; --surface: #121d33; --surface-2: #1b2a47; --line: #26365a; --muted: #a3b0c9; --row-line: #1b2a47;
+  --band: #071634; --strong: #e8edf7;
+}
+
+/* Timber: forest green and blaze orange. */
+:root[data-brand='timber'] {
+  --ink: #1b241e;
+  --clay: #e8641b; --clay-text: #b44a0e; --clay-tint: #fde6d6;
+  --wheat: #d6b04c; --wheat-ink: #2f2506;
+  --bg: #f1f3ee; --surface-2: #e3e9df; --line: #cfd8cb; --muted: #4f5c52; --row-line: #e3e9df;
+  --band: #1e2b22; --band-muted: #b3c1b6; --strong: #1e2b22;
+  --tv-bg: #17211a; --tv-head-bg: #223326;
+  --f-display: 'Oswald', 'Archivo Narrow', sans-serif; --f-display-weight: 600; --f-display-track: 0.01em;
+}
+:root[data-brand='timber'][data-theme='dark'] {
+  --ink: #e7ece6; --clay-text: #f5925a; --clay-tint: #3a2214;
+  --bg: #0e140f; --surface: #172019; --surface-2: #22301f; --line: #2c3b2e; --muted: #a5b3a8; --row-line: #22301f;
+  --band: #0b110c; --strong: #e7ece6;
+}
+
+/* Clubhouse: burgundy, cream and brass with classic serif type. */
+:root[data-brand='clubhouse'] {
+  --ink: #2a2224;
+  --clay: #8c2f39; --clay-text: #7a2630; --clay-tint: #f5e4e4;
+  --wheat: #b08d57; --wheat-ink: #2e2210;
+  --bg: #f6f2ea; --surface: #fffdf8; --surface-2: #efe8db; --line: #e0d6c3; --muted: #62585a; --row-line: #efe8db; --field-bg: #fffdf8;
+  --band: #2b1a1f; --band-muted: #c9b8ab; --strong: #2b1a1f;
+  --tv-bg: #231619; --tv-head-bg: #2b1a1f;
+  --f-display: 'Playfair Display', Georgia, serif; --f-display-weight: 700; --f-display-track: 0;
+}
+:root[data-brand='clubhouse'][data-theme='dark'] {
+  --ink: #f0e8e4; --clay-text: #e08a93; --clay-tint: #3a1d22;
+  --bg: #151012; --surface: #1f181a; --surface-2: #2b2124; --line: #3a2d31; --muted: #b5a8a9; --row-line: #2b2124; --field-bg: #151012;
+  --band: #1a0f12; --strong: #f0e8e4;
+}
+
+/* Brand mark or uploaded logo in the header band. */
+.band .mark img.logo { height: 28px; width: auto; max-width: 96px; object-fit: contain; flex: none; }

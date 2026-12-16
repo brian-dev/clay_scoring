@@ -33,7 +33,7 @@ export interface Problem {
   level: 'warning' | 'error';
 }
 
-/** The 2026 Slayin' Clays award divisions (from the event site). */
+/** A common set of youth and adult award divisions (Adult, Intermediate 13–18, Junior 12 and under; male and female). */
 export const DIVISION_PRESET = [
   { name: 'Adult Male', sortOrder: 1 },
   { name: 'Adult Female', sortOrder: 2 },

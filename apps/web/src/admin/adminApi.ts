@@ -1,3 +1,4 @@
+import type { Branding } from '@slayin/core';
 import type { ImportRow } from './registration.ts';
 
 /** Organizer-side operations. Implemented for Supabase and for demo mode. */
@@ -23,6 +24,8 @@ export interface EventSettings extends EventSummary {
   teamBestN: number | null;
   adultNameFormat: AdultNameFormat;
   turnOrder: TurnOrder;
+  /** Theme, title, tagline, accent, mark or logo, sponsors (validated). */
+  branding: Branding;
 }
 
 export interface AdminStation {
@@ -107,6 +110,8 @@ export interface AdminApi {
   loadSetup(eventId: string): Promise<EventSetup>;
   updateEvent(eventId: string, patch: Partial<Omit<EventSettings, 'id' | 'joinCode'>>): Promise<void>;
   setPins(eventId: string, scorerPin: string, refereePin: string): Promise<void>;
+  /** Upload a logo image (PNG, JPEG or WebP, up to 512 KB) and return its public URL. */
+  uploadLogo(eventId: string, file: File): Promise<string>;
   /**
    * Remove every score, station confirmation and dispute for the event, keeping its setup and
    * registrations. `confirmCode` must be the event code. Refused while results are locked.

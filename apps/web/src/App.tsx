@@ -1,3 +1,5 @@
+import type { Branding } from '@slayin/core';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminApp } from './admin/AdminApp.tsx';
 import { PrintPage } from './admin/PrintPage.tsx';
@@ -5,12 +7,14 @@ import { BoardPage } from './board/BoardPage.tsx';
 import { SquadPage } from './board/SquadPage.tsx';
 import { TvPage } from './board/TvPage.tsx';
 import { Band } from './components/Brand.tsx';
+import { applyBranding, BrandingContext, lastBranding, useBranding } from './lib/branding.ts';
 import { isDemo } from './lib/env.ts';
 import { RefereeApp } from './referee/RefereeApp.tsx';
 import { ScorerApp } from './scorer/ScorerApp.tsx';
 import { CoachApp } from './practice/CoachApp.tsx';
 
 function Home() {
+  useBranding(null);
   return (
     <>
       <Band label="Scoring & live standings" />
@@ -28,7 +32,11 @@ function Home() {
 }
 
 export function App() {
+  const [branding, setBranding] = useState<Branding>(lastBranding);
+  useEffect(() => applyBranding(branding), [branding]);
+  const ctx = useMemo(() => ({ branding, set: setBranding }), [branding]);
   return (
+    <BrandingContext.Provider value={ctx}>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/score" element={<ScorerApp />} />
@@ -45,5 +53,6 @@ export function App() {
       <Route path="/admin/:eventId/:tab?" element={<AdminApp />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </BrandingContext.Provider>
   );
 }

@@ -1,9 +1,10 @@
-import type { BoardRow, StandingsFile } from '@slayin/core';
+import { normalizeBranding, type BoardRow, type StandingsFile } from '@slayin/core';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Band } from '../components/Brand.tsx';
 import { parseCode } from '../lib/qr.ts';
 import { useStandings } from './useStandings.ts';
+import { useBranding } from '../lib/branding.ts';
 
 type Tab = 'overall' | 'divisions' | 'teams' | 'me';
 
@@ -47,6 +48,7 @@ function Updated({ data, updatedAt }: { data: StandingsFile; updatedAt: number |
 
 export function BoardPage() {
   const { data, error, updatedAt } = useStandings(30_000);
+  useBranding(data ? data.branding ?? normalizeBranding(undefined, data.eventName) : undefined);
   const [tab, setTab] = useState<Tab>('overall');
   const [division, setDivision] = useState(0);
   const [code, setCode] = useState('');

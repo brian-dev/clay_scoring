@@ -10,7 +10,7 @@
 // every 10 seconds. Requests that arrive during a build are picked up before it exits.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { buildStandings, type ScoreRecord } from '../_shared/core/index.ts';
+import { buildStandings, normalizeBranding, type ScoreRecord } from '../_shared/core/index.ts';
 
 const MIN_INTERVAL_MS = 10_000;
 const MAX_ROUNDS = 6;
@@ -44,7 +44,7 @@ async function selectAll(
 async function buildOnce(client: SupabaseClient, eventId: string) {
   const { data: ev, error: evErr } = await client
     .from('events')
-    .select('id, name, tie_break, lewis_groups, team_best_n, adult_name_format')
+    .select('id, name, tie_break, lewis_groups, team_best_n, adult_name_format, branding')
     .eq('id', eventId)
     .single();
   if (evErr || !ev) throw new Error(`event: ${evErr?.message ?? 'not found'}`);
@@ -86,6 +86,7 @@ async function buildOnce(client: SupabaseClient, eventId: string) {
       lewisGroups: ev.lewis_groups,
       teamBestN: ev.team_best_n,
       adultNameFormat: ev.adult_name_format,
+      branding: normalizeBranding(ev.branding, ev.name),
     },
     stations: stations.map((s) => ({ id: s.id as string, number: s.number as number, name: s.name as string, targetCount: s.target_count as number })),
     divisions: divisions.map((d) => ({ id: d.id as string, name: d.name as string, sortOrder: d.sort_order as number, awardsDepth: d.awards_depth as number })),

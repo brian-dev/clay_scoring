@@ -1,16 +1,12 @@
-import type { StandingsFile } from '@slayin/core';
+import { normalizeBranding, type StandingsFile } from '@slayin/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Sabers } from '../components/Brand.tsx';
+import { BrandTitle } from '../components/Brand.tsx';
+import { useBranding } from '../lib/branding.ts';
 import { isDemo } from '../lib/env.ts';
 import { diffStandings, type Mover, type RowChange } from './movement.ts';
 import { AnimatedNumber, ClayBurst, TvSky, useFlip } from './tvMotion.tsx';
 import { useStandings } from './useStandings.ts';
-
-const SPONSORS = ((import.meta.env.VITE_SPONSORS as string | undefined) ?? '')
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
 
 // The demo changes every few seconds, so its effects fade sooner and don't pile up.
 const HIGHLIGHT_MS = isDemo ? 2_600 : 8_000;
@@ -26,6 +22,8 @@ export function TvPage() {
   // Demo only: ?demoInterval=3000 refreshes more often (pair it with ?demoSpeed=N to run the shoot faster).
   const demoInterval = isDemo ? Math.max(1000, Number(params.get('demoInterval')) || 0) : 0;
   const { data, error } = useStandings(demoInterval || 15_000);
+  const branding = data ? data.branding ?? normalizeBranding(undefined, data.eventName) : null;
+  useBranding(branding ?? undefined);
 
   const prev = useRef<StandingsFile | null>(null);
   const [changes, setChanges] = useState<Map<string, RowChange>>(new Map());
@@ -74,18 +72,19 @@ export function TvPage() {
   const tickerItems = ticker.length
     ? ticker.map((m) => ({ key: `${m.kind}-${m.shooterId}-${m.text}`, text: m.text, kind: m.kind }))
     : [
-        { key: 'i1', text: data ? `${data.courseTargets} targets · ${data.stationCount} stations` : "Welcome to Slayin' Clays", kind: 'info' as const },
+        { key: 'i1', text: data ? `${data.courseTargets} targets · ${data.stationCount} stations` : 'Welcome', kind: 'info' as const },
         { key: 'i2', text: 'Follow your own scores: scan the QR code on your squad card', kind: 'info' as const },
-        { key: 'i3', text: 'Benefiting the Poth FFA and Poth shooting teams', kind: 'info' as const },
+        ...(branding?.tagline ? [{ key: 'i3', text: branding.tagline, kind: 'info' as const }] : []),
       ];
+  const scenic = branding?.theme === 'frontier';
+  const sponsors = branding?.sponsors ?? [];
 
   return (
     <div className="tv">
-      <header className="tv-head">
-        <TvSky />
+      <header className={`tv-head${scenic ? '' : ' plain'}`}>
+        {scenic && <TvSky />}
         <div className="ttl">
-          <Sabers />
-          <span className="rye">Slayin' Clays</span>
+          {branding && <BrandTitle branding={branding} />}
           <span className="lab">{data?.final ? 'Final results' : 'Live standings'}</span>
         </div>
         <div className="meta">
@@ -97,8 +96,8 @@ export function TvPage() {
           <div className="leader-banner" key={leader.key} role="status">
             <ClayBurst />
             <span className="lab">New leader</span>
-            <span className="rye">{leader.name}</span>
-            <span className="rye score">{leader.total}</span>
+            <span className="disp">{leader.name}</span>
+            <span className="disp score">{leader.total}</span>
             <ClayBurst />
           </div>
         )}
@@ -137,7 +136,7 @@ export function TvPage() {
                   {d.rows.slice(0, 2).map((r, i) => (
                     <div className={`rw${i ? ' second' : ''}`} key={r.shooterId}>
                       {i === 0 ? <b>{r.name}</b> : <span>{r.name}</span>}
-                      <AnimatedNumber value={r.total} className="rye" />
+                      <AnimatedNumber value={r.total} className="disp" />
                     </div>
                   ))}
                   {d.rows.length === 0 && <div className="rw second"><span>—</span></div>}
@@ -159,7 +158,7 @@ export function TvPage() {
       )}
 
       <div className="tv-ticker" aria-label="Latest moves">
-        <span className="tlab lab">{ticker.length ? 'On the move' : "Slayin' Clays"}</span>
+        <span className="tlab lab">{ticker.length ? 'On the move' : branding?.title ?? 'Live'}</span>
         <div className="track">
           <div className="belt" key={tickerItems.map((t) => t.key).join('|')}>
             {[0, 1].map((copy) => (
@@ -173,12 +172,14 @@ export function TvPage() {
         </div>
       </div>
 
-      <footer className="tv-spons">
-        <span className="lab">Thank you to our sponsors</span>
-        {(SPONSORS.length ? SPONSORS : ['Title sponsor', 'Sponsor logo', 'Sponsor logo', 'Scoring sponsor']).map((s, i) => (
-          <span className="slot" key={i}>{s}</span>
-        ))}
-      </footer>
+      {sponsors.length > 0 && (
+        <footer className="tv-spons">
+          <span className="lab">Thank you to our sponsors</span>
+          {sponsors.map((s, i) => (
+            <span className="slot" key={i}>{s}</span>
+          ))}
+        </footer>
+      )}
     </div>
   );
 }

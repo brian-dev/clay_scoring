@@ -9,7 +9,7 @@ pnpm dev            # http://localhost:5173
 
 With no Supabase settings, the app runs entirely in the browser with made-up data:
 
-- **Scoring:** open `/score`, event code `SLAYIN`, scorer PIN `1234` (referee `5678`). Type station codes `station-1`…`station-5` and squad codes `squad-1`, `squad-2`, `squad-3` or `squad-practice`.
+- **Scoring:** open `/score`, event code `DEMO`, scorer PIN `1234` (referee `5678`). Type station codes `station-1`…`station-5` and squad codes `squad-1`, `squad-2`, `squad-3` or `squad-practice`.
 - **Boards:** `/board`, `/tv` and `/me/squad-4` show a simulated shoot running on the real clock: about every 3 seconds two squads finish a station, a full shoot takes about 2 minutes, the final results hold for 30 seconds, then it starts over. Demo boards check for changes every second. Every screen shows the same moment. Squads mix divisions and teams, so each update moves several divisions and teams.
 - **Faster previews:** add `?demoSpeed=10` to run the shoot 10× faster, and on the TV `&demoInterval=2000` to refresh every 2 seconds (demo mode only).
 - **Organizers:** `/admin` opens the demo event: settings, stations, divisions, registration import (paste a CSV), squads, and printable squad cards and station signs.
@@ -63,11 +63,13 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
 ## Event setup (organizers)
 
 1. Create an organizer account at `/admin` and create the event (name, event code, scorer and referee PINs). Under **Scoring rules**, pick the **turn order at each station**: *one shooter at a time* (each shooter shoots the whole station) or *two shooters alternate* (shooters 1 & 2, 3 & 4… in each squad's shooting order take turns on each pair or single; an odd shooter out shoots alone). Set the shooting order in the registration CSV so partners are next to each other.
-2. **Stations:** add each station with its target count and presentation (pairs need an even count).
-3. **Divisions:** one click adds the 2026 divisions (Adult, Intermediate 13–18, Junior 12 & under, each male and female).
-4. **Registration:** export the sign-up list as CSV and paste or upload it. Columns are matched automatically; with Age + Gender columns, divisions are assigned for you. Nothing is saved if any row has an error. Every shooter, minors included, shows by first and last name (or "R. Delgado" for everyone, an event setting).
-5. **Clearing a practice run:** Event tab → **Clear scores** (type the event code to confirm). Removes every score, station confirmation and dispute and empties the leaderboards; stations, divisions, shooters, teams and squads stay. Each clear starts a new scoring round: phones pick it up with the next squad card they scan, and taps still queued on a phone from before the clear are dropped instead of counting. Not allowed while results are locked.
-6. **Squads & printing:** assign start stations, add the practice squad, then print squad cards (4 per page) and station signs (1 per page) with the browser's Print → Save as PDF.
+2. **Look & branding:** pick one of five themes (Birdline, Frontier, Varsity, Timber, Clubhouse), then set the header title, a tagline for the TV ticker, an optional accent colour, a mark or uploaded logo (PNG/JPEG/WebP, 512 KB, stored in the public `branding` bucket) and sponsor names for the TV rail. The console previews the look while you edit; scorer phones, leaderboards, the TV and printed cards follow, and the boards rebuild as soon as it's saved. Events start in the Birdline theme.
+   - **Slayin' Clays look:** theme **Frontier**, title `Slayin' Clays`, mark *Crossed sabers*, tagline `Benefiting the Poth FFA and Poth shooting teams`, and the sponsor names. This reproduces the original Slayin' Clays screens exactly.
+3. **Stations:** add each station with its target count and presentation (pairs need an even count).
+4. **Divisions:** one click adds the standard divisions (Adult, Intermediate 13–18, Junior 12 & under, each male and female).
+5. **Registration:** export the sign-up list as CSV and paste or upload it. Columns are matched automatically; with Age + Gender columns, divisions are assigned for you. Nothing is saved if any row has an error. Every shooter, minors included, shows by first and last name (or "R. Delgado" for everyone, an event setting).
+6. **Clearing a practice run:** Event tab → **Clear scores** (type the event code to confirm). Removes every score, station confirmation and dispute and empties the leaderboards; stations, divisions, shooters, teams and squads stay. Each clear starts a new scoring round: phones pick it up with the next squad card they scan, and taps still queued on a phone from before the clear are dropped instead of counting. Not allowed while results are locked.
+7. **Squads & printing:** assign start stations, add the practice squad, then print squad cards (4 per page) and station signs (1 per page) with the browser's Print → Save as PDF.
 
 ## Team practices (coaches, board, parents)
 
@@ -122,5 +124,5 @@ The product name is **Birdline**. Three Cloudflare Workers serve the repo, each 
 - Email: Cloudflare Email Routing forwards `hello@birdlinescoring.com` to Brian.
 - Builds use the Node version in `.tool-versions`; keep it to one the Workers Builds image has.
 - To redeploy by hand: Cloudflare dashboard → Workers → the worker → Deployments → Retry build, or push to `main`.
-- Landing page screenshots in `apps/site/img` are real demo-mode captures; retake them when the app's look changes.
+- Landing page screenshots in `apps/site/img` are real demo-mode captures in the Birdline theme; retake them when the app's look changes.
 

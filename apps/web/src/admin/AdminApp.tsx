@@ -5,15 +5,18 @@ import { getAdminApi, isDemo } from '../lib/env.ts';
 import { AdminError, type EventSetup, type EventSummary } from './adminApi.ts';
 import { DivisionsPanel } from './DivisionsPanel.tsx';
 import { EventPanel } from './EventPanel.tsx';
+import { LookPanel } from './LookPanel.tsx';
+import { useBranding } from '../lib/branding.ts';
 import { RegistrationPanel } from './RegistrationPanel.tsx';
 import { SquadsPanel } from './SquadsPanel.tsx';
 import { StationsPanel } from './StationsPanel.tsx';
 
 export const errText = (e: unknown) => (e instanceof AdminError || e instanceof Error ? e.message : 'Something went wrong.');
 
-type Tab = 'event' | 'stations' | 'divisions' | 'registration' | 'squads';
+type Tab = 'event' | 'look' | 'stations' | 'divisions' | 'registration' | 'squads';
 const TABS: [Tab, string][] = [
   ['event', 'Event'],
+  ['look', 'Look & branding'],
   ['stations', 'Stations'],
   ['divisions', 'Divisions'],
   ['registration', 'Registration'],
@@ -93,7 +96,7 @@ function EventList({ onOpen }: { onOpen: (id: string) => void }) {
   const api = getAdminApi();
   const [events, setEvents] = useState<EventSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: "Slayin' Clays 2027", joinCode: '', scorerPin: '', refereePin: '', displayName: '' });
+  const [form, setForm] = useState({ name: '', joinCode: '', scorerPin: '', refereePin: '', displayName: '' });
 
   useEffect(() => {
     api.listEvents().then(setEvents, (e) => setError(errText(e)));
@@ -127,7 +130,7 @@ function EventList({ onOpen }: { onOpen: (id: string) => void }) {
       {!isDemo && (
         <form className="card stack" onSubmit={create}>
           <span className="eyebrow">New event</span>
-          <label className="field"><span>Event name</span><input className="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
+          <label className="field"><span>Event name</span><input className="text" value={form.name} placeholder="Spring Sporting Clays 2027" onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
           <label className="field"><span>Event code (volunteers type this)</span><input className="text" value={form.joinCode} onChange={(e) => setForm({ ...form, joinCode: e.target.value.toUpperCase() })} pattern="[A-Za-z0-9]{4,12}" required /></label>
           <div className="two">
             <label className="field"><span>Scorer PIN</span><input className="text" value={form.scorerPin} onChange={(e) => setForm({ ...form, scorerPin: e.target.value })} inputMode="numeric" pattern="[0-9]{4,8}" required /></label>
@@ -148,6 +151,8 @@ export function AdminApp() {
   const [user, setUser] = useState<{ email: string } | null | undefined>(undefined);
   const [setup, setSetup] = useState<EventSetup | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The event's own look; the Look tab previews its draft instead. No event open: Birdline's look.
+  useBranding(!eventId ? null : tab === 'look' || !setup ? undefined : setup.event.branding);
 
   const refreshUser = useCallback(() => {
     api.currentUser().then(setUser, () => setUser(null));
@@ -189,6 +194,7 @@ export function AdminApp() {
             </nav>
             {!setup && !error && <p className="muted">Loading event…</p>}
             {setup && tab === 'event' && <EventPanel setup={setup} onChange={reload} />}
+            {setup && tab === 'look' && <LookPanel key={setup.event.id} setup={setup} onChange={reload} />}
             {setup && tab === 'stations' && <StationsPanel setup={setup} onChange={reload} />}
             {setup && tab === 'divisions' && <DivisionsPanel setup={setup} onChange={reload} />}
             {setup && tab === 'registration' && <RegistrationPanel setup={setup} onChange={reload} />}

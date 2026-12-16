@@ -28,7 +28,7 @@ export function JoinScreen({
       <h2>Join the shoot</h2>
       {demo && (
         <div className="note">
-          Demo mode: event code <b>SLAYIN</b>, scorer PIN <b>1234</b>. Station codes <b>station-1</b> to <b>station-5</b>,
+          Demo mode: event code <b>DEMO</b>, scorer PIN <b>1234</b>. Station codes <b>station-1</b> to <b>station-5</b>,
           squad cards <b>squad-1</b>, <b>squad-2</b>, <b>squad-3</b>, <b>squad-practice</b>.
         </div>
       )}

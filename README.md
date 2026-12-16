@@ -15,6 +15,7 @@ Volunteers at each station tap HIT or MISS on their own phones. Scores save on t
 | --- | --- |
 | `packages/core` | Pure TypeScript scoring rules: effective scores, totals, rankings, countback, Lewis Class, minor display names, standings file builder. Shared by the app and the standings publisher. |
 | `apps/web` | React + TypeScript + Vite app: scorer PWA (`/score`), leaderboards (`/board`, `/me/<squad>`), TV view (`/tv`), referee queue (`/referee`), organizer console with registration import and printable QR cards (`/admin`), and the coaches' practice tracker (`/coach`). |
+| `packages/core/src/branding.ts` | Event themes and branding (validated; shared by the app and the standings publisher). |
 | `apps/site` | Birdline landing page (static, no build). |
 | `deploy/` | Cloudflare Workers configs for the site, the hosted app and the demo. |
 | `supabase/` | Database migrations, row-level security, RPCs, seed data, and the `build-standings` Edge Function. |

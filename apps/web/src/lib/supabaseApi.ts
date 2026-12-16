@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { toDispute, toSquad, toStation, UserFacingError, type RawDispute, type RawSquad, type RawStation, type ScoringApi, type StaffSession } from './api.ts';
 import type { ConfirmPayload, DisputePayload, TapPayload } from './outbox.ts';
 import { TransportError, type TapResult, type Transport } from './sync.ts';
+import { normalizeBranding } from '@slayin/core';
 
 /**
  * status 0  = fetch failed (no signal)      -> retry
@@ -65,6 +66,12 @@ export function createSupabaseApi(url: string, anonKey: string): ScoringApi {
       const row = (data as { event_id: string; staff_id: string; role: StaffSession['role']; event_name: string }[])[0];
       if (!row) throw new UserFacingError('Could not join the event.');
       return { eventId: row.event_id, eventName: row.event_name, staffId: row.staff_id, role: row.role, displayName };
+    },
+
+    async eventBranding(eventId) {
+      const { data } = await client.from('events').select('name, branding').eq('id', eventId).maybeSingle();
+      const row = data as { name: string; branding: unknown } | null;
+      return normalizeBranding(row?.branding, row?.name ?? '');
     },
 
     async startStation(stationToken, deviceId, appVersion) {
