@@ -1,4 +1,4 @@
-# Next steps: scoring app ↔ pothshootingsports.org (paused 2026-12-15)
+# Next steps: Birdline scoring app ↔ pothshootingsports.org (updated 2026-12-16)
 
 Work paused here so Brian could change direction. Pick up from this list.
 
@@ -18,11 +18,12 @@ Work paused here so Brian could change direction. Pick up from this list.
    - `https://pothshootingsports.org/**`
    - `https://*-poth-shooting-sports.shiny-wildflower-a329.workers.dev/**`
    - `http://localhost:8000/**`
+   - `https://app.birdlinescoring.com/**` (the hosted scoring app, for coach sign-in)
 2. Sign-in email: built-in mailer only sends to Supabase org team members, a few per hour. For a first test, invite brian@pothshootingsports.org to the org team. Before parents: custom SMTP (e.g. Resend free tier on the club domain).
 3. Authentication → Sign In / Providers: turn on **anonymous sign-ins** (needed by station scorers).
 4. Test: open the preview → Members → request link → expect the (empty) board view.
 5. Later: Google sign-in (Google Cloud OAuth client + Supabase provider), then set `google: true` in `SITE.members`.
-6. Later: host the scoring app (Brian said "not yet"), then set `scoringAppUrl`.
+6. Done 2026-12-16: scoring app hosted at https://app.birdlinescoring.com (demo at demo., landing page at the apex). `scoringAppUrl` set on team-site branch `members-live`.
 7. Housekeeping: delete the two leftover smoke-test files under `standings/1897326a-bdf2-4a04-b913-506882185f6f/` in the Storage dashboard (SQL can't).
 
 ## Remaining plan (do step 2 before 3–6)

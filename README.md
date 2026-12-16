@@ -1,6 +1,8 @@
-# Clay Scoring
+# Birdline (repo: clay_scoring)
 
-Digital station scoring and live leaderboards for **Slayin' Clays**, the annual sporting clays fundraiser for the Poth FFA and Poth Shooting Sports booster clubs.
+Live clay target scoring: digital station scoring and live leaderboards, first built for **Slayin' Clays**, the annual sporting clays fundraiser for the Poth FFA and Poth Shooting Sports booster clubs.
+
+- Site: https://birdlinescoring.com · App: https://app.birdlinescoring.com · Demo: https://demo.birdlinescoring.com (hosting details in `docs/DEVELOPMENT.md`)
 
 Volunteers at each station tap HIT or MISS on their own phones. Scores save on the phone first, sync when there's signal, and feed live leaderboards (overall, divisions, teams, personal scorecards and a clubhouse TV) that run entirely on Supabase's free tier.
 
@@ -13,6 +15,8 @@ Volunteers at each station tap HIT or MISS on their own phones. Scores save on t
 | --- | --- |
 | `packages/core` | Pure TypeScript scoring rules: effective scores, totals, rankings, countback, Lewis Class, minor display names, standings file builder. Shared by the app and the standings publisher. |
 | `apps/web` | React + TypeScript + Vite app: scorer PWA (`/score`), leaderboards (`/board`, `/me/<squad>`), TV view (`/tv`), referee queue (`/referee`), organizer console with registration import and printable QR cards (`/admin`), and the coaches' practice tracker (`/coach`). |
+| `apps/site` | Birdline landing page (static, no build). |
+| `deploy/` | Cloudflare Workers configs for the site, the hosted app and the demo. |
 | `supabase/` | Database migrations, row-level security, RPCs, seed data, and the `build-standings` Edge Function. |
 
 ## Key rules (enforced in code and tests)

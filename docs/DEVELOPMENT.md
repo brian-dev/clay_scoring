@@ -103,7 +103,24 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
    - **URL configuration:** set Site URL to the scoring app's address, and add redirect URLs for `https://<scoring app>/**` and the team site's address (e.g. `https://<team site>/**`).
    - **First board member:** in the SQL editor run `insert into public.club_invites (email, role) values ('<their email>', 'board');`. After that, board members manage access in the app.
    - On the team site, set `SITE.members` to the project URL, the anon key and the scoring app's address.
-6. Host `apps/web/dist` on any static host with a single-page-app fallback to `index.html` (Cloudflare Pages, Netlify or GitHub Pages), with the `VITE_*` variables set at build time.
+6. Host `apps/web/dist` on any static host with a single-page-app fallback to `index.html`, with the `VITE_*` variables set at build time. The club's copy runs on Cloudflare (see **Hosting** below).
 7. **Free tier:** projects pause after a week without activity. Resume the project a week before the pilot and the event.
 
 **Club project:** Supabase project `joksphdxhjtlvkvqjnef` (us-east-1), set up December 2026 with all migrations, the `build-standings` function and the function URL in place. Web app settings: `VITE_SUPABASE_URL=https://joksphdxhjtlvkvqjnef.supabase.co` and the project's publishable key (`sb_publishable_…`, Settings → API Keys) as `VITE_SUPABASE_ANON_KEY`.
+
+## Hosting (Birdline, birdlinescoring.com)
+
+The product name is **Birdline**. Three Cloudflare Workers serve the repo, each deployed by Cloudflare Workers Builds when `main` changes (build token shared with the team site, GitHub connection `brian-dev/clay_scoring`):
+
+| Address | Worker | Build | Deploy config |
+| --- | --- | --- | --- |
+| https://birdlinescoring.com (www redirects) | `birdline-site` | none: static files in `apps/site` | `deploy/site.jsonc` + `deploy/site-worker.js` |
+| https://app.birdlinescoring.com | `birdline-app` | `pnpm build:live` (uses `apps/web/.env.live`: the cloud project URL and publishable key) | `deploy/app.jsonc` |
+| https://demo.birdlinescoring.com | `birdline-demo` | `pnpm build:web` (demo mode, sample data in the browser) | `deploy/demo.jsonc` |
+
+- Domain registered with Cloudflare Registrar (Dec 16, 2026, auto-renew on) in the same Cloudflare account as the club site.
+- Email: Cloudflare Email Routing forwards `hello@birdlinescoring.com` to Brian.
+- Builds use the Node version in `.tool-versions`; keep it to one the Workers Builds image has.
+- To redeploy by hand: Cloudflare dashboard → Workers → the worker → Deployments → Retry build, or push to `main`.
+- Landing page screenshots in `apps/site/img` are real demo-mode captures; retake them when the app's look changes.
+
