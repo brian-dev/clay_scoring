@@ -1,0 +1,40 @@
+# Next steps: scoring app ↔ pothshootingsports.org (paused 2026-12-15)
+
+Work paused here so Brian could change direction. Pick up from this list.
+
+## Where things stand
+
+- **Plan:** no separate API server. Supabase *is* the API: private data through database functions that check access in the database (e.g. `members_practice_data`); public data as cached, versioned JSON feeds in the `standings` storage bucket. The team site is the first client, because the scoring app may later be a commercial product other teams use.
+- **Who signs in where:** coaches sign in to the scoring app; parents sign in on the team site. No data flows from the team site into scoring.
+- **Names:** first and last name for every shooter, minors included, everywhere (decided by Brian 2026-12-15). Events can still pick "R. Delgado" format for everyone. Never show contact details or ages. Done in this repo (commit 9a68745) and on cloud Supabase (migration `20261216020000_full_names`).
+- **Cloud Supabase** (project `joksphdxhjtlvkvqjnef`, free plan): all migrations applied; `build-standings` v2 deployed; standings wiring and secret inside the database; smoke-tested. First board member invite: brian@pothshootingsports.org.
+- **Step 1 (members page live) — code done, not merged.** Team-site repo branch `members-live` (commit 88a6acf) points the members page at the cloud project, email-link sign-in only (`google: false`). Preview: https://members-live-poth-shooting-sports.shiny-wildflower-a329.workers.dev (Cloudflare Access protected).
+- **Branch rule:** team-site work stays on feature branches; nothing merges to `main` until Brian says so.
+- **Slayin' Clays** is Poth's event (co-hosted with Poth FFA) — one team.
+
+## To finish step 1 (manual, Supabase dashboard)
+
+1. Authentication → URL Configuration: Site URL `https://pothshootingsports.org`; redirect URLs:
+   - `https://pothshootingsports.org/**`
+   - `https://*-poth-shooting-sports.shiny-wildflower-a329.workers.dev/**`
+   - `http://localhost:8000/**`
+2. Sign-in email: built-in mailer only sends to Supabase org team members, a few per hour. For a first test, invite brian@pothshootingsports.org to the org team. Before parents: custom SMTP (e.g. Resend free tier on the club domain).
+3. Authentication → Sign In / Providers: turn on **anonymous sign-ins** (needed by station scorers).
+4. Test: open the preview → Members → request link → expect the (empty) board view.
+5. Later: Google sign-in (Google Cloud OAuth client + Supabase provider), then set `google: true` in `SITE.members`.
+6. Later: host the scoring app (Brian said "not yet"), then set `scoringAppUrl`.
+7. Housekeeping: delete the two leftover smoke-test files under `standings/1897326a-bdf2-4a04-b913-506882185f6f/` in the Storage dashboard (SQL can't).
+
+## Remaining plan (do step 2 before 3–6)
+
+2. **Teams (multi-tenant).** Add a `teams` table; every club, event, roster and practice row gets `team_id`; RLS and RPCs check team membership; Poth is the first (only) team. Needed before any feed so feed paths are per team.
+3. **Results feed.** Published, versioned JSON per team (e.g. `standings/<team>/results.json`) built by `build-standings` when an event is finalized; team site Results section reads it instead of hard-coded `SITE.results`.
+4. **Live-shoot banner.** Small `live.json` per team (event name, status, link to leaderboard); team site shows a banner while a shoot is live.
+5. **Team season stats.** Aggregate, name-level season stats feed for public display (no contact info).
+6. **Feed docs + embeddable widget.** Document the feed format (versioned) and a drop-in script/iframe so other teams' sites can use it.
+
+## Other loose ends
+
+- The brian-dev/slayin-clays repo docs still state the old "First L." names rule — update when that repo is next touched.
+- Supabase free projects pause after a week idle — resume a week before any pilot or event.
+- Systems & Operations Guide (https://claude.ai/artifact/MYySAFJjwG9xQMJE4mo7xq) has these as open items; update it and add a change-log row with each step.
