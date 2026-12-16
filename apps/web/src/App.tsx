@@ -13,6 +13,7 @@ import { RefereeApp } from './referee/RefereeApp.tsx';
 import { ScorerApp } from './scorer/ScorerApp.tsx';
 import { CoachApp } from './practice/CoachApp.tsx';
 import { HomePage } from './pages/HomePage.tsx';
+import { ToastProvider } from './lib/toast.tsx';
 
 function Home() {
   // Landed here from a sign-in link or Google (Supabase fell back to the front page):
@@ -29,6 +30,7 @@ export function App() {
   const ctx = useMemo(() => ({ branding, set: setBranding }), [branding]);
   return (
     <BrandingContext.Provider value={ctx}>
+    <ToastProvider>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/score" element={<ScorerApp />} />
@@ -51,6 +53,7 @@ export function App() {
       <Route path="/admin/:eventId/:tab?" element={<AdminApp />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </ToastProvider>
     </BrandingContext.Provider>
   );
 }

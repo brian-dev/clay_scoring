@@ -1,6 +1,7 @@
 import type { BrandMark as Mark, Branding } from '@slayin/core';
 import type { ReactNode } from 'react';
 import { useCurrentBranding } from '../lib/branding.ts';
+import { AppMenu } from './AppMenu.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
 
 /** Crossed sabers (the Frontier theme's default mark). */
@@ -73,6 +74,7 @@ export function Band({ label, right }: { label: string; right?: ReactNode }) {
       <div className="mark">
         <BrandTitle branding={branding} />
         <ThemeToggle />
+        <AppMenu />
       </div>
       <div className="sub">
         <span className="lab">{label}</span>

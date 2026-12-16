@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BrandMark } from '../components/Brand.tsx';
+import { AppMenu } from '../components/AppMenu.tsx';
 import { ThemeToggle } from '../components/ThemeToggle.tsx';
 import { useBranding } from '../lib/branding.ts';
 import { isDemo, SUPABASE_ANON_KEY, SUPABASE_URL } from '../lib/env.ts';
@@ -120,7 +121,10 @@ export function HomePage() {
           <BrandMark mark="clay" logoUrl={null} title="Birdline" />
           <span>Birdline</span>
         </a>
-        <ThemeToggle />
+        <div className="home-tools">
+          <ThemeToggle />
+          <AppMenu />
+        </div>
       </header>
 
       <main className="home-main">

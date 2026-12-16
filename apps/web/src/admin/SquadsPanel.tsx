@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useNotify } from '../lib/toast.tsx';
 import { Link } from 'react-router-dom';
 import { getAdminApi } from '../lib/env.ts';
 import type { EventSetup } from './adminApi.ts';
@@ -6,7 +6,7 @@ import { errText } from './AdminApp.tsx';
 
 export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
   const api = getAdminApi();
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const setMsg = useNotify();
   const real = setup.squads.filter((q) => !q.isPractice);
   const practice = setup.squads.find((q) => q.isPractice);
   const unstarted = real.filter((q) => q.startStationNumber === null).length;
@@ -31,7 +31,6 @@ export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: 
 
   return (
     <div className="stack">
-      {msg && <div className={msg.ok ? 'ok' : 'error'} role="status">{msg.text}</div>}
       <div className="card stack">
         <span className="eyebrow">Print</span>
         <p className="muted small">Print on plain paper (laminate if you can). Each squad card's QR code opens that squad's live scorecard; scorers scan it to load the squad. Station signs are scanned by volunteers to pick their station.</p>

@@ -5,6 +5,7 @@ import { Band } from '../components/Brand.tsx';
 import { UserFacingError, type DisputeView, type TargetScore } from '../lib/api.ts';
 import { getApi } from '../lib/env.ts';
 import { deviceId, loadSession } from '../lib/session.ts';
+import { useNotify } from '../lib/toast.tsx';
 import { useEventBranding } from '../lib/useEventBranding.ts';
 
 const msg = (e: unknown) => (e instanceof UserFacingError || e instanceof Error ? e.message : 'Something went wrong.');
@@ -18,7 +19,8 @@ function DisputeCard({ d, onDone }: { d: DisputeView; onDone: (text: string) => 
   const [scores, setScores] = useState<TargetScore[] | null>(null);
   const [changes, setChanges] = useState<Record<number, 'hit' | 'miss'>>({});
   const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const notify = useNotify();
+  const setError = (text: string | null) => notify(text ? { ok: false, text } : null);
   const [busy, setBusy] = useState(false);
   const name = displayName(d);
 
@@ -81,7 +83,6 @@ function DisputeCard({ d, onDone }: { d: DisputeView; onDone: (text: string) => 
       <h2 style={{ fontSize: '1.4rem' }}>{name}</h2>
       {d.note && <p style={{ margin: 0 }}>“{d.note}”</p>}
       <p className="meta" style={{ margin: 0 }}>Raised {timeAgo(d.raisedAt)}{d.raisedBy ? ` by ${d.raisedBy}` : ''}</p>
-      {error && <div className="error" role="alert">{error}</div>}
       {!scores ? (
         <button className="btn btn-ink" onClick={() => void open()}>Review scores</button>
       ) : (
@@ -130,7 +131,7 @@ export function RefereeApp() {
   useEventBranding(session?.eventId ?? null);
   const [disputes, setDisputes] = useState<DisputeView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const notify = useNotify();
   const allowed = session && (session.role === 'referee' || session.role === 'admin');
 
   const load = useCallback(async () => {
@@ -162,7 +163,6 @@ export function RefereeApp() {
           </div>
         ) : (
           <>
-            {notice && <div className="ok" role="status">{notice}</div>}
             {error && <div className="error" role="alert">{error}</div>}
             {disputes === null && !error && <p className="muted">Loading disputes…</p>}
             {disputes?.length === 0 && (
@@ -173,7 +173,7 @@ export function RefereeApp() {
                 key={d.id}
                 d={d}
                 onDone={(text) => {
-                  setNotice(text);
+                  notify({ ok: true, text });
                   void load();
                 }}
               />

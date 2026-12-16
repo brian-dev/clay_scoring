@@ -49,11 +49,11 @@ test('a disputed score is corrected and settled by a referee', async ({ page }) 
   await card.getByRole('button', { name: 'Target 3: miss' }).click();
   await expect(card.getByText('Station total: 8 / 8')).toBeVisible();
   await card.getByRole('button', { name: 'Save 1 change and settle' }).click();
-  await expect(card.getByRole('alert')).toContainText('Give a short reason');
+  await expect(page.getByRole('alert')).toContainText('Give a short reason');
   await card.getByLabel('Reason (required)').fill('Visible piece on target 3');
   await card.getByRole('button', { name: 'Save 1 change and settle' }).click();
 
-  await expect(page.getByRole('status')).toHaveText('Score changed for Gus Holloway at station 2. Dispute settled.');
+  await expect(page.getByRole('status')).toContainText('Score changed for Gus Holloway at station 2. Dispute settled.');
   await expect(page.getByText('No open disputes.')).toBeVisible();
 });
 

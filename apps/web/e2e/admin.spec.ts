@@ -21,12 +21,12 @@ test('organizer imports registrations, then prints squad cards with QR codes', a
   await expect(page.getByRole('cell', { name: 'Intermediate Female' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Junior Male' })).toBeVisible();
   await page.getByRole('button', { name: 'Import 4 shooters' }).click();
-  await expect(page.getByRole('status')).toHaveText('Imported 4 shooters. Created 2 squads and 1 teams.');
+  await expect(page.getByRole('status')).toContainText('Imported 4 shooters. Created 2 squads and 1 teams.');
 
   await page.getByRole('link', { name: 'Squads & printing' }).click();
   await expect(page.getByText('Squad 4', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /Assign start stations/ }).click();
-  await expect(page.getByRole('status')).toHaveText('Start stations assigned.');
+  await expect(page.getByRole('status')).toContainText('Start stations assigned.');
 
   await page.getByRole('link', { name: /Print squad cards/ }).click();
   await expect(page.locator('.pcard')).toHaveCount(6); // 5 squads + practice
@@ -51,7 +51,7 @@ test('organizer adds a station and prints station signs', async ({ page }) => {
   await newRow.getByLabel('Station name').fill('Long crosser');
   await newRow.getByLabel('Targets').fill('12');
   await newRow.getByRole('button', { name: 'Add' }).click();
-  await expect(page.getByRole('status')).toHaveText('Station 6 added.');
+  await expect(page.getByRole('status')).toContainText('Station 6 added.');
   await expect(page.getByText('6 stations · 52 targets per shooter')).toBeVisible();
 
   await page.goto('/admin/demo-event/print/stations');
@@ -64,10 +64,10 @@ test('organizer removes the practice squad and can add it back', async ({ page }
   await page.goto('/admin/demo-event/squads');
   page.on('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Remove the practice squad' }).click();
-  await expect(page.getByRole('status')).toHaveText('Practice squad removed.');
+  await expect(page.getByRole('status')).toContainText('Practice squad removed.');
   await expect(page.getByRole('button', { name: 'Add a practice squad' })).toBeVisible();
   await page.getByRole('button', { name: 'Add a practice squad' }).click();
-  await expect(page.getByRole('status')).toHaveText('Practice squad added.');
+  await expect(page.getByRole('status')).toContainText('Practice squad added.');
   await expect(page.getByRole('button', { name: 'Remove the practice squad' })).toBeVisible();
 });
 
@@ -77,7 +77,7 @@ test('organizer adds a Whizbang game next to the sporting course, then removes i
   await page.getByRole('button', { name: '+ Add a game' }).click();
   await page.getByRole('combobox', { name: /^Game/ }).selectOption('whizbang');
   await page.getByRole('button', { name: 'Add Whizbang' }).click();
-  await expect(page.getByRole('status')).toHaveText('Whizbang added with 5 stations.');
+  await expect(page.getByRole('status')).toContainText('Whizbang added with 5 stations.');
   const game = page.getByRole('region', { name: 'Whizbang' });
   await expect(game).toContainText('5 stations');
   await expect(game).toContainText('50 targets');
@@ -90,6 +90,6 @@ test('organizer adds a Whizbang game next to the sporting course, then removes i
 
   await page.goto('/admin/demo-event/stations');
   await page.getByRole('button', { name: 'Remove Whizbang' }).click();
-  await expect(page.getByRole('status')).toHaveText('Whizbang removed.');
+  await expect(page.getByRole('status')).toContainText('Whizbang removed.');
   await expect(page.getByRole('region', { name: 'Whizbang' })).toHaveCount(0);
 });

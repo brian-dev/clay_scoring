@@ -11,7 +11,7 @@ test('coach starts a practice, adds trap and sporting rounds, and scores trap do
 
   await page.getByRole('button', { name: '+ Add a round' }).click();
   await page.getByRole('button', { name: 'Add Trap singles round' }).click();
-  await expect(page.getByRole('status')).toHaveText('Trap singles round added.');
+  await expect(page.getByRole('status')).toContainText('Trap singles round added.');
 
   // Sporting stations are editable: drop one station from the default 10.
   await page.getByRole('button', { name: '+ Add a round' }).click();
@@ -53,10 +53,10 @@ test('coach keeps the roster with parent emails', async ({ page }) => {
   await row.getByLabel('Last name').fill('Quinn');
   await row.getByLabel('Parent emails').fill('not-an-email');
   await row.getByRole('button', { name: 'Add' }).click();
-  await expect(page.getByRole('alert')).toHaveText('"not-an-email" is not an email address.');
+  await expect(page.getByRole('alert')).toContainText('"not-an-email" is not an email address.');
   await row.getByLabel('Parent emails').fill('quinn.family@example.com');
   await row.getByRole('button', { name: 'Add' }).click();
-  await expect(page.getByRole('status')).toHaveText('Tessa saved.');
+  await expect(page.getByRole('status')).toContainText('Tessa saved.');
   await expect(page.getByLabel('Parent emails').and(page.locator('[value="quinn.family@example.com"]'))).toBeVisible();
 });
 
@@ -67,7 +67,7 @@ test('coach removes a group from a practice', async ({ page }) => {
   await page.getByRole('button', { name: 'Start practice with 8' }).click();
   await expect(page.getByText('Group 2', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Remove group 2' }).click();
-  await expect(page.getByRole('status')).toHaveText('Group 2 removed.');
+  await expect(page.getByRole('status')).toContainText('Group 2 removed.');
   await expect(page.getByText('Group 2', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Group 1', { exact: true })).toBeVisible();
 });

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { getAdminApi } from '../lib/env.ts';
 import type { EventSetup, ImportResult } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
+import { useNotify } from '../lib/toast.tsx';
 import { detectColumns, FIELD_LABELS, mapRows, parseCsv, type ColumnMap, type Field } from './registration.ts';
 
 const TEMPLATE =
@@ -15,7 +16,7 @@ export function RegistrationPanel({ setup, onChange }: { setup: EventSetup; onCh
   const [text, setText] = useState('');
   const [map, setMap] = useState<ColumnMap>({});
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const notify = useNotify();
   const [busy, setBusy] = useState(false);
 
   const data = useMemo(() => (text.trim() ? parseCsv(text) : []), [text]);
@@ -37,16 +38,19 @@ export function RegistrationPanel({ setup, onChange }: { setup: EventSetup; onCh
   const doImport = async () => {
     if (!mapped) return;
     setBusy(true);
-    setError(null);
+    notify(null);
     try {
       const res = await api.importRegistrations(setup.event.id, mapped.rows);
       setResult(res);
       if (res.ok) {
         setText('');
         await onChange();
+        notify({ ok: true, text: `Imported ${res.shooters} shooters. Created ${res.squadsCreated} squads and ${res.teamsCreated} teams.` });
+      } else {
+        notify({ ok: false, text: `Nothing was imported: ${res.errors.length === 1 ? '1 row has a problem' : `${res.errors.length} rows have problems`}. They're listed at the top of this page.` });
       }
     } catch (e) {
-      setError(errText(e));
+      notify({ ok: false, text: errText(e) });
     } finally {
       setBusy(false);
     }
@@ -54,12 +58,6 @@ export function RegistrationPanel({ setup, onChange }: { setup: EventSetup; onCh
 
   return (
     <div className="stack">
-      {error && <div className="error" role="alert">{error}</div>}
-      {result?.ok && (
-        <div className="ok" role="status">
-          Imported {result.shooters} shooters. Created {result.squadsCreated} squads and {result.teamsCreated} teams.
-        </div>
-      )}
       {result && !result.ok && (
         <div className="error" role="alert">
           Nothing was imported. Fix these rows and try again:

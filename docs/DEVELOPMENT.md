@@ -128,3 +128,8 @@ The product name is **Birdline**. Three Cloudflare Workers serve the repo, each 
 - To redeploy by hand: Cloudflare dashboard → Workers → the worker → Deployments → Retry build, or push to `main`.
 - Landing page screenshots in `apps/site/img` are real demo-mode captures in the Birdline theme; retake them when the app's look changes.
 
+## Menu and messages
+
+- Every page header (`Band` in `components/Brand.tsx`) and the front page has a **Menu** button (`components/AppMenu.tsx`): Birdline home, the leaderboard and Clubhouse TV of the event you're looking at (or "Find an event"), Score a station, Referee, Organizer console, Team practices. The current page is marked; Escape or a tap outside closes it.
+- Save results and errors appear as messages pinned to the bottom of the screen (`lib/toast.tsx`), so they show wherever the person is on the page. Success messages close on their own after 4–10 seconds (longer text stays longer); errors stay until closed or replaced. Pages call `const setMsg = useNotify()` then `setMsg({ ok, text })`; `setMsg(null)` closes that page's messages. Keep inline boxes only for problems that replace the page (a page that couldn't load) or sit right next to the field they're about.
+- e2e tests find messages with `getByRole('status')` / `getByRole('alert')` and `toContainText`, or `getByTestId('toast')`.

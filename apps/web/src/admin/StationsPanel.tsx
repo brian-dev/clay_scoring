@@ -1,4 +1,5 @@
 import { gameType, type RoundLayout } from '@slayin/core';
+import { useNotify } from '../lib/toast.tsx';
 import { useState } from 'react';
 import { RoundBuilder } from '../practice/RoundBuilder.tsx';
 import { getAdminApi } from '../lib/env.ts';
@@ -46,7 +47,7 @@ function GameName({ game, onRename }: { game: AdminGame; onRename: (name: string
 /** Organizer console → Games & stations: the event's custom course plus games added from templates. */
 export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
   const api = getAdminApi();
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const setMsg = useNotify();
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const total = setup.stations.reduce((n, s) => n + s.targetCount, 0);
@@ -83,7 +84,6 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
 
   return (
     <div className="stack">
-      {msg && <div className={msg.ok ? 'ok' : 'error'} role="status">{msg.text}</div>}
       <div className="card stack">
         <div className="divhead">
           <span className="eyebrow">Games</span>
@@ -115,7 +115,7 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
             {custom ? (
               <>
                 <p className="muted small" style={{ margin: 0 }}>Pairs need an even number of targets; odd counts are scored as singles.</p>
-                <table className="tbl">
+                <table className="tbl stations-edit">
                   <thead><tr><th>#</th><th>Name</th><th>Targets</th><th>Presentation</th><th /></tr></thead>
                   <tbody>
                     {stations.map((s) => (

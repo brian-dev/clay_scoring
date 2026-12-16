@@ -19,7 +19,7 @@ test('wrong PIN is refused with a clear message', async ({ page }) => {
   await page.getByLabel('PIN').fill('0000');
   await page.getByLabel('Your name').fill('Pat');
   await page.getByRole('button', { name: 'Join' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Invalid event code or PIN.');
+  await expect(page.getByRole('alert')).toContainText('Invalid event code or PIN.');
 });
 
 test('a volunteer scores a squad at a station and the squad confirms', async ({ page }) => {

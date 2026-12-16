@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNotify } from '../lib/toast.tsx';
 import { errText } from '../admin/AdminApp.tsx';
 import { getPracticeApi } from '../lib/env.ts';
 import { isEmail, type MemberInput, type RosterMember } from './practiceApi.ts';
@@ -49,7 +50,7 @@ function MemberRow({ member, onSaved }: { member: RosterMember | null; onSaved: 
 export function RosterPanel() {
   const api = getPracticeApi();
   const [roster, setRoster] = useState<RosterMember[] | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const setMsg = useNotify();
   const load = useCallback(async () => {
     try {
       setRoster(await api.listRoster());
@@ -61,7 +62,6 @@ export function RosterPanel() {
 
   return (
     <div className="stack">
-      {msg && <div className={msg.ok ? 'ok' : 'error'} role="status">{msg.text}</div>}
       <div className="card stack">
         <span className="eyebrow">Team roster</span>
         <p className="muted small" style={{ margin: 0 }}>

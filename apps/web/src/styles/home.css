@@ -69,3 +69,6 @@
   .door-go { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .door, .door-go { transition: none; } .door:hover { transform: none; } }
+.home-tools { display: flex; align-items: center; gap: 8px; }
+.home-top .menu-btn { min-height: 34px; padding: 4px 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.home-top .menu-btn[aria-expanded='true'] { background: var(--clay); border-color: var(--clay); color: var(--on-clay); }

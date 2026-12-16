@@ -13,6 +13,7 @@ import type { StationInfo } from './stationScoring.ts';
 import { JoinScreen } from './JoinScreen.tsx';
 import { ScoringScreen } from './ScoringScreen.tsx';
 import { RejectedList } from './RejectedList.tsx';
+import { useNotify } from '../lib/toast.tsx';
 import { useEventBranding } from '../lib/useEventBranding.ts';
 
 // One outbox and syncer per page load.
@@ -30,7 +31,8 @@ export function ScorerApp() {
   const [station, setStation] = useState<StationInfo | null>(loadStation);
   const [squad, setSquad] = useState<SquadInfo | null>(null);
   const [status, setStatus] = useState<SyncStatus>({ pending: 0, rejected: 0, syncing: false, lastSuccessAt: null, lastError: null });
-  const [error, setError] = useState<string | null>(null);
+  const notify = useNotify();
+  const setError = useCallback((text: string | null) => notify(text ? { ok: false, text } : null), [notify]);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
@@ -59,7 +61,7 @@ export function ScorerApp() {
         setBusy(false);
       }
     },
-    [api],
+    [api, setError],
   );
 
   // A station sign scanned with the phone camera opens /score?station=<token>.
@@ -80,7 +82,7 @@ export function ScorerApp() {
         const sq = await api.squadByToken(token);
         if (session) adoptScoreRound(session.eventId, sq.scoreRound);
         if (!sq.isPractice && loadDoneSquads(station.id).includes(sq.id)) {
-          setNotice(`Squad ${sq.number} was already confirmed at this station on this phone. Any change now needs a referee.`);
+          setError(`Squad ${sq.number} was already confirmed at this station on this phone. Any change now needs a referee.`);
         }
         setSquad(sq);
       } catch (e) {
@@ -89,7 +91,7 @@ export function ScorerApp() {
         setBusy(false);
       }
     },
-    [api, station, session],
+    [api, station, session, setError],
   );
 
   const badge = useMemo(
@@ -108,7 +110,6 @@ export function ScorerApp() {
       <Band label={label} right={session ? badge : isDemo ? <span className="sync wait">Demo mode</span> : undefined} />
       <main className="page stack">
         {showProblems && <RejectedList outbox={outbox} onClose={() => setShowProblems(false)} />}
-        {error && <div className="error" role="alert">{error}</div>}
         {notice && !squad && <div className="ok">{notice}</div>}
 
         {!session && (
@@ -179,7 +180,7 @@ export function ScorerApp() {
             onQueued={() => syncer.kick()}
             onExit={(msg) => {
               setSquad(null);
-              setNotice(msg);
+              notify({ ok: true, text: msg });
             }}
           />
         )}

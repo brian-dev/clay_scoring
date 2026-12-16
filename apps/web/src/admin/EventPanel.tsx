@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useNotify } from '../lib/toast.tsx';
 import { Link } from 'react-router-dom';
 import { getAdminApi } from '../lib/env.ts';
 import type { EventSetup, EventSettings } from './adminApi.ts';
@@ -16,7 +17,7 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
   const api = getAdminApi();
   const [ev, setEv] = useState<EventSettings>(setup.event);
   const [pins, setPins] = useState({ scorer: '', referee: '' });
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const setMsg = useNotify();
   const [clearCode, setClearCode] = useState('');
   const [clearing, setClearing] = useState(false);
 
@@ -58,10 +59,8 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
         ok: true,
         text: `Scores cleared: ${n(r.scores, 'score record', 'score records')}, ${n(r.confirmations, 'station confirmation', 'station confirmations')} and ${n(r.disputes, 'dispute', 'disputes')} removed. Leaderboards empty out within a minute. Stations, squads and registrations are unchanged.`,
       });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setMsg({ ok: false, text: errText(err) });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setClearing(false);
     }
@@ -77,7 +76,6 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
 
   return (
     <div className="stack">
-      {msg && <div className={msg.ok ? 'ok' : 'error'} role="status">{msg.text}</div>}
       <div className="card stack">
         <span className="eyebrow">Ready for the shoot?</span>
         <ul className="checklist">

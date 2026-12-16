@@ -2,6 +2,7 @@ import { displayName } from '@slayin/core';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { errText } from '../admin/AdminApp.tsx';
+import { useNotify } from '../lib/toast.tsx';
 import { getPracticeApi } from '../lib/env.ts';
 import type { PracticeSummary, RosterMember } from './practiceApi.ts';
 
@@ -51,6 +52,7 @@ export function PracticesPanel() {
   const [practices, setPractices] = useState<PracticeSummary[] | null>(null);
   const [roster, setRoster] = useState<RosterMember[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const notify = useNotify();
   const [form, setForm] = useState({ date: todayIso(), name: 'Practice', venue: '', groupSize: 5 });
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -62,13 +64,14 @@ export function PracticesPanel() {
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
-    setError(null);
+    notify(null);
     setBusy(true);
     try {
       const id = await api.createPractice({ ...form, memberIds: [...chosen] });
+      notify({ ok: true, text: 'Practice started.' });
       navigate(`/coach/p/${id}`);
     } catch (err) {
-      setError(errText(err));
+      notify({ ok: false, text: errText(err) });
     } finally {
       setBusy(false);
     }

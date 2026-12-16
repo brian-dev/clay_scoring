@@ -12,6 +12,7 @@ import {
 } from '@slayin/core';
 import { useRef, useState, type FormEvent } from 'react';
 import { BrandMark } from '../components/Brand.tsx';
+import { useNotify } from '../lib/toast.tsx';
 import { useBranding } from '../lib/branding.ts';
 import { getAdminApi } from '../lib/env.ts';
 import type { EventSetup } from './adminApi.ts';
@@ -33,7 +34,7 @@ export function LookPanel({ setup, onChange }: { setup: EventSetup; onChange: ()
   const api = getAdminApi();
   const [b, setB] = useState<Branding>(setup.event.branding);
   const [sponsorText, setSponsorText] = useState(setup.event.branding.sponsors.join('\n'));
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const setMsg = useNotify();
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -69,12 +70,10 @@ export function LookPanel({ setup, onChange }: { setup: EventSetup; onChange: ()
     } catch (err) {
       setMsg({ ok: false, text: errText(err) });
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
     <form className="stack" onSubmit={save}>
-      {msg && <div className={msg.ok ? 'ok' : 'error'} role="status">{msg.text}</div>}
 
       <fieldset className="card stack themes" aria-label="Theme">
         <span className="eyebrow">Theme</span>

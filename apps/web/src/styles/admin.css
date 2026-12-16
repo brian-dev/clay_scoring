@@ -160,6 +160,19 @@ textarea.text.csv { font-family: var(--f-mono); font-size: 0.85rem; resize: vert
 .logo-preview { height: 56px; max-width: 180px; object-fit: contain; background: var(--band); border-radius: 8px; padding: 6px 10px; }
 textarea.sponsors { width: 100%; padding: 12px; border: 1.5px solid var(--line); border-radius: 8px; font: inherit; font-size: 1rem; line-height: 1.5; resize: vertical; }
 textarea.sponsors:focus { border-color: var(--clay); outline: none; }
-.game-name { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 0; }
+.game-name { display: flex; gap: 8px; align-items: center; flex: 1 1 220px; min-width: 0; }
 .game-name .text { font-weight: 700; font-size: 1.05rem; padding: 6px 10px; max-width: 320px; }
 .game .divhead { flex-wrap: wrap; gap: 8px; }
+
+/* Station editor on phones: each station is a small card instead of a wide table row. */
+@media (max-width: 640px) {
+  .stations-edit thead { display: none; }
+  .stations-edit tr { display: grid; grid-template-columns: 70px 1fr; grid-template-areas: 'num name' 'tgt pres' 'act act'; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .stations-edit td { padding: 0; border: 0; }
+  .stations-edit td:nth-child(1) { grid-area: num; }
+  .stations-edit td:nth-child(2) { grid-area: name; }
+  .stations-edit td:nth-child(3) { grid-area: tgt; }
+  .stations-edit td:nth-child(4) { grid-area: pres; }
+  .stations-edit td.actions { grid-area: act; text-align: left; }
+  .stations-edit td .text { width: 100%; }
+}

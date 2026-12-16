@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useNotify } from '../lib/toast.tsx';
 import { errText } from '../admin/AdminApp.tsx';
 import { getPracticeApi } from '../lib/env.ts';
 import type { ClubRole } from './practiceApi.ts';
@@ -9,7 +10,7 @@ export function AccessPanel() {
   const [invites, setInvites] = useState<{ email: string; role: ClubRole }[] | null>(null);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<ClubRole>('coach');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const setMsg = useNotify();
 
   const load = useCallback(async () => {
     try {
@@ -40,7 +41,6 @@ export function AccessPanel() {
 
   return (
     <div className="stack">
-      {msg && <div className={msg.ok ? 'ok' : 'error'} role="status">{msg.text}</div>}
       <form className="card stack" onSubmit={add}>
         <span className="eyebrow">Coach and board access</span>
         <p className="muted small" style={{ margin: 0 }}>

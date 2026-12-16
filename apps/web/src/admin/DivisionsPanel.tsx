@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNotify } from '../lib/toast.tsx';
 import { getAdminApi } from '../lib/env.ts';
 import type { EventSetup } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
@@ -7,7 +8,7 @@ import { DIVISION_PRESET } from './registration.ts';
 export function DivisionsPanel({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
   const api = getAdminApi();
   const [name, setName] = useState('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const setMsg = useNotify();
   const missingPreset = DIVISION_PRESET.filter((p) => !setup.divisions.some((d) => d.name.toLowerCase() === p.name.toLowerCase()));
 
   const run = async (fn: () => Promise<void>, ok: string) => {
@@ -22,7 +23,6 @@ export function DivisionsPanel({ setup, onChange }: { setup: EventSetup; onChang
 
   return (
     <div className="stack">
-      {msg && <div className={msg.ok ? 'ok' : 'error'} role="status">{msg.text}</div>}
       <div className="card stack">
         <span className="eyebrow">Award divisions</span>
         <p className="muted small">Each division is ranked on its own and gets its own awards list. Shooters are placed in a division from the registration file.</p>

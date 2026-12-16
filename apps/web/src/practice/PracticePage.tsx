@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { errText } from '../admin/AdminApp.tsx';
 import { getPracticeApi } from '../lib/env.ts';
+import { useNotify } from '../lib/toast.tsx';
 import { roundTally, type PracticeDetail, type PracticeRound, type RosterMember } from './practiceApi.ts';
 import { groupProgress } from './practiceLabels.ts';
 import { AttendancePicker, fmtDate } from './PracticesPanel.tsx';
@@ -70,7 +71,8 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   const api = getPracticeApi();
   const [detail, setDetail] = useState<PracticeDetail | null>(null);
   const [roster, setRoster] = useState<RosterMember[]>([]);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const setMsg = useNotify();
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [late, setLate] = useState<Set<string>>(new Set());
 
@@ -79,8 +81,9 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       const [d, r] = await Promise.all([api.loadPractice(practiceId), api.listRoster()]);
       setDetail(d);
       setRoster(r);
+      setLoadError(null);
     } catch (e) {
-      setMsg({ ok: false, text: errText(e) });
+      setLoadError(errText(e));
     }
   }, [api, practiceId]);
   useEffect(() => void load(), [load]);
@@ -95,7 +98,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
     }
   };
 
-  if (!detail) return msg ? <div className="error" role="alert">{msg.text}</div> : <p className="muted">Loading practice…</p>;
+  if (!detail) return loadError ? <div className="error" role="alert">{loadError}</div> : <p className="muted">Loading practice…</p>;
 
   const here = new Set(detail.squads.flatMap((q) => q.shooters.map((s) => s.memberId)));
   const notHere = roster.filter((m) => m.active && !here.has(m.id));
@@ -110,7 +113,6 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
         </div>
         <Link className="btn btn-line btn-sm" to="/coach">All practices</Link>
       </div>
-      {msg && <div className={msg.ok ? 'ok' : 'error'} role="status">{msg.text}</div>}
 
       <div className="card stack">
         <div className="prow">
