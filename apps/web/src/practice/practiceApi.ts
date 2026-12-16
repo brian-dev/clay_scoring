@@ -1,4 +1,4 @@
-import type { GameType, RoundLayout, TargetMeta } from '@slayin/core';
+import type { Branding, GameType, RoundLayout, TargetMeta } from '@slayin/core';
 import type { MissTag, Result } from '../lib/outbox.ts';
 import type { Transport } from '../lib/sync.ts';
 import type { Presentation, RosterShooter, TurnOrder } from '../scorer/stationScoring.ts';
@@ -84,6 +84,8 @@ export interface PracticeApi {
   readonly mode: 'supabase' | 'demo';
   /** Claims any coach/board invite for the signed-in email, and says what this person can do. */
   access(): Promise<ClubAccess>;
+  /** The club's own look for the practice tracker (public; shown on the sign-in page too). */
+  clubBranding(): Promise<Branding>;
 
   listRoster(): Promise<RosterMember[]>;
   saveMember(m: MemberInput): Promise<string>;

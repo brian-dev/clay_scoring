@@ -38,3 +38,14 @@ test("an organizer gives the event the Slayin' Clays look, and the boards follow
   await expect(page.locator('.tv-head.plain')).toBeVisible();
   await expect(page.locator('.tv-spons')).toHaveCount(0);
 });
+
+test('a custom accent colour beats the theme colour', async ({ page }) => {
+  await page.goto('/admin/demo-event/look');
+  await page.locator('.theme-card', { hasText: 'Varsity' }).click();
+  await page.getByLabel('Use our own accent colour').check();
+  await page.getByLabel('Accent colour', { exact: true }).fill('#f2b81b');
+  const clay = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--clay').trim());
+  await expect.poll(clay).toBe('#f2b81b');
+  // Light accent → dark text on buttons.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--on-clay').trim())).toBe('#16202a');
+});

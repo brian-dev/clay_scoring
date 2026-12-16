@@ -73,6 +73,8 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
 
 ## Team practices (coaches, board, parents)
 
+The coaches' pages (`/coach`) use the club's own look from `public.club_settings.branding` (same fields as an event's look; board members can update it, anyone can read it). For the Poth project it is Varsity + gold accent `#f2b81b` + the club logo from pothshootingsports.org. Sign-in links and Google that land on the app's front page are passed on to the page they started from (default `/coach`).
+
 - **Who can do what.** Access follows email addresses. Board members invite coaches and other board members by email (`/coach/access`). Coaches keep the season roster and each shooter's parent emails (`/coach/roster`). On sign-in, `claim_club_access()` turns a verified email into coach/board access or links a parent to their shooters. Coaches count as organizers on every practice, so they can score any round.
 - **One practice, many rounds.** A practice is an event with `kind = 'practice'`; each round is a course with a game type and its stations (`packages/core/src/practice.ts` has the standard layouts). Trap and 5-Stand are shot in turn down the line; trap posts come from each shooter's start post. Practice scores never feed event standings.
 - **Every target is kept.** Taps go through `record_taps` like events, with an optional miss tag. Malfunctions are recorded but left out of scores.

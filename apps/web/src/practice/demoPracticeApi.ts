@@ -1,6 +1,7 @@
 import type { RoundLayout } from '@slayin/core';
 import type { TapPayload } from '../lib/outbox.ts';
 import type { Transport } from '../lib/sync.ts';
+import { normalizeBranding } from '@slayin/core';
 import {
   PracticeError,
   isEmail,
@@ -50,7 +51,7 @@ function seed(): DemoState {
   return {
     members: names.map(([firstName, lastName, division], i) => ({
       id: `dm${i + 1}`, firstName, lastName, isMinor: true, division, active: true,
-      guardians: i === 3 ? ['parent@poth.test'] : [],
+      guardians: i === 3 ? ['parent@demo.test'] : [],
     })),
     invites: [{ email: 'coach@demo', role: 'board' }],
     practices: [],
@@ -121,6 +122,10 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
   return {
     mode: 'demo',
     transport,
+
+    async clubBranding() {
+      return normalizeBranding({ theme: 'birdline', title: 'Cedar Creek Shooting Club' }, 'Practices');
+    },
 
     async access() {
       return { email: 'coach@demo', roles: ['board'] };

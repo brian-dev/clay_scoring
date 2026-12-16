@@ -113,11 +113,13 @@ export function LookPanel({ setup, onChange }: { setup: EventSetup; onChange: ()
 
       <div className="card stack">
         <span className="eyebrow">Colour, mark and logo</span>
-        <label className="check-row">
-          <input type="checkbox" checked={!!b.accent} onChange={(e) => setB({ ...b, accent: e.target.checked ? PREVIEW[b.theme].accent : null })} />
-          <span>Use our own accent colour</span>
+        <div className="check-row">
+          <label>
+            <input type="checkbox" checked={!!b.accent} onChange={(e) => setB({ ...b, accent: e.target.checked ? PREVIEW[b.theme].accent : null })} />
+            <span>Use our own accent colour</span>
+          </label>
           {b.accent && <input type="color" value={b.accent} aria-label="Accent colour" onChange={(e) => setB({ ...b, accent: e.target.value })} />}
-        </label>
+        </div>
         <p className="muted small" style={{ margin: 0 }}>The accent colours buttons, the LIVE badge and the line under the header. Leave it off to use the theme's colour.</p>
 
         <fieldset className="choice mark-choice" aria-label="Mark">

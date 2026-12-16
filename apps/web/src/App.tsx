@@ -9,12 +9,18 @@ import { TvPage } from './board/TvPage.tsx';
 import { Band } from './components/Brand.tsx';
 import { applyBranding, BrandingContext, lastBranding, useBranding } from './lib/branding.ts';
 import { isDemo } from './lib/env.ts';
+import { hasSignInResult, signInReturnPath } from './lib/signInReturn.ts';
 import { RefereeApp } from './referee/RefereeApp.tsx';
 import { ScorerApp } from './scorer/ScorerApp.tsx';
 import { CoachApp } from './practice/CoachApp.tsx';
 
 function Home() {
   useBranding(null);
+  // Landed here from a sign-in link or Google (Supabase fell back to the front page):
+  // pass the sign-in on to the page it started from, which finishes it.
+  if (hasSignInResult(location.search, location.hash)) {
+    return <Navigate to={`${signInReturnPath()}${location.search}${location.hash}`} replace />;
+  }
   return (
     <>
       <Band label="Scoring & live standings" />

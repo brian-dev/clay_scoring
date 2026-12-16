@@ -44,13 +44,16 @@ function luminance(hex: string): number {
   return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 }
 
-/** CSS for a custom accent: the colour itself, a darker/lighter text shade, a tint and readable text on it. */
+/**
+ * CSS for a custom accent: the colour itself, a darker/lighter text shade, a tint and readable text on it.
+ * Selectors match the theme blocks' weight and come later in the page, so the accent wins.
+ */
 export function accentCss(accent: string): string {
   const onClay = luminance(accent) > 0.45 ? '#16202a' : '#ffffff';
   const lightText = luminance(accent) > 0.25 ? mix(accent, '#000000', 0.35) : accent;
   return (
-    `:root{--clay:${accent};--clay-text:${lightText};--clay-tint:${mix(accent, '#ffffff', 0.86)};--on-clay:${onClay}}` +
-    `:root[data-theme='dark']{--clay-text:${mix(accent, '#ffffff', 0.35)};--clay-tint:${mix(accent, '#000000', 0.72)}}`
+    `:root[data-brand]{--clay:${accent};--clay-text:${lightText};--clay-tint:${mix(accent, '#ffffff', 0.86)};--on-clay:${onClay}}` +
+    `:root[data-brand][data-theme='dark']{--clay-text:${mix(accent, '#ffffff', 0.35)};--clay-tint:${mix(accent, '#000000', 0.72)}}`
   );
 }
 

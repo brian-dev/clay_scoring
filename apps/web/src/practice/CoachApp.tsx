@@ -10,6 +10,7 @@ import type { ClubAccess } from './practiceApi.ts';
 import { RosterPanel } from './RosterPanel.tsx';
 import { RoundScoring } from './RoundScoring.tsx';
 import { useBranding } from '../lib/branding.ts';
+import { BIRDLINE_BRANDING, type Branding } from '@slayin/core';
 
 /**
  * Coaches' practice tracker: start a practice, add rounds of any game type, score them
@@ -22,9 +23,14 @@ import { useBranding } from '../lib/branding.ts';
  * /coach/p/:practiceId/score/:roundId/:squadId   score a group's round
  */
 export function CoachApp() {
-  useBranding(null);
   const admin = getAdminApi();
   const api = getPracticeApi();
+  // The club's own look (e.g. Poth Shooting Sports), even on the sign-in screen.
+  const [clubLook, setClubLook] = useState<Branding | undefined>(undefined);
+  useEffect(() => {
+    api.clubBranding().then(setClubLook, () => setClubLook(BIRDLINE_BRANDING));
+  }, [api]);
+  useBranding(clubLook);
   const { practiceId, roundId, squadId, tab = 'practices' } = useParams();
   const [user, setUser] = useState<{ email: string } | null | undefined>(undefined);
   const [access, setAccess] = useState<ClubAccess | null>(null);

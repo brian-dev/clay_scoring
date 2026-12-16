@@ -1,5 +1,6 @@
 import { normalizeBranding } from '@slayin/core';
 import { getStaffClient } from '../lib/staffClient.ts';
+import { rememberSignInReturn } from '../lib/signInReturn.ts';
 import {
   AdminError,
   presentationRows,
@@ -34,10 +35,12 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       if (error) throw new AdminError(error.message);
     },
     async sendSignInLink(email) {
+      rememberSignInReturn();
       const { error } = await db.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href, shouldCreateUser: true } });
       if (error) throw new AdminError(error.message);
     },
     async signInWithGoogle() {
+      rememberSignInReturn();
       const { error } = await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href } });
       if (error) throw new AdminError(error.message);
     },

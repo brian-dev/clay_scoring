@@ -35,7 +35,11 @@ Work paused here so Brian could change direction. Pick up from this list.
 
 ## Remaining plan (do step 2 before 3–6)
 
-2. **Teams (multi-tenant).** Add a `teams` table; every club, event, roster and practice row gets `team_id`; RLS and RPCs check team membership; Poth is the first (only) team. Needed before any feed so feed paths are per team.
+2. **Teams (multi-tenant).** Add a `teams` table (`slug`, name, `branding`); every club, event, roster and practice row gets `team_id`; RLS and RPCs check team membership; Poth is the first team (slug `poth`). This is also **how the team site and Birdline find each other and pick the right look**:
+   - The team site's `SITE.members` gets `team: "poth"`; its links become `https://app.birdlinescoring.com/t/poth/coach` (and feeds `standings/poth/...`).
+   - The app reads the slug from the address, shows that team's look before sign-in, and after sign-in uses the team the person belongs to (a coach on two teams picks one).
+   - Today (single club per database) `public.club_settings.branding` plays this role: Poth's look (Varsity, gold accent, club logo) is set there, and every event still has its own look.
+   - Board members get a Look tab in the coaches' app to edit the team's look (now set by SQL).
 3. **Results feed.** Published, versioned JSON per team (e.g. `standings/<team>/results.json`) built by `build-standings` when an event is finalized; team site Results section reads it instead of hard-coded `SITE.results`.
 4. **Live-shoot banner.** Small `live.json` per team (event name, status, link to leaderboard); team site shows a banner while a shoot is live.
 5. **Team season stats.** Aggregate, name-level season stats feed for public display (no contact info).

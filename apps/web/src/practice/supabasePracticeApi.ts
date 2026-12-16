@@ -1,4 +1,4 @@
-import type { GameType } from '@slayin/core';
+import { normalizeBranding, type GameType } from '@slayin/core';
 import { getStaffClient } from '../lib/staffClient.ts';
 import { TransportError, type TapResult, type Transport } from '../lib/sync.ts';
 import type { ConfirmPayload, DisputePayload, TapPayload } from '../lib/outbox.ts';
@@ -37,6 +37,11 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
   return {
     mode: 'supabase',
     transport,
+
+    async clubBranding() {
+      const { data } = await db.from('club_settings').select('branding').maybeSingle();
+      return normalizeBranding((data as Row | null)?.branding, 'Practices');
+    },
 
     async access() {
       const r = must(await db.rpc('claim_club_access')) as Row;

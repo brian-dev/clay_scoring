@@ -279,4 +279,20 @@ select tests.assert(public.claim_club_access() -> 'roles' = '[]'::jsonb, 'and si
 select tests.assert(public.members_practice_data() ->> 'role' is null, 'and they no longer see members data');
 reset role;
 
+\echo '--- club look'
+set role anon;
+select tests.assert((select branding from public.club_settings) is not null, 'anyone can read the club''s look (sign-in page)');
+reset role;
+select tests.login('dddddddd-0000-4000-8000-0000000000e1');
+set role authenticated;
+update public.club_settings set branding = '{"theme":"timber"}';
+select tests.assert((select branding from public.club_settings) = '{}'::jsonb, 'people without board access cannot change it');
+reset role;
+select tests.login('dddddddd-0000-4000-8000-0000000000b1');
+set role authenticated;
+update public.club_settings set branding = '{"theme":"varsity","title":"Example Club"}';
+select tests.assert((select branding ->> 'theme' from public.club_settings) = 'varsity', 'board members set the club''s look');
+select tests.expect_error($$update public.club_settings set branding = '"varsity"'$$, 'check constraint');
+reset role;
+
 \echo 'ALL PRACTICE TESTS PASSED'
