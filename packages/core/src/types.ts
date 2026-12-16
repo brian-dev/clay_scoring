@@ -42,7 +42,7 @@ export interface Shooter {
   id: string;
   firstName: string;
   lastName: string;
-  /** Under 18. Minors are always shown as "First L." on public views. */
+  /** Under 18 (kept for divisions and reports; names show in full like everyone else's). */
   isMinor: boolean;
   divisionId: string | null;
   teamId: string | null;

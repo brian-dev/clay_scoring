@@ -60,18 +60,18 @@ describe('buildStandings', () => {
     const { standings } = buildStandings(baseInput());
     expect(standings.overall.map((r) => [r.name, r.rank, r.total, r.progress])).toEqual([
       ['Ray Delgado', 1, 7, 'Final'],
-      ['Kaden W.', 2, 7, 'Final'],
+      ['Kaden Whitfield', 2, 7, 'Final'],
       ['Lisa Strand', 3, 2, 'thru 1'],
     ]);
     expect(standings.courseTargets).toBe(8);
     expect(standings.generatedAt).toBe('2027-04-10T15:00:00.000Z');
   });
 
-  it('never exposes a minor full last name anywhere in the public files', () => {
+  it('shows every shooter by full name and never puts contact details in the public files', () => {
     const { standings, squads } = buildStandings(baseInput());
     const all = JSON.stringify(standings) + JSON.stringify([...squads.values()]);
-    expect(all).not.toContain('Whitfield');
-    expect(all).toContain('Kaden W.');
+    expect(all).toContain('Kaden Whitfield');
+    expect(all).not.toMatch(/@|email|phone/i);
   });
 
   it('orders divisions by sortOrder and ranks inside each', () => {
@@ -125,7 +125,7 @@ describe('buildStandings', () => {
 
   it('builds Lewis Class groups from finished shooters', () => {
     const { standings } = buildStandings(baseInput());
-    expect(standings.lewis?.map((g) => g.rows.map((r) => r.name))).toEqual([['Ray Delgado', 'Kaden W.']]);
+    expect(standings.lewis?.map((g) => g.rows.map((r) => r.name))).toEqual([['Ray Delgado', 'Kaden Whitfield']]);
   });
 
   it('reports scoring conflicts as a count only', () => {

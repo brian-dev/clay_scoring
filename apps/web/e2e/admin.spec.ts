@@ -16,8 +16,8 @@ test('organizer imports registrations, then prints squad cards with QR codes', a
   await page.getByRole('link', { name: 'Registration' }).click();
   await page.getByLabel('Paste CSV').fill(CSV);
   await expect(page.getByText('4 shooters · 0 errors')).toBeVisible();
-  // Preview shows the public board name: minors as "First L."
-  await expect(page.getByRole('cell', { name: 'Avery P.' })).toBeVisible();
+  // Preview shows the public board name: first and last name for everyone.
+  await expect(page.getByRole('cell', { name: 'Avery Pruitt' }).first()).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Intermediate Female' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Junior Male' })).toBeVisible();
   await page.getByRole('button', { name: 'Import 4 shooters' }).click();
@@ -33,7 +33,7 @@ test('organizer imports registrations, then prints squad cards with QR codes', a
   await expect(page.locator('.pcard .qr svg')).toHaveCount(6);
   await expect(page.locator('.pcard').filter({ hasText: 'PRACTICE' })).toHaveCount(1);
   const squad4 = page.locator('.pcard').filter({ hasText: 'Marcus Okafor' });
-  await expect(squad4).toContainText('Avery P.');
+  await expect(squad4).toContainText('Avery Pruitt');
   await expect(squad4).toContainText('squad-4');
 });
 

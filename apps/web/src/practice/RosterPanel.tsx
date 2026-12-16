@@ -66,7 +66,7 @@ export function RosterPanel() {
         <span className="eyebrow">Team roster</span>
         <p className="muted small" style={{ margin: 0 }}>
           Parents sign in to the team site's Members area with the email listed here and see only their own shooter.
-          On the team site every shooter shows as first name and last initial. Untick "On team" when someone leaves; their history stays.
+          On the team site every shooter shows by first and last name. Untick "On team" when someone leaves; their history stays.
         </p>
         <div className="scroll">
           <table className="tbl">

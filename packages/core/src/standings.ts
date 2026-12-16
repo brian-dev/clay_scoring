@@ -18,7 +18,7 @@ import type {
  *   standings.json         overall, divisions, teams, Lewis Class
  *   squads/<squadId>.json  one squad's station-by-station scorecard
  *
- * Public files never contain contact details, and minors are always "First L.".
+ * Public files never contain contact details. Names follow the event's name format (full names by default).
  */
 
 export interface StandingsInput {

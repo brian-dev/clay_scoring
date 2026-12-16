@@ -213,8 +213,7 @@ declare
 begin
   perform tests.assert(d ->> 'role' = 'coach', 'coach role');
   perform tests.assert((select count(*) from jsonb_array_elements(d -> 'members')) = (select count(*) from public.club_members), 'coach sees the whole roster');
-  perform tests.assert(d -> 'members' @> '[{"name": "Kaylee S."}]' and d -> 'members' @> '[{"name": "Riley G."}]', 'every name is "First L."');
-  perform tests.assert(not (d::text like '%Sanders%'), 'last names never leave the database');
+  perform tests.assert(d -> 'members' @> '[{"name": "Kaylee Sanders"}]' and d -> 'members' @> '[{"name": "Riley Garza"}]', 'every shooter shows by first and last name');
   perform tests.assert(jsonb_array_length(p -> 'rounds') = 2 and skeet ->> 'game_type' = 'skeet', 'both rounds, in order, with game types');
   perform tests.assert(jsonb_array_length(p -> 'attended') = 4, 'attendance lists everyone at the practice');
   perform tests.assert(k ->> 'results' = '101010', 'results string: one character per target in station order');
@@ -237,7 +236,7 @@ declare
 begin
   perform tests.assert((c ->> 'shooters')::int = 2 and c -> 'roles' = '[]'::jsonb, 'parent A is linked to their two shooters, with no coach role');
   perform tests.assert(d ->> 'role' = 'parent', 'parent role');
-  perform tests.assert((select array_agg(x ->> 'name' order by x ->> 'name') from jsonb_array_elements(d -> 'members') x) = '{"Kaylee S.","Wyatt H."}',
+  perform tests.assert((select array_agg(x ->> 'name' order by x ->> 'name') from jsonb_array_elements(d -> 'members') x) = '{"Kaylee Sanders","Wyatt Hale"}',
     'parent sees only their own shooters');
   perform tests.assert(not (d::text like '%eeeeeeee-0000-4000-8000-000000000002%'), 'nothing about other shooters, not even their ids');
   perform tests.assert((select count(*) from public.club_members) = 0 and (select count(*) from public.guardians) = 0,

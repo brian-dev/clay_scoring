@@ -2,17 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { displayName } from '../src/names.ts';
 
 describe('displayName', () => {
-  it('always shows minors as first name and last initial', () => {
-    expect(displayName({ firstName: 'Kaden', lastName: 'Whitfield', isMinor: true })).toBe('Kaden W.');
-    expect(displayName({ firstName: 'Kaden', lastName: 'whitfield', isMinor: true }, 'initial-last')).toBe('Kaden W.');
-  });
-
-  it('shows adults by full name by default', () => {
+  it('shows every shooter, minors included, by first and last name', () => {
+    expect(displayName({ firstName: 'Kaden', lastName: 'Whitfield', isMinor: true })).toBe('Kaden Whitfield');
     expect(displayName({ firstName: 'Ray', lastName: 'Delgado', isMinor: false })).toBe('Ray Delgado');
   });
 
-  it('can show adults as first initial and last name', () => {
+  it('can show everyone as first initial and last name', () => {
     expect(displayName({ firstName: 'Ray', lastName: 'Delgado', isMinor: false }, 'initial-last')).toBe('R. Delgado');
+    expect(displayName({ firstName: 'Kaden', lastName: 'Whitfield', isMinor: true }, 'initial-last')).toBe('K. Whitfield');
   });
 
   it('tidies stray whitespace and copes with a missing last name', () => {

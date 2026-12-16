@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test';
 test('public leaderboard shows standings, divisions and teams', async ({ page }) => {
   await page.goto('/board');
   await expect(page.locator('.lrow').first()).toBeVisible();
-  // Minors are always "First L." on public views.
-  await expect(page.getByText('Whitfield')).toHaveCount(0);
+  // Every shooter, minors included, shows by first and last name.
+  await expect(page.getByText('Kaden Whitfield').first()).toBeVisible();
   await page.getByRole('button', { name: 'divisions' }).click();
   await expect(page.getByRole('button', { name: 'Junior Female' })).toBeVisible();
   await page.getByRole('button', { name: 'teams' }).click();

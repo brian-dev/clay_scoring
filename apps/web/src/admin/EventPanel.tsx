@@ -139,14 +139,14 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
             </select>
           </label>
           <label className="field">
-            <span>Adult names on boards</span>
+            <span>Names on boards</span>
             <select className="text" value={ev.adultNameFormat} onChange={(e) => setEv({ ...ev, adultNameFormat: e.target.value as EventSettings['adultNameFormat'] })}>
               <option value="full">Ray Delgado</option>
               <option value="initial-last">R. Delgado</option>
             </select>
           </label>
         </div>
-        <p className="muted small">Shooters under 18 always appear as first name and last initial.</p>
+        <p className="muted small">Applies to every shooter, adults and under-18s alike. Contact details never appear.</p>
         <button className="btn btn-clay">Save event</button>
       </form>
 

@@ -3,20 +3,17 @@ import type { AdultNameFormat, Shooter } from './types.ts';
 const clean = (s: string): string => s.trim().replace(/\s+/g, ' ');
 
 /**
- * Public display name.
- * Minors (under 18) are ALWAYS "First L." on every public view — this is a club rule,
- * not a setting. Adults follow the event's adultNameFormat.
+ * Public display name: first and last name for every shooter, adults and minors alike
+ * (club decision, December 2026). An event can choose "R. Delgado" instead; that applies
+ * to everyone too. Contact details are never part of a name.
  */
 export function displayName(
   shooter: Pick<Shooter, 'firstName' | 'lastName' | 'isMinor'>,
-  adultFormat: AdultNameFormat = 'full',
+  format: AdultNameFormat = 'full',
 ): string {
   const first = clean(shooter.firstName);
   const last = clean(shooter.lastName);
-  const lastInitial = last ? `${last[0]!.toUpperCase()}.` : '';
-
-  if (shooter.isMinor) return [first, lastInitial].filter(Boolean).join(' ');
-  if (adultFormat === 'initial-last') {
+  if (format === 'initial-last') {
     const firstInitial = first ? `${first[0]!.toUpperCase()}.` : '';
     return [firstInitial, last].filter(Boolean).join(' ');
   }

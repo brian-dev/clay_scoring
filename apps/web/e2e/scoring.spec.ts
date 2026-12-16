@@ -28,8 +28,8 @@ test('a volunteer scores a squad at a station and the squad confirms', async ({ 
   await typeCode(page, 'station-3');
   await expect(page.getByText('Scoring station 3 · Rabbit.')).toBeVisible();
 
-  await typeCode(page, 'squad-3'); // Emma R. (minor) and Gus Holloway, 8 targets each
-  await expect(page.locator('.shooter-name')).toHaveText('Emma R.');
+  await typeCode(page, 'squad-3'); // Emma Ruiz (minor) and Gus Holloway, 8 targets each
+  await expect(page.locator('.shooter-name')).toHaveText('Emma Ruiz');
   await expect(page.getByText('Report pair 1 · Target 1 of 2')).toBeVisible();
 
   const hit = page.getByRole('button', { name: 'HIT', exact: true });
@@ -49,7 +49,7 @@ test('a volunteer scores a squad at a station and the squad confirms', async ({ 
   await expect(page.getByText('All targets scored')).toBeVisible();
   await page.getByRole('button', { name: 'Show totals to the squad' }).click();
   const rows = page.locator('.totals .row');
-  await expect(rows.nth(0)).toContainText('Emma R.');
+  await expect(rows.nth(0)).toContainText('Emma Ruiz');
   await expect(rows.nth(0)).toContainText('7');
   await expect(rows.nth(1)).toContainText('Gus Holloway');
   await expect(rows.nth(1)).toContainText('7');
@@ -93,7 +93,7 @@ test('event set to two shooters alternating: the scorer follows the pair turn by
 
   await join(page);
   await typeCode(page, 'station-1'); // 4 report pairs
-  await typeCode(page, 'squad-3'); // Emma R. and Gus Holloway shoot as a pair
+  await typeCode(page, 'squad-3'); // Emma Ruiz and Gus Holloway shoot as a pair
 
   const hit = page.getByRole('button', { name: 'HIT', exact: true });
   const miss = page.getByRole('button', { name: 'MISS', exact: true });
@@ -101,13 +101,13 @@ test('event set to two shooters alternating: the scorer follows the pair turn by
   const what = page.locator('.target-label');
 
   await expect(page.locator('.score-head .lab')).toHaveText('Pair 1 of 1');
-  await expect(who).toHaveText('Emma R.');
+  await expect(who).toHaveText('Emma Ruiz');
   await expect(what).toHaveText('Report pair 1 · Target 1 of 2');
   await expect(page.locator('.up-next')).toHaveText('Next turn: Gus Holloway');
 
   // Each shooter takes one pair, then hands off: Emma, Gus, Emma, Gus...
   for (let pair = 1; pair <= 4; pair++) {
-    await expect(who).toHaveText('Emma R.');
+    await expect(who).toHaveText('Emma Ruiz');
     await expect(what).toHaveText(`Report pair ${pair} · Target 1 of 2`);
     await hit.click();
     await (pair === 2 ? miss : hit).click(); // Emma drops one target in pair 2
@@ -119,10 +119,10 @@ test('event set to two shooters alternating: the scorer follows the pair turn by
 
   await expect(page.getByText('All targets scored')).toBeVisible();
   // The dots still read per shooter, target by target.
-  await expect(page.getByRole('button', { name: 'Emma R. target 4: miss' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Emma Ruiz target 4: miss' })).toBeVisible();
   await page.getByRole('button', { name: 'Show totals to the squad' }).click();
   const rows = page.locator('.totals .row');
-  await expect(rows.nth(0)).toContainText('Emma R.');
+  await expect(rows.nth(0)).toContainText('Emma Ruiz');
   await expect(rows.nth(0)).toContainText('7');
   await expect(rows.nth(1)).toContainText('Gus Holloway');
   await expect(rows.nth(1)).toContainText('8');
@@ -182,7 +182,7 @@ test('organizer clears the scores after a practice run; the same squad can be sc
   // ...and squad 3 can be scored again from the start, with no "already confirmed" warning.
   await typeCode(page, 'squad-3');
   await expect(page.getByText(/already confirmed/)).toHaveCount(0);
-  await expect(page.locator('.shooter-name')).toHaveText('Emma R.');
+  await expect(page.locator('.shooter-name')).toHaveText('Emma Ruiz');
   await expect(page.getByText('Report pair 1 · Target 1 of 2')).toBeVisible();
   await hit.click();
   await expect(page.locator('.sync')).toHaveText('All sent', { timeout: 10_000 });
