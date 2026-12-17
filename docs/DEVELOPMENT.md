@@ -160,3 +160,18 @@ Decided by Brian, Dec 17, 2026. Migration `20261217000000_roster.sql`; screens `
 - **Re-import** adds only new shooters: a row is skipped when its registration ID matches, or (with no ID) its first and last name match (case and extra spaces ignored). The import message reports how many were skipped.
 - Demo mode follows the same rules; "has scores" comes from the demo scoring store in the browser.
 
+
+## Each squad is a team (Dec 17, 2026)
+
+`events.team_mode` sets how teams work, on the Event tab (changeable until anyone has a score):
+
+| Mode | Use | Behaviour |
+| --- | --- | --- |
+| `squads` (default for new events) | Sponsor and fundraiser shoots | Every squad has a team (`squads.team_id`); shooters' team always follows their squad (triggers). Boards show "Orange Crush · Squad 3". |
+| `separate` (existing events) | Club and school shoots | Teams and squads independent, as before. |
+| `none` (practices always) | Individual only | No Teams tab on the board, no team awards on the TV. |
+
+- Import in `squads` mode: the Team column decides the squad (same name, case-insensitive = same squad). One squad number with two team names is an error. A team bigger than the squad size still imports and is returned in `oversized`; the Squads tab shows "Needs correcting" and printed cards warn.
+- Squads with no team name get a name from `squad_team_names()` (30 family-friendly clay names; the list in `apps/web/src/admin/teamNames.ts` must match, a unit test checks). After the list runs out: "Squad N".
+- `set_team_mode` switching to `squads` names each squad after the team most of its shooters are on; `rename_squad_team` renames (40 chars, unique). Renaming marks the card for reprint.
+- Deleting a squad deletes its team when nothing else uses it.
