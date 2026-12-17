@@ -12,6 +12,7 @@ import { DIVISION_PRESET } from './registration.ts';
 import { clearDemoScoring, demoScored } from '../lib/demoApi.ts';
 import { summarizeKinds } from './games.ts';
 import { localLifecycle } from '../lib/lifecycle.ts';
+import { nextSquadTeamName } from './teamNames.ts';
 import { demoBranding, DEMO_EVENT_NAME, DEMO_JOIN_CODE, saveDemoBranding } from '../lib/demoBranding.ts';
 
 /**
@@ -40,6 +41,7 @@ interface DemoSquad {
   startStationId: string | null;
   members: { shooterId: string; shootOrder: number }[];
   changedAt?: string | null;
+  teamId?: string | null;
 }
 interface DemoState {
   event: EventSettings;
@@ -91,7 +93,7 @@ function seed(): DemoState {
     event: {
       id: 'demo-event', name: DEMO_EVENT_NAME, eventDate: '2027-04-10', venue: 'Cedar Creek Sporting Grounds',
       joinCode: DEMO_JOIN_CODE, status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time', branding: demoBranding(), publicSlug: 'cedar-creek-classic',
-      archivedAt: null, deletedAt: null, squadSize: 4, cardsPrintedAt: null,
+      archivedAt: null, deletedAt: null, squadSize: 4, cardsPrintedAt: null, teamMode: 'separate',
     },
     games: [{ id: 'demo-course', name: 'Sporting clays', gameType: null, turnOrder: 'one-at-a-time', sortOrder: 0 }],
     stations,
@@ -128,10 +130,29 @@ export function createDemoAdminApi(): AdminApi {
     state.event.deletedAt ??= null;
     state.event.squadSize ??= 4;
     state.event.cardsPrintedAt ??= null;
+    state.event.teamMode ??= 'separate';
   } catch {
     state = seed();
   }
+  /** Each squad is a team: every real squad has a team, and its shooters are on it. */
+  const syncTeams = () => {
+    if (state.event.teamMode !== 'squads') return;
+    for (const q of [...state.squads].sort((a, b) => a.number - b.number)) {
+      if (q.isPractice) continue;
+      if (!q.teamId || !state.teams.some((t) => t.id === q.teamId)) {
+        const name = nextSquadTeamName(state.teams.map((t) => t.name), q.number);
+        let t = state.teams.find((x) => x.name.toLowerCase() === name.toLowerCase());
+        if (!t) state.teams.push((t = { id: `tm-${++state.seq}`, name }));
+        q.teamId = t.id;
+      }
+      for (const m of q.members) {
+        const sh = state.shooters.find((x) => x.id === m.shooterId);
+        if (sh) sh.teamId = q.teamId;
+      }
+    }
+  };
   const save = () => {
+    syncTeams();
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch {
@@ -220,6 +241,8 @@ export function createDemoAdminApi(): AdminApi {
           startStationNumber: q.startStationId ? stNum.get(q.startStationId) ?? null : null,
           changedAt: q.changedAt ?? null,
           hasScores: scored.squads.has(q.id),
+          teamId: q.teamId ?? null,
+          teamName: q.teamId ? teamName.get(q.teamId) ?? null : null,
           members: [...q.members].sort((a, b) => a.shootOrder - b.shootOrder).map((m) => ({ ...member(byId.get(m.shooterId)!), shootOrder: m.shootOrder })),
         })),
         unsquadded: state.shooters.filter((s) => !squadded.has(s.id)).map(member),
@@ -329,6 +352,18 @@ export function createDemoAdminApi(): AdminApi {
           seen.add(k);
         }
       });
+      if (state.event.teamMode === 'squads') {
+        const teamOfSquad = new Map<string, string>();
+        rows.forEach((r, i) => {
+          const team = r.team.trim();
+          if (!r.squad || !team) return;
+          const first = teamOfSquad.get(r.squad);
+          if (!first) teamOfSquad.set(r.squad, team);
+          else if (first.toLowerCase() !== team.toLowerCase()) {
+            errors.push({ row: i + 1, message: `Squad ${r.squad} is listed with two teams ("${first}" and "${team}"); each squad is one team.` });
+          }
+        });
+      }
       if (errors.length) return { ok: false, errors };
 
       const teamsBefore = state.teams.length;
@@ -347,7 +382,25 @@ export function createDemoAdminApi(): AdminApi {
         }
         added++;
         let teamId: string | null = null;
-        if (r.team.trim()) {
+        let teamSquad: DemoSquad | null = null;
+        if (state.event.teamMode === 'squads' && r.team.trim()) {
+          // The team decides the squad: its squad, the squad number given (if free), or the next number.
+          const name = r.team.trim();
+          let t = state.teams.find((x) => x.name.toLowerCase() === name.toLowerCase());
+          teamSquad = (t && state.squads.find((q) => q.teamId === t!.id)) || null;
+          if (!teamSquad) {
+            if (!t) state.teams.push((t = { id: id('tm'), name }));
+            const wanted = r.squad ? Number(r.squad) : null;
+            const existing = wanted !== null ? state.squads.find((q) => q.number === wanted) : undefined;
+            if (existing && existing.members.length === 0) {
+              existing.teamId = t.id;
+              teamSquad = existing;
+            } else {
+              const n = wanted !== null && !existing ? wanted : Math.max(0, ...state.squads.filter((q) => !q.isPractice).map((q) => q.number)) + 1;
+              state.squads.push((teamSquad = { id: id('sq'), number: n, isPractice: false, qrToken: `squad-${id('qr')}`, startStationId: null, members: [], teamId: t.id }));
+            }
+          }
+        } else if (state.event.teamMode === 'separate' && r.team.trim()) {
           let t = state.teams.find((x) => x.name === r.team.trim());
           if (!t) state.teams.push((t = { id: id('tm'), name: r.team.trim() }));
           teamId = t.id;
@@ -358,9 +411,9 @@ export function createDemoAdminApi(): AdminApi {
           registrationRef: ref, email: r.email?.trim() || null, phone: r.phone?.trim() || null,
         };
         state.shooters.push(shooter);
-        if (r.squad) {
+        if (teamSquad || r.squad) {
           const n = Number(r.squad);
-          let q = state.squads.find((x) => x.number === n);
+          let q = teamSquad ?? state.squads.find((x) => x.number === n);
           if (!q) state.squads.push((q = { id: id('sq'), number: n, isPractice: false, qrToken: `squad-${n}`, startStationId: null, members: [] }));
           const wanted = r.shoot_order ? Number(r.shoot_order) : null;
           const order = wanted && !q.members.some((m) => m.shootOrder === wanted) ? wanted : Math.max(0, ...q.members.map((m) => m.shootOrder)) + 1;
@@ -369,7 +422,13 @@ export function createDemoAdminApi(): AdminApi {
         }
       }
       save();
-      return { ok: true, shooters: added, skipped, teamsCreated: state.teams.length - teamsBefore, squadsCreated: state.squads.length - squadsBefore };
+      const oversized = state.squads
+        .filter((q) => !q.isPractice)
+        .map((q) => ({ q, count: q.members.filter((m) => !state.shooters.find((x) => x.id === m.shooterId)?.withdrawn).length }))
+        .filter((x) => x.count > state.event.squadSize)
+        .sort((a, b) => a.q.number - b.q.number)
+        .map(({ q, count }) => ({ number: q.number, team: state.teams.find((t) => t.id === q.teamId)?.name ?? null, count }));
+      return { ok: true, shooters: added, skipped, teamsCreated: state.teams.length - teamsBefore, squadsCreated: state.squads.length - squadsBefore, oversized };
     },
 
     async setSquadStart(squadId, stationId) {
@@ -436,6 +495,7 @@ export function createDemoAdminApi(): AdminApi {
       if (from) {
         from.members = from.members.filter((m) => m.shooterId !== shooterId);
         renumber(from);
+        if (!to && state.event.teamMode === 'squads') sh.teamId = null;
       }
       if (to) {
         const ids = [...to.members].sort((a, b) => a.shootOrder - b.shootOrder).map((m) => m.shooterId);
@@ -507,6 +567,10 @@ export function createDemoAdminApi(): AdminApi {
       if (q.isPractice) throw new AdminError('Use "Remove the practice squad" for the practice squad.');
       if (q.members.some((m) => hasScores(m.shooterId)) || demoScored().squads.has(q.id)) throw new AdminError(`Squad ${q.number} already has scores, so it can't be deleted.`);
       state.squads = state.squads.filter((x) => x.id !== squadId);
+      if (state.event.teamMode === 'squads') {
+        for (const m of q.members) shooter(m.shooterId).teamId = null;
+        if (q.teamId && !state.shooters.some((x) => x.teamId === q.teamId)) state.teams = state.teams.filter((t) => t.id !== q.teamId);
+      }
       save();
       return q.members.length;
     },
@@ -528,6 +592,46 @@ export function createDemoAdminApi(): AdminApi {
     },
     async markCardsPrinted() {
       state.event.cardsPrintedAt = new Date().toISOString();
+      save();
+    },
+    async setTeamMode(_eventId, mode) {
+      if (state.event.teamMode === mode) return;
+      if (state.shooters.some((x) => hasScores(x.id))) throw new AdminError("Scoring has started, so how teams work can't change any more.");
+      state.event.teamMode = mode;
+      if (mode === 'squads') {
+        const taken = new Set<string>();
+        for (const q of [...state.squads].sort((a, b) => a.number - b.number)) {
+          if (q.isPractice) continue;
+          // The team most of its shooters were on, if no earlier squad took it.
+          const counts = new Map<string, number>();
+          for (const m of q.members) {
+            const t = shooter(m.shooterId).teamId;
+            if (t && !taken.has(t)) counts.set(t, (counts.get(t) ?? 0) + 1);
+          }
+          const best = [...counts.entries()].sort((a, b) => b[1] - a[1] || (state.teams.find((t) => t.id === a[0])?.name ?? '').localeCompare(state.teams.find((t) => t.id === b[0])?.name ?? ''))[0];
+          q.teamId = best ? best[0] : null;
+          if (q.teamId) taken.add(q.teamId);
+        }
+      } else {
+        for (const q of state.squads) q.teamId = null;
+      }
+      save();
+    },
+    async renameSquadTeam(squadId, name) {
+      const q = state.squads.find((x) => x.id === squadId);
+      if (!q) throw new AdminError('Squad not found.');
+      const clean = name.trim().replace(/\s+/g, ' ');
+      if (!clean) throw new AdminError('Give the team a name.');
+      if (clean.length > 40) throw new AdminError('Team names can be up to 40 characters.');
+      if (state.teams.some((t) => t.name.toLowerCase() === clean.toLowerCase() && t.id !== q.teamId)) throw new AdminError(`Another team is already called ${clean}.`);
+      const t = state.teams.find((x) => x.id === q.teamId);
+      if (t) t.name = clean;
+      else {
+        const nt = { id: id('tm'), name: clean };
+        state.teams.push(nt);
+        q.teamId = nt.id;
+      }
+      q.changedAt = new Date().toISOString();
       save();
     },
   };

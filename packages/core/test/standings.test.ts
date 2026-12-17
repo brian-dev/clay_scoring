@@ -156,4 +156,12 @@ describe('buildStandings', () => {
     const card = squads.get('q1')!.shooters.find((x) => x.name === 'Ray Delgado')!;
     expect([card.progress, card.overallRank]).toEqual(['WD', null]);
   });
+
+  it('names the squad card after the squad\'s team when each squad is a team', () => {
+    const input = baseInput();
+    input.squads[0] = { ...input.squads[0]!, teamName: 'Orange Crush' };
+    const { squads } = buildStandings(input);
+    expect(squads.get('q1')!.teamName).toBe('Orange Crush');
+    expect(squads.get('q2')!.teamName).toBeNull();
+  });
 });

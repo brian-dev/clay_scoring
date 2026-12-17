@@ -3,6 +3,7 @@ import { summarizeKinds } from './games.ts';
 import { getStaffClient } from '../lib/staffClient.ts';
 import { rememberSignInReturn } from '../lib/signInReturn.ts';
 import { supabaseLifecycle } from '../lib/lifecycle.ts';
+import type { TeamMode } from './teamNames.ts';
 import {
   AdminError,
   presentationRows,
@@ -75,14 +76,14 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
 
     async loadSetup(eventId): Promise<EventSetup> {
       const [ev, courses, stations, presentations, divisions, teams, shooters, squads, flags] = await Promise.all([
-        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug, archived_at, deleted_at, squad_size, cards_printed_at').eq('id', eventId).single(),
+        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug, archived_at, deleted_at, squad_size, cards_printed_at, team_mode').eq('id', eventId).single(),
         db.from('courses').select('id, name, game_type, turn_order, sort_order').eq('event_id', eventId).order('sort_order').order('id'),
         db.from('stations').select('id, number, name, target_count, qr_token, course_id').eq('event_id', eventId).order('number'),
         db.from('presentations').select('station_id, kind').order('ord'),
         db.from('divisions').select('id, name, sort_order, awards_depth').eq('event_id', eventId).order('sort_order'),
         db.from('teams').select('id, name').eq('event_id', eventId).order('name'),
         db.from('shooters').select('id, first_name, last_name, is_minor, division_id, team_id, registration_ref, withdrawn_at, checked_in_at').eq('event_id', eventId).order('last_name').limit(5000),
-        db.from('squads').select('id, number, is_practice, qr_token, start_station_id, changed_at, squad_members(shooter_id, shoot_order)').eq('event_id', eventId).order('number'),
+        db.from('squads').select('id, number, is_practice, qr_token, start_station_id, changed_at, team_id, squad_members(shooter_id, shoot_order)').eq('event_id', eventId).order('number'),
         db.rpc('roster_score_flags', { p_event: eventId }),
       ]);
       const e = must(ev) as Row;
@@ -125,6 +126,8 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         startStationNumber: q.start_station_id ? stationNumber.get(q.start_station_id) ?? null : null,
         changedAt: (q.changed_at as string | null) ?? null,
         hasScores: scoredSquads.has(q.id as string),
+        teamId: (q.team_id as string | null) ?? null,
+        teamName: q.team_id ? teamName.get(q.team_id) ?? null : null,
         members: (q.squad_members as Row[])
           .sort((a, b) => a.shoot_order - b.shoot_order)
           .map((m) => {
@@ -159,6 +162,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         deletedAt: (e.deleted_at as string | null) ?? null,
         squadSize: (e.squad_size as number | null) ?? 4,
         cardsPrintedAt: (e.cards_printed_at as string | null) ?? null,
+        teamMode: ((e.team_mode as TeamMode | null) ?? 'separate'),
       };
       return {
         event,
@@ -272,7 +276,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
     async importRegistrations(eventId, rows): Promise<ImportResult> {
       const res = must(await db.rpc('import_registrations', { p_event: eventId, p_rows: rows })) as Row;
       return res.ok
-        ? { ok: true, shooters: res.shooters, skipped: res.skipped ?? 0, teamsCreated: res.teams_created, squadsCreated: res.squads_created }
+        ? { ok: true, shooters: res.shooters, skipped: res.skipped ?? 0, teamsCreated: res.teams_created, squadsCreated: res.squads_created, oversized: res.oversized ?? [] }
         : { ok: false, errors: res.errors };
     },
 
@@ -356,6 +360,12 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
     },
     async markCardsPrinted(eventId) {
       must(await db.rpc('mark_cards_printed', { p_event: eventId }));
+    },
+    async setTeamMode(eventId, mode) {
+      must(await db.rpc('set_team_mode', { p_event: eventId, p_mode: mode }));
+    },
+    async renameSquadTeam(squadId, name) {
+      must(await db.rpc('rename_squad_team', { p_squad: squadId, p_name: name }));
     },
   };
 }

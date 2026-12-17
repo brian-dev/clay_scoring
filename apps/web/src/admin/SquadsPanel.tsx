@@ -5,7 +5,7 @@ import { fmtDay } from '../lib/lifecycle.ts';
 import { useNotify } from '../lib/toast.tsx';
 import type { AdminSquad, EventSetup } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
-import { activeMembers, describePlan, fullName, moved, needsReprint, planAutoSquad, realSquads } from './roster.ts';
+import { activeMembers, describePlan, fullName, moved, needsReprint, overSize, planAutoSquad, realSquads } from './roster.ts';
 
 const list = (nums: number[]) => (nums.length === 1 ? `Squad ${nums[0]}` : `Squads ${nums.slice(0, -1).join(', ')} and ${nums.at(-1)}`);
 
@@ -17,6 +17,8 @@ export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: 
   const unstarted = real.filter((q) => q.startStationNumber === null).length;
   const waiting = setup.unsquadded.filter((s) => !s.withdrawn);
   const reprint = needsReprint(setup);
+  const tooBig = overSize(setup);
+  const squadTeams = setup.event.teamMode === 'squads';
   const [size, setSize] = useState(String(setup.event.squadSize));
 
   const run = async (fn: () => Promise<unknown>, ok: string | ((r: unknown) => string)) => {
@@ -84,6 +86,19 @@ export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: 
           <span className="eyebrow">Squads</span>
           <span className="muted small">{real.length} squads · {waiting.length} shooters not in a squad</span>
         </div>
+        {tooBig.length > 0 && (
+          <div className="note fix" role="status" aria-label="Squads to correct">
+            <b>Needs correcting:</b>
+            <ul>
+              {tooBig.map((q) => (
+                <li key={q.id}>
+                  {squadTeams && q.teamName ? `${q.teamName} (squad ${q.number})` : `Squad ${q.number}`} has {activeMembers(q).length} shooters; squads hold {setup.event.squadSize}.
+                </li>
+              ))}
+            </ul>
+            <span className="small">Move shooters to another squad{squadTeams ? ' (they join that squad\u2019s team)' : ''}, or raise the squad size.</span>
+          </div>
+        )}
         <div className="row-form squad-tools">
           <label className="field inline">
             <span>Squad size</span>
@@ -149,6 +164,12 @@ function SquadCard({
   const ids = q.members.map((m) => m.shooterId);
   const waiting = setup.unsquadded.filter((s) => !s.withdrawn);
 
+  const renameTeam = () => {
+    const v = prompt(`Team name for squad ${q.number}:`, q.teamName ?? '');
+    if (v === null || v.trim() === (q.teamName ?? '')) return;
+    void run(() => api.renameSquadTeam(q.id, v), `Squad ${q.number} is now ${v.trim().replace(/\s+/g, ' ')}.`);
+  };
+
   const renumber = () => {
     const v = prompt(`New number for squad ${q.number}:`, String(q.number));
     if (v === null || v.trim() === String(q.number)) return;
@@ -165,6 +186,12 @@ function SquadCard({
           {over && ' · over size'}
         </span>
       </div>
+      {setup.event.teamMode === 'squads' && (
+        <div className="sq-team">
+          <b>{q.teamName ?? 'No team'}</b>
+          <button className="link-btn" aria-label={`Rename squad ${q.number}'s team`} onClick={renameTeam}>Rename team</button>
+        </div>
+      )}
       {needsReprint && <span className="pill reprint-pill">Reprint card</span>}
       <select className="text tiny" value={setup.stations.find((s) => s.number === q.startStationNumber)?.id ?? ''} aria-label={`Squad ${q.number} start station`}
         onChange={(e) => void run(() => api.setSquadStart(q.id, e.target.value || null), `Squad ${q.number} start updated.`)}>
@@ -197,7 +224,11 @@ function SquadCard({
                       to === 'none' ? `${name} taken out of squad ${q.number}.` : `${name} moved to squad ${target?.number}.`);
                   }}>
                   <option value="">{m.hasScores ? 'Scored' : 'Move…'}</option>
-                  {others.map((x) => <option key={x.id} value={x.id}>To squad {x.number} ({activeMembers(x).length}/{setup.event.squadSize})</option>)}
+                  {others.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      To squad {x.number}{setup.event.teamMode === 'squads' && x.teamName ? ` · ${x.teamName}` : ''} ({activeMembers(x).length}/{setup.event.squadSize})
+                    </option>
+                  ))}
                   <option value="none">Out of any squad</option>
                 </select>
               </span>

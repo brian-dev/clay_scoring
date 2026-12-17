@@ -73,7 +73,7 @@ export function BoardPage() {
       />
       <main className="page stack">
         <div className="tabs">
-          {((games ? ['overall', 'games', 'divisions', 'teams', 'me'] : ['overall', 'divisions', 'teams', 'me']) as Tab[]).map((t) => (
+          {(['overall', ...(games ? ['games'] : []), 'divisions', ...(data && data.teams.length === 0 ? [] : ['teams']), 'me'] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
               {t === 'me' ? 'Me' : t}
             </button>

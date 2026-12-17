@@ -5,6 +5,7 @@ import { getAdminApi } from '../lib/env.ts';
 import type { EventSetup, EventSettings } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
 import { boardUrl, eventKey, tvUrl } from '../lib/qr.ts';
+import { TEAM_MODES, type TeamMode } from './teamNames.ts';
 import { LifecycleCard, type LifecycleActions } from '../components/Lifecycle.tsx';
 
 /** A suggested public address from the event name and year, e.g. "Slayin' Clays" + 2027 → slayin-clays-2027. */
@@ -205,7 +206,43 @@ export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; on
           </>
         )}
       </form>
+      <TeamModeCard setup={setup} onChange={onChange} />
       <LifecycleCard kind="event" item={setup.event} actions={actions} />
+    </div>
+  );
+}
+
+/** How teams work for this event: each squad is a team, separate, or none. Fixed once scoring starts. */
+function TeamModeCard({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
+  const notify = useNotify();
+  const scored = setup.squads.some((q) => q.hasScores);
+  const current = TEAM_MODES.find((m) => m.id === setup.event.teamMode) ?? TEAM_MODES[0]!;
+  const change = async (mode: TeamMode) => {
+    const next = TEAM_MODES.find((m) => m.id === mode)!;
+    if (mode === 'squads' && setup.shooterCount > 0 &&
+        !confirm('Each squad becomes a team. Squads are named after the team most of their shooters are on, or get a generated name. Continue?')) return;
+    notify(null);
+    try {
+      await getAdminApi().setTeamMode(setup.event.id, mode);
+      await onChange();
+      notify({ ok: true, text: `Teams: ${next.label.toLowerCase()}.` });
+    } catch (e) {
+      notify({ ok: false, text: errText(e) });
+    }
+  };
+  return (
+    <div className="card stack">
+      <span className="eyebrow">Teams</span>
+      <label className="field">
+        <span>How teams work</span>
+        <select className="text" value={setup.event.teamMode} disabled={scored} onChange={(e) => void change(e.target.value as TeamMode)}>
+          {TEAM_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+        </select>
+      </label>
+      <p className="muted small" style={{ margin: 0 }}>
+        {current.help}
+        {scored && ' Scoring has started, so this can\u2019t change any more.'}
+      </p>
     </div>
   );
 }

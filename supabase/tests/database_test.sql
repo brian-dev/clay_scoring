@@ -70,6 +70,8 @@ declare v uuid;
 begin
   v := public.create_event('Test Shoot', 'test01', '1111', '2222', 'Organizer');
   perform tests.assert(public.is_admin(v), 'event creator becomes its admin');
+  perform tests.assert((select team_mode from public.events where id = v) = 'squads', 'new events treat each squad as a team');
+  perform public.set_team_mode(v, 'separate');  -- the tests below use separate teams
   perform tests.assert((select join_code from public.events where id = v) = 'TEST01', 'join code is upper-cased');
   -- admin can add a station; the QR token default works for API inserts
   insert into public.stations (event_id, course_id, number, name, target_count)
@@ -300,6 +302,7 @@ do $$
 declare v uuid; res jsonb;
 begin
   v := public.create_event('Roster Shoot', 'roster1', '5151', '6262', 'Organizer');
+  perform public.set_team_mode(v, 'separate');
   res := public.import_registrations(v, '[
     {"first_name": "Ray", "last_name": "Delgado", "squad": "1", "shoot_order": "2"},
     {"first_name": "Emma", "last_name": "Ruiz", "is_minor": true, "squad": "1"},
@@ -424,6 +427,102 @@ set role authenticated;
 select tests.expect_error($$select public.save_shooter((select id from public.events where join_code = 'ROSTER1'), null, '{"first_name": "X"}')$$, 'Only the people who run this event');
 select tests.expect_error($$select public.add_squad('00000000-0000-4000-8000-000000000001', null)$$, 'Only the people who run this event');
 reset role;
+
+\echo '--- each squad is a team'
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
+set role authenticated;
+do $$
+declare
+  v uuid; res jsonb; sq7 uuid; sqa uuid; n int; mover uuid;
+  team_of text;
+begin
+  v := public.create_event('Team Shoot', 'teams1', '7171', '8282', 'Organizer');
+  perform tests.assert((select team_mode from public.events where id = v) = 'squads', 'a new event treats each squad as a team');
+
+  res := public.import_registrations(v, '[
+    {"first_name": "A", "last_name": "One", "team": "Bad Squad", "squad": "9"},
+    {"first_name": "B", "last_name": "Two", "team": "Other Team", "squad": "9"}
+  ]'::jsonb);
+  perform tests.assert((res ->> 'ok')::boolean = false and res -> 'errors' -> 0 ->> 'message' like 'Squad 9 is listed with two teams%', 'one squad number can''t hold two teams');
+
+  res := public.import_registrations(v, '[
+    {"first_name": "Al", "last_name": "Ag", "team": "Karnes County Ag"},
+    {"first_name": "Bo", "last_name": "Ag", "team": "karnes county ag"},
+    {"first_name": "Cy", "last_name": "Ag", "team": "Karnes County Ag"},
+    {"first_name": "Di", "last_name": "Ag", "team": "Karnes County Ag"},
+    {"first_name": "Ed", "last_name": "Ag", "team": "Karnes County Ag"},
+    {"first_name": "Fy", "last_name": "Ag", "team": "Karnes County Ag"},
+    {"first_name": "Gil", "last_name": "Bank", "team": "First Bank", "squad": "5"},
+    {"first_name": "Hal", "last_name": "Bank", "team": "First Bank"},
+    {"first_name": "Ivy", "last_name": "Solo", "squad": "7"},
+    {"first_name": "Jo", "last_name": "Walkup"}
+  ]'::jsonb);
+  perform tests.assert((res ->> 'ok')::boolean, 'team import succeeds');
+  sqa := (select q.id from public.squads q join public.teams t on t.id = q.team_id where q.event_id = v and t.name = 'Karnes County Ag');
+  perform tests.assert((select count(*) from public.squad_members where squad_id = sqa) = 6, 'everyone on a team shoots in one squad (team names match ignoring case)');
+  perform tests.assert(res -> 'oversized' @> '[{"team": "Karnes County Ag", "count": 6}]', 'a team bigger than the squad size is imported and flagged');
+  perform tests.assert((select number from public.squads q join public.teams t on t.id = q.team_id where t.name = 'First Bank' and q.event_id = v) = 5,
+    'a team keeps the squad number it registered with');
+  sq7 := (select id from public.squads where event_id = v and number = 7);
+  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.id = sq7) = 'The Clay Crushers',
+    'a squad with no team name gets a generated name');
+  perform tests.assert((select team_id from public.shooters where first_name = 'Ivy' and event_id = v) = (select team_id from public.squads where id = sq7),
+    'shooters are on their squad''s team');
+  perform tests.assert((select team_id is null from public.shooters where first_name = 'Jo' and event_id = v), 'no squad, no team');
+
+  -- The team follows the squad.
+  mover := (select id from public.shooters where first_name = 'Fy' and event_id = v);
+  perform public.place_shooter(mover, sq7, null);
+  perform tests.assert((select team_id from public.shooters where id = mover) = (select team_id from public.squads where id = sq7), 'moving a shooter moves them to that squad''s team');
+  perform public.save_shooter(v, mover, '{"first_name": "Fy", "last_name": "Ag", "team": "Something Else"}');
+  perform tests.assert((select team_id from public.shooters where id = mover) = (select team_id from public.squads where id = sq7), 'editing a shooter can''t pull them off their squad''s team');
+
+  n := public.add_squad(v, null);
+  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.event_id = v and q.number = n) = 'Orange Crush',
+    'each new squad gets the next unused name');
+  perform public.rename_squad_team(sq7, '  Fast  Breakers ');
+  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.id = sq7) = 'Fast Breakers', 'a squad''s team can be renamed');
+  perform tests.expect_error(format($f$select public.rename_squad_team(%L, 'first bank')$f$, sq7), 'Another team is already called');
+
+  -- Deleting a squad takes its generated team with it; its shooters lose the team.
+  perform public.place_shooter((select id from public.shooters where first_name = 'Jo' and event_id = v), (select id from public.squads where event_id = v and number = n), null);
+  perform public.delete_squad((select id from public.squads where event_id = v and number = n));
+  perform tests.assert(not exists (select 1 from public.teams where event_id = v and name = 'Orange Crush'), 'a deleted squad''s generated team is removed');
+  perform tests.assert((select team_id is null from public.shooters where first_name = 'Jo' and event_id = v), 'and its shooters are back to no team');
+
+  -- Auto-squad plans create squads with generated teams.
+  res := public.apply_squad_plan(v, jsonb_build_array(jsonb_build_object('shooter_id', (select id from public.shooters where first_name = 'Jo' and event_id = v), 'squad_number', 12)));
+  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.event_id = v and q.number = 12) = 'The Clay Crushers', 'auto-squad squads get generated teams (names freed by a rename are reused)');
+
+  -- Switching modes before scoring: separate keeps the teams; back to squads names each squad after its main team.
+  perform public.set_team_mode(v, 'separate');
+  perform tests.assert(not exists (select 1 from public.squads where event_id = v and team_id is not null), 'separate: squads have no team of their own');
+  perform tests.assert((select t.name from public.shooters s join public.teams t on t.id = s.team_id where s.first_name = 'Ivy' and s.event_id = v) = 'Fast Breakers',
+    'separate: shooters keep the team they had');
+  update public.shooters set team_id = (select id from public.teams where event_id = v and name = 'First Bank') where first_name = 'Ivy' and event_id = v;
+  perform public.set_team_mode(v, 'squads');
+  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.id = sqa) = 'Karnes County Ag', 'back to squads: a squad takes its shooters'' team');
+  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.id = sq7) = 'Fast Breakers', 'the team most of its shooters are on');
+  perform public.set_team_mode(v, 'none');
+  perform tests.assert((select team_mode from public.events where id = v) = 'none', 'team scoring can be turned off');
+end $$;
+reset role;
+
+-- Once anyone has a score, how teams work is fixed.
+do $$
+declare v uuid := (select id from public.events where join_code = 'TEAMS1'); st uuid;
+begin
+  insert into public.stations (event_id, course_id, number, name, target_count)
+  values (v, (select id from public.courses where event_id = v order by sort_order limit 1), 1, 'Team test', 2) returning id into st;
+  insert into public.score_events (id, event_id, shooter_id, station_id, squad_id, target_no, result, kind, device_ts)
+  select gen_random_uuid(), v, m.shooter_id, st, m.squad_id, 1, 'hit', 'official', now()
+  from public.squad_members m join public.squads q on q.id = m.squad_id where q.event_id = v limit 1;
+end $$;
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
+set role authenticated;
+select tests.expect_error($$select public.set_team_mode((select id from public.events where join_code = 'TEAMS1'), 'squads')$$, 'Scoring has started');
+reset role;
+select tests.assert((select team_mode from public.events e where e.kind = 'practice' limit 1) is distinct from 'squads', 'practices never use squad teams');
 
 select tests.login('bbbbbbbb-0000-4000-8000-000000000001', true);  -- scorer on SLAYIN
 set role authenticated;

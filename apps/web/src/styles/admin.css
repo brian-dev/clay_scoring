@@ -232,3 +232,10 @@ textarea.sponsors:focus { border-color: var(--clay); outline: none; }
 .sq-members li { flex-wrap: wrap; }
 .sq-members .who { flex: 1 1 140px; }
 .filter-btns .btn { font-size: 0.72rem; padding: 6px 10px; }
+/* Each squad is a team */
+.sq-team { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 2px; }
+.sq-team b { font-size: 0.95rem; }
+.note.fix ul { margin: 4px 0 6px; padding-left: 18px; }
+.pteam { font-family: var(--f-display); font-weight: 800; font-size: 1.05rem; line-height: 1.1; max-width: 2.6in; }
+.print-warn { margin: 0 0 12px; }
+@media print { .print-warn { display: none; } }
