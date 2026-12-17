@@ -4,6 +4,7 @@ import { Band } from '../components/Brand.tsx';
 import { useSquadCard } from './useStandings.ts';
 import { useBranding } from '../lib/branding.ts';
 import { normalizeBranding } from '@slayin/core';
+import { squadLabel } from '../admin/teamNames.ts';
 import { useEventScope } from './eventScope.tsx';
 
 const ordinal = (n: number) => {
@@ -30,7 +31,7 @@ export function SquadPage() {
 
   return (
     <div className="board">
-      <Band label={data ? `Squad ${data.squadNumber}` : 'My scorecard'} right={<span className="live">LIVE</span>} />
+      <Band label={data ? squadLabel(data.squadNumber, data.teamName) : 'My scorecard'} right={<span className="live">LIVE</span>} />
       <main className="page stack">
         {notFound ? <div className="note">No event uses this address. Check the link on your squad card or ask the organizers.</div> : error && <div className="note">{error}</div>}
         {!data && !error && <p className="muted">Loading scorecard…</p>}

@@ -145,7 +145,7 @@ export function TvPage() {
                 </div>
               ))}
             </div>
-            <h4 style={{ marginTop: 12 }}>Team awards</h4>
+            {data.teams.length > 0 && <h4 style={{ marginTop: 12 }}>Team awards</h4>}
             <div ref={teamRef}>
               {data.teams.slice(0, 3).map((t, i) => (
                 <div className={`tm${i === 0 ? ' first' : ''}`} key={t.teamId} data-flip-key={t.teamId}>

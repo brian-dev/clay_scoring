@@ -45,10 +45,16 @@ export function RegistrationPanel({ setup, onChange }: { setup: EventSetup; onCh
       if (res.ok) {
         setText('');
         await onChange();
-        notify({
-          ok: true,
-          text: `Imported ${res.shooters} new shooter${res.shooters === 1 ? '' : 's'}${res.skipped ? `; skipped ${res.skipped} already registered` : ''}. Created ${res.squadsCreated} squads and ${res.teamsCreated} teams.`,
-        });
+        const done = `Imported ${res.shooters} new shooter${res.shooters === 1 ? '' : 's'}${res.skipped ? `; skipped ${res.skipped} already registered` : ''}. Created ${res.squadsCreated} squads and ${res.teamsCreated} teams.`;
+        // Oversized squads don't block the import, but the message stays until closed.
+        notify(
+          res.oversized.length
+            ? {
+                ok: false,
+                text: `${done} Needs correcting: ${res.oversized.map((o) => `${o.team ?? `squad ${o.number}`} has ${o.count}`).join('; ')} (squads hold ${setup.event.squadSize}). Fix it on the Squads tab.`,
+              }
+            : { ok: true, text: done },
+        );
       } else {
         notify({ ok: false, text: `Nothing was imported: ${res.errors.length === 1 ? '1 row has a problem' : `${res.errors.length} rows have problems`}. They're listed at the top of this page.` });
       }
@@ -78,6 +84,11 @@ export function RegistrationPanel({ setup, onChange }: { setup: EventSetup; onCh
           Columns are matched automatically; check them before importing. Contact details are stored privately and never shown on leaderboards.{' '}
           <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`} download="registration-template.csv">Download a template</a>.
         </p>
+        {setup.event.teamMode === 'squads' && (
+          <p className="muted small">
+            <b>Each squad is a team</b> (Event tab): everyone with the same Team name goes in one squad. Rows with a Squad number and no team name get a fun generated team name. Teams bigger than the squad size are imported and flagged for correcting.
+          </p>
+        )}
         <p className="muted small">
           Importing an updated file again adds only new shooters. Anyone already registered (same registration ID, or the same name when there's no ID) is skipped, so fix details on the <b>Shooters</b> tab.
         </p>

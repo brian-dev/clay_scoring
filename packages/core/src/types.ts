@@ -67,6 +67,8 @@ export interface Squad {
   number: number;
   /** Shooter ids in shooting order. */
   shooterIds: string[];
+  /** When each squad is a team: the team's name (shown as "Orange Crush · Squad 3"). */
+  teamName?: string | null;
 }
 
 export interface ScoreRecord {

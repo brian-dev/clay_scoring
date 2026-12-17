@@ -167,22 +167,25 @@ function ShooterForm({
             {setup.divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
-        <label className="field">
-          <span>Team</span>
-          <input className="text" list="team-names" value={form.team} onChange={(e) => set('team', e.target.value)} placeholder="None" />
-          <datalist id="team-names">{setup.teams.map((t) => <option key={t.id} value={t.name} />)}</datalist>
-        </label>
+        {setup.event.teamMode === 'separate' && (
+          <label className="field">
+            <span>Team</span>
+            <input className="text" list="team-names" value={form.team} onChange={(e) => set('team', e.target.value)} placeholder="None" />
+            <datalist id="team-names">{setup.teams.map((t) => <option key={t.id} value={t.name} />)}</datalist>
+          </label>
+        )}
         <label className="field">
           <span>Squad</span>
           <select className="text" value={squadId} disabled={lockedSquad} onChange={(e) => setSquadId(e.target.value)}>
             <option value="">Not in a squad</option>
             {squads.map((q) => (
               <option key={q.id} value={q.id}>
-                Squad {q.number} ({activeMembers(q).length}/{setup.event.squadSize}){q.hasScores && q.id !== row?.squadId ? ' · already shooting' : ''}
+                Squad {q.number}{setup.event.teamMode === 'squads' && q.teamName ? ` · ${q.teamName}` : ''} ({activeMembers(q).length}/{setup.event.squadSize}){q.hasScores && q.id !== row?.squadId ? ' · already shooting' : ''}
               </option>
             ))}
           </select>
           {lockedSquad && <small className="muted">Has scores, so they stay in squad {row!.squadNumber}.</small>}
+          {setup.event.teamMode === 'squads' && <small className="muted">Each squad is a team: the squad decides the team.</small>}
         </label>
         <label className="field"><span>Registration ID</span><input className="text" value={form.registrationRef} onChange={(e) => set('registrationRef', e.target.value)} /></label>
         <label className="field"><span>Email (organizers only)</span><input className="text" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} /></label>

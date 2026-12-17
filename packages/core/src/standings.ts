@@ -136,6 +136,8 @@ export interface SquadFile {
   generatedAt: string;
   squadId: string;
   squadNumber: number;
+  /** When each squad is a team. */
+  teamName?: string | null;
   shooters: SquadShooterCard[];
 }
 
@@ -289,7 +291,7 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
           };
         }),
       }));
-    squads.set(squad.id, { version: 1, eventId: event.id, branding, generatedAt, squadId: squad.id, squadNumber: squad.number, shooters });
+    squads.set(squad.id, { version: 1, eventId: event.id, branding, generatedAt, squadId: squad.id, squadNumber: squad.number, teamName: squad.teamName ?? null, shooters });
   }
 
   return { standings, squads };

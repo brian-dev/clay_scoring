@@ -1,5 +1,6 @@
 import type { Branding, GameType, RoundLayout } from '@slayin/core';
 import type { Lifecycle, LifecycleApi } from '../lib/lifecycle.ts';
+import type { TeamMode } from './teamNames.ts';
 import type { ImportRow } from './registration.ts';
 
 /** Organizer-side operations. Implemented for Supabase and for demo mode. */
@@ -33,6 +34,8 @@ export interface EventSettings extends EventSummary {
   squadSize: number;
   /** When squad cards were last printed (null = never); squads changed since need reprinting. */
   cardsPrintedAt: string | null;
+  /** How teams work: each squad is a team, teams separate from squads, or no team scoring. */
+  teamMode: TeamMode;
 }
 
 export interface AdminStation {
@@ -95,6 +98,9 @@ export interface AdminSquad {
   changedAt: string | null;
   /** Someone in it has been scored: it can't be deleted. */
   hasScores: boolean;
+  /** When each squad is a team: the squad's team. */
+  teamId: string | null;
+  teamName: string | null;
 }
 
 export interface EventSetup {
@@ -126,10 +132,17 @@ export interface StationInput {
 }
 
 export type ImportResult =
-  | { ok: true; shooters: number; skipped: number; teamsCreated: number; squadsCreated: number }
+  | { ok: true; shooters: number; skipped: number; teamsCreated: number; squadsCreated: number; oversized: OversizedSquad[] }
   | { ok: false; errors: { row: number; message: string }[] };
 
 /** A shooter as entered on the Shooters tab. Team is a name: a new one is created. */
+/** A squad over the squad size after an import (flagged for correction, not blocked). */
+export interface OversizedSquad {
+  number: number;
+  team: string | null;
+  count: number;
+}
+
 export interface ShooterInput {
   firstName: string;
   lastName: string;
@@ -214,6 +227,10 @@ export interface AdminApi {
   deleteSquad(squadId: string): Promise<number>;
   applySquadPlan(eventId: string, plan: SquadPlacement[]): Promise<{ placed: number; squadsCreated: number }>;
   markCardsPrinted(eventId: string): Promise<void>;
+  /** How teams work; refused once anyone in the event has a score. */
+  setTeamMode(eventId: string, mode: TeamMode): Promise<void>;
+  /** Each squad is a team: renames a squad's team. */
+  renameSquadTeam(squadId: string, name: string): Promise<void>;
   /** Removes the practice squad, its two practice shooters and any practice taps. Real squads are untouched. */
   removePracticeSquad(eventId: string): Promise<void>;
 }

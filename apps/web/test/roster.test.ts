@@ -9,7 +9,7 @@ const person = (first: string, team: string | null, extra: Partial<AdminMember> 
 });
 const squad = (number: number, members: AdminMember[], extra: Partial<AdminSquad> = {}): AdminSquad => ({
   id: `q${number}`, number, isPractice: false, qrToken: `t${number}`, startStationNumber: null,
-  members: members.map((m, i) => ({ ...m, shootOrder: i + 1 })), changedAt: null, hasScores: false, ...extra,
+  members: members.map((m, i) => ({ ...m, shootOrder: i + 1 })), changedAt: null, hasScores: false, teamId: null, teamName: null, ...extra,
 });
 const setup = (squads: AdminSquad[], unsquadded: AdminMember[], size = 4, cardsPrintedAt: string | null = null): EventSetup =>
   ({ event: { squadSize: size, cardsPrintedAt }, squads, unsquadded, divisions: [], teams: [], stations: [], games: [], courseId: '', shooterCount: 0 }) as unknown as EventSetup;

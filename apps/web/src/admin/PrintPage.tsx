@@ -2,7 +2,7 @@ import { displayName } from '@slayin/core';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { needsReprint } from './roster.ts';
+import { needsReprint, overSize } from './roster.ts';
 import { BrandTitle } from '../components/Brand.tsx';
 import { useBranding } from '../lib/branding.ts';
 import { getAdminApi } from '../lib/env.ts';
@@ -37,6 +37,7 @@ function SquadCard({ squad, setup, origin }: { squad: AdminSquad; setup: EventSe
           <div>
             <div className="lab clay">Squad</div>
             <div className="disp big">{squad.number}</div>
+            {setup.event.teamMode === 'squads' && squad.teamName && !squad.isPractice && <div className="pteam">{squad.teamName}</div>}
           </div>
           {squad.startStationNumber !== null && (
             <div className="start">
@@ -124,6 +125,11 @@ export function PrintPage() {
         </span>
       </div>
       {error && <div className="error">{error}</div>}
+      {setup && kind === 'squads' && overSize(setup).length > 0 && (
+        <div className="note print-warn">
+          {overSize(setup).map((q) => `Squad ${q.number}`).join(', ')} {overSize(setup).length === 1 ? 'is' : 'are'} over the squad size of {setup.event.squadSize}. You can print anyway, or fix it on the Squads tab first.
+        </div>
+      )}
       {setup && kind === 'squads' && <div className="pgrid">{squads.map((q) => <SquadCard key={q.id} squad={q} setup={setup} origin={origin} />)}</div>}
       {setup && kind === 'stations' && setup.stations.map((s) => <StationSign key={s.id} station={s} setup={setup} origin={origin} />)}
     </div>
