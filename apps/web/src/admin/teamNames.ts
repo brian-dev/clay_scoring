@@ -12,10 +12,11 @@ export const SQUAD_TEAM_NAMES = [
   'Smoke & Dust', 'Station Hoppers', 'Pattern Seekers', 'Fifty Straight Hopefuls', 'Clay Pigeon Club', 'The Pull Crew',
 ] as const;
 
-/** The first listed name no team uses yet (ignoring case); "Squad N" once the list runs out. */
-export function nextSquadTeamName(taken: Iterable<string>, squadNumber: number): string {
+/** A random listed name no team uses yet (ignoring case); "Squad N" once the list runs out. */
+export function nextSquadTeamName(taken: Iterable<string>, squadNumber: number, random: () => number = Math.random): string {
   const used = new Set([...taken].map((n) => n.toLowerCase()));
-  return SQUAD_TEAM_NAMES.find((n) => !used.has(n.toLowerCase())) ?? `Squad ${squadNumber}`;
+  const free = SQUAD_TEAM_NAMES.filter((n) => !used.has(n.toLowerCase()));
+  return free.length ? free[Math.floor(random() * free.length)]! : `Squad ${squadNumber}`;
 }
 
 export type TeamMode = 'squads' | 'separate' | 'none';

@@ -18,8 +18,17 @@ describe('generated team names', () => {
   });
 
   it('picks the first unused name, then falls back to the squad number', () => {
-    expect(nextSquadTeamName([], 4)).toBe('The Clay Crushers');
-    expect(nextSquadTeamName(['the clay crushers', 'Karnes Ag'], 4)).toBe('Orange Crush');
+    expect(nextSquadTeamName([], 4, () => 0)).toBe('The Clay Crushers');
+    expect(nextSquadTeamName(['the clay crushers', 'Karnes Ag'], 4, () => 0)).toBe('Orange Crush');
+    expect(nextSquadTeamName([], 4, () => 0.999)).toBe('The Pull Crew');
+    // Random, never a name that's taken, and every name can come up.
+    const seen = new Set<string>();
+    for (let i = 0; i < 2000; i++) {
+      const n = nextSquadTeamName(['Orange Crush'], 4);
+      expect(n).not.toBe('Orange Crush');
+      seen.add(n);
+    }
+    expect(seen.size).toBe(SQUAD_TEAM_NAMES.length - 1);
     expect(nextSquadTeamName(SQUAD_TEAM_NAMES, 31)).toBe('Squad 31');
     expect(squadLabel(3, 'Orange Crush')).toBe('Orange Crush · Squad 3');
     expect(squadLabel(3, null)).toBe('Squad 3');

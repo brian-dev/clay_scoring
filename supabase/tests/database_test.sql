@@ -433,7 +433,7 @@ select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
 set role authenticated;
 do $$
 declare
-  v uuid; res jsonb; sq7 uuid; sqa uuid; n int; mover uuid;
+  v uuid; res jsonb; sq7 uuid; sqa uuid; n int; mover uuid; gen_name text;
   team_of text;
 begin
   v := public.create_event('Team Shoot', 'teams1', '7171', '8282', 'Organizer');
@@ -464,7 +464,7 @@ begin
   perform tests.assert((select number from public.squads q join public.teams t on t.id = q.team_id where t.name = 'First Bank' and q.event_id = v) = 5,
     'a team keeps the squad number it registered with');
   sq7 := (select id from public.squads where event_id = v and number = 7);
-  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.id = sq7) = 'The Clay Crushers',
+  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.id = sq7) not like 'Squad %',
     'a squad with no team name gets a generated name');
   perform tests.assert((select team_id from public.shooters where first_name = 'Ivy' and event_id = v) = (select team_id from public.squads where id = sq7),
     'shooters are on their squad''s team');
@@ -478,8 +478,10 @@ begin
   perform tests.assert((select team_id from public.shooters where id = mover) = (select team_id from public.squads where id = sq7), 'editing a shooter can''t pull them off their squad''s team');
 
   n := public.add_squad(v, null);
-  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.event_id = v and q.number = n) = 'Orange Crush',
-    'each new squad gets the next unused name');
+  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.event_id = v and q.number = n) not like 'Squad %',
+    'each new squad gets a generated name');
+  perform tests.assert((select count(distinct t.name) = count(*) from public.squads q join public.teams t on t.id = q.team_id where q.event_id = v), 'generated names are never reused in an event');
+  gen_name := (select t.name from public.squads q join public.teams t on t.id = q.team_id where q.event_id = v and q.number = n);
   perform public.rename_squad_team(sq7, '  Fast  Breakers ');
   perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.id = sq7) = 'Fast Breakers', 'a squad''s team can be renamed');
   perform tests.expect_error(format($f$select public.rename_squad_team(%L, 'first bank')$f$, sq7), 'Another team is already called');
@@ -487,12 +489,12 @@ begin
   -- Deleting a squad takes its generated team with it; its shooters lose the team.
   perform public.place_shooter((select id from public.shooters where first_name = 'Jo' and event_id = v), (select id from public.squads where event_id = v and number = n), null);
   perform public.delete_squad((select id from public.squads where event_id = v and number = n));
-  perform tests.assert(not exists (select 1 from public.teams where event_id = v and name = 'Orange Crush'), 'a deleted squad''s generated team is removed');
+  perform tests.assert(not exists (select 1 from public.teams where event_id = v and name = gen_name), 'a deleted squad''s generated team is removed');
   perform tests.assert((select team_id is null from public.shooters where first_name = 'Jo' and event_id = v), 'and its shooters are back to no team');
 
   -- Auto-squad plans create squads with generated teams.
   res := public.apply_squad_plan(v, jsonb_build_array(jsonb_build_object('shooter_id', (select id from public.shooters where first_name = 'Jo' and event_id = v), 'squad_number', 12)));
-  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.event_id = v and q.number = 12) = 'The Clay Crushers', 'auto-squad squads get generated teams (names freed by a rename are reused)');
+  perform tests.assert((select t.name from public.squads q join public.teams t on t.id = q.team_id where q.event_id = v and q.number = 12) not like 'Squad %', 'auto-squad squads get generated teams');
 
   -- Switching modes before scoring: separate keeps the teams; back to squads names each squad after its main team.
   perform public.set_team_mode(v, 'separate');

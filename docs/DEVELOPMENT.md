@@ -172,6 +172,6 @@ Decided by Brian, Dec 17, 2026. Migration `20261217000000_roster.sql`; screens `
 | `none` (practices always) | Individual only | No Teams tab on the board, no team awards on the TV. |
 
 - Import in `squads` mode: the Team column decides the squad (same name, case-insensitive = same squad). One squad number with two team names is an error. A team bigger than the squad size still imports and is returned in `oversized`; the Squads tab shows "Needs correcting" and printed cards warn.
-- Squads with no team name get a name from `squad_team_names()` (30 family-friendly clay names; the list in `apps/web/src/admin/teamNames.ts` must match, a unit test checks). After the list runs out: "Squad N".
+- Squads with no team name get a random unused name from `squad_team_names()` (30 family-friendly clay names; the list in `apps/web/src/admin/teamNames.ts` must match, a unit test checks). After the list runs out: "Squad N".
 - `set_team_mode` switching to `squads` names each squad after the team most of its shooters are on; `rename_squad_team` renames (40 chars, unique). Renaming marks the card for reprint.
 - Deleting a squad deletes its team when nothing else uses it.
