@@ -146,3 +146,17 @@ Events and practices share one design (a practice is an event with `kind = 'prac
 - Who: whoever can edit the event (`is_admin`): its organizers; for practices, any coach or board member.
 - The demo keeps its one event: "Delete forever" is refused there; everything else works in the browser.
 
+## Shooters and squads after the import
+
+Decided by Brian, Dec 17, 2026. Migration `20261217000000_roster.sql`; screens `admin/ShootersPanel.tsx` (new **Shooters** tab) and `admin/SquadsPanel.tsx`; rules and auto-squad in `admin/roster.ts` (unit-tested).
+
+- **Shooters tab**: search; filters (everyone, not in a squad, not checked in, withdrawn); add a shooter (name, under-18, division, team (new teams are created), squad, registration ID, email, phone); edit; check-in box per shooter; Withdraw / Reinstate; Delete. Contact details are fetched only when editing (`shooter_contact`).
+- **Rule: once any score is recorded for a shooter, they can't move to another squad (or out of one)** (`place_shooter`). They can't be deleted either, only **withdrawn** (`delete_shooter` refuses).
+- **Withdrawn** (`shooters.withdrawn_at`): stays on every board at the bottom as **WD** with their scores, rank 0; no awards, no team score, no Lewis Class; not counted for "final". Left off the scorer's squad card (`squad_by_token`), station confirmation (`confirm_station`), printed squad cards and the TV top 10; new scores for them are refused (trigger).
+- **Squads tab**: squad size per event (`events.squad_size`, default 4; over-size squads are flagged, not blocked); + Add a squad (next number); Renumber; Delete (refused once anything in it has scores; its shooters become unsquadded); ↑/↓ shooting order (`set_squad_order`); Move… to another squad or out; + Add a shooter from the unsquadded list.
+- **Auto-squad** (`planAutoSquad`): teams are cut into chunks of at most the squad size, biggest first, each into the first squad with room for the whole chunk (open squads nobody has been scored in, then new squads); shooters with no team fill what's left. Shown as a confirm, saved with `apply_squad_plan`.
+- **Check-in**: `shooters.checked_in_at` (`set_checked_in`).
+- **Reprint reminders**: `squads.changed_at` moves when a card would print differently (members, order, number, a member's name/division/team/under-18/withdrawn); `events.cards_printed_at` is set after printing squad cards (`afterprint` → `mark_cards_printed`). The Squads tab lists changed squads with **Print changed cards** (`/print/squads?changed=1`).
+- **Re-import** adds only new shooters: a row is skipped when its registration ID matches, or (with no ID) its first and last name match (case and extra spaces ignored). The import message reports how many were skipped.
+- Demo mode follows the same rules; "has scores" comes from the demo scoring store in the browser.
+
