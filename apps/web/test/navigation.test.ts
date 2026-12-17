@@ -5,7 +5,7 @@ import { okDuration } from '../src/lib/toast.tsx';
 describe('menu', () => {
   it('links the leaderboard and TV of the event being viewed', () => {
     const links = menuSections('/e/slayin-2027', true).flatMap((s) => s.items.map((i) => i.to));
-    expect(links).toEqual(['/e/slayin-2027/board', '/e/slayin-2027/tv', '/score', '/referee', '/admin', '/coach']);
+    expect(links).toEqual(['/e/slayin-2027/board', '/e/slayin-2027/tv', '/score', '/score/side', '/referee', '/admin', '/coach']);
   });
   it('offers "Find an event" when no event is known', () => {
     const follow = menuSections('', false)[0]!.items;
@@ -18,6 +18,8 @@ describe('menu', () => {
     expect(here('/coach/p/123')).toEqual(['Team practices']);
     expect(here('/e/x/me/tok')).toEqual(['Leaderboard']);
     expect(here('/tv')).toEqual(['Clubhouse TV']);
+    expect(here('/score')).toEqual(['Score a station']);
+    expect(here('/score/side')).toEqual(['Run a side game']);
   });
 });
 

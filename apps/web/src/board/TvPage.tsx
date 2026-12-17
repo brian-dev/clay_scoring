@@ -1,4 +1,4 @@
-import { normalizeBranding, type StandingsFile } from '@slayin/core';
+import { formatSideScore, normalizeBranding, type StandingsFile } from '@slayin/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BrandTitle } from '../components/Brand.tsx';
@@ -81,6 +81,16 @@ export function TvPage() {
   const scenic = branding?.theme === 'frontier';
   const sponsors = branding?.sponsors ?? [];
 
+  // Side-game leaders: best try, farthest break, or most rounds won.
+  const sideLeaders = (data?.sideGames ?? []).slice(0, 4).flatMap((g) => {
+    if (g.kind === 'elimination') {
+      const w = g.wins[0];
+      return w && w.won > 0 ? [{ id: g.id, game: g.name, leader: w.name, score: `${w.won} won` }] : [];
+    }
+    const r = g.rows[0];
+    return r ? [{ id: g.id, game: g.name, leader: g.rows.filter((x) => x.rank === 1).map((x) => x.name).join(' / '), score: formatSideScore(g, r.best) }] : [];
+  });
+
   return (
     <div className="tv">
       <header className={`tv-head${scenic ? '' : ' plain'}`}>
@@ -155,6 +165,14 @@ export function TvPage() {
                 </div>
               ))}
             </div>
+            {sideLeaders.length > 0 && <h4 style={{ marginTop: 12 }}>Side games</h4>}
+            {sideLeaders.map((s) => (
+              <div className="tm side" key={s.id}>
+                <span className="lab">{s.game}</span>
+                <span>{s.leader}</span>
+                <span className="s">{s.score}</span>
+              </div>
+            ))}
           </section>
         </div>
       )}

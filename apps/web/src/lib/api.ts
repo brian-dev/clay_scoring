@@ -1,5 +1,6 @@
 import type { Branding } from '@slayin/core';
 import type { Transport } from './sync.ts';
+import type { SideGamesApi } from '../side/sideApi.ts';
 import type { Presentation, RosterShooter, StationInfo, TurnOrder } from '../scorer/stationScoring.ts';
 
 /** What the scoring screens need from the backend. Implemented for Supabase and for demo mode. */
@@ -61,6 +62,8 @@ export interface ScoringApi {
   listDisputes(eventId: string): Promise<DisputeView[]>;
   stationScores(shooterId: string, stationId: string): Promise<TargetScore[]>;
   resolveDispute(disputeId: string, resolution: 'upheld' | 'changed', reason: string): Promise<void>;
+  /** Side games, run under the volunteer's session (Supabase mode). */
+  sideGames(): SideGamesApi;
 }
 
 /** Raised for problems the volunteer can fix (wrong PIN, unknown code). */

@@ -4,7 +4,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { LifecycleBanner, LifecycleCard, useLifecycleActions, type LifecycleItem } from '../components/Lifecycle.tsx';
 import { lifecycleState } from '../lib/lifecycle.ts';
 import { errText } from '../admin/AdminApp.tsx';
-import { getPracticeApi } from '../lib/env.ts';
+import { getPracticeApi, getStaffSideApi } from '../lib/env.ts';
+import { SideGamesPanel } from '../side/SideGamesPanel.tsx';
+import { PracticeSideStats } from '../side/PracticeSideStats.tsx';
 import { useNotify } from '../lib/toast.tsx';
 import { roundTally, type PracticeDetail, type PracticeRound, type RosterMember } from './practiceApi.ts';
 import { groupProgress } from './practiceLabels.ts';
@@ -77,6 +79,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [late, setLate] = useState<Set<string>>(new Set());
+  const [sideTick, setSideTick] = useState(0);
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -235,6 +238,8 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
         ))}
       </div>
       </fieldset>
+      <SideGamesPanel api={getStaffSideApi()} eventId={detail.id} readOnly={closed} onChange={() => setSideTick((n) => n + 1)} />
+      <PracticeSideStats api={getStaffSideApi()} practiceId={detail.id} refreshKey={sideTick} />
       <LifecycleCard kind="practice" item={item} actions={actions} />
     </div>
   );

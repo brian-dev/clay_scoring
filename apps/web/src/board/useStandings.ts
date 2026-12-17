@@ -1,3 +1,5 @@
+import { buildSideGames } from '@slayin/core';
+import { demoSideBoard } from '../side/demoSideApi.ts';
 import type { SquadFile, StandingsFile } from '@slayin/core';
 import { useEffect, useRef, useState } from 'react';
 import { isDemo, standingsUrl } from '../lib/env.ts';
@@ -85,7 +87,12 @@ export function demoSpeed(): number {
   return Number.isFinite(v) && v > 0 ? Math.min(v, 200) : 1;
 }
 
-const demoBoard = () => demoStandings(Date.now(), demoSpeed()).standings;
+const demoBoard = () => {
+  const standings = demoStandings(Date.now(), demoSpeed()).standings;
+  // The demo event's side games, from this browser.
+  const side = buildSideGames(demoSideBoard('demo-event'));
+  return side.length ? { ...standings, sideGames: side } : standings;
+};
 
 export function useStandings(intervalMs = 30_000) {
   const { eventId } = useEventScope();

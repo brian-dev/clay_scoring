@@ -1,4 +1,5 @@
 import { normalizeBranding, type Branding } from './branding.ts';
+import type { SideGameBoard } from './sideGames.ts';
 import { displayName } from './names.ts';
 import { lewisClasses, rankEntries, type RankInput, type Ranked } from './rankings.ts';
 import { courseTargetCount, effectiveScores, shooterTotals, type ShooterTotal } from './scoring.ts';
@@ -109,6 +110,8 @@ export interface StandingsFile {
   games?: GameBoard[] | null;
   /** Scores two devices disagree on; shown to staff, not on public boards. */
   conflictCount: number;
+  /** Side games (flurry, long bird, knockout...): separate from every ranking above. */
+  sideGames?: SideGameBoard[];
 }
 
 export interface SquadShooterCard {
