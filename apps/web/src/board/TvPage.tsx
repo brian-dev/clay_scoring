@@ -1,4 +1,4 @@
-import { formatSideScore, normalizeBranding, type StandingsFile } from '@slayin/core';
+import { normalizeBranding, type StandingsFile } from '@slayin/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BrandTitle } from '../components/Brand.tsx';
@@ -8,6 +8,7 @@ import { diffStandings, type Mover, type RowChange } from './movement.ts';
 import { AnimatedNumber, ClayBurst, TvSky, useFlip } from './tvMotion.tsx';
 import { useStandings } from './useStandings.ts';
 import { useEventScope } from './eventScope.tsx';
+import { keepSlide, tvSlides, TV_SLIDE_SECONDS, type TvSlide } from './tvSlides.ts';
 
 // The demo changes every few seconds, so its effects fade sooner and don't pile up.
 const HIGHLIGHT_MS = isDemo ? 2_600 : 8_000;
@@ -67,9 +68,29 @@ export function TvPage() {
 
   const top = useMemo(() => data?.overall.filter((r) => !r.withdrawn).slice(0, 10) ?? [], [data]);
   const listRef = useRef<HTMLElement>(null);
-  const teamRef = useRef<HTMLDivElement>(null);
   useFlip(listRef, top.map((r) => r.shooterId).join());
-  useFlip(teamRef, data?.teams.slice(0, 3).map((t) => t.teamId).join());
+
+  // Right side: a carousel of panels (division leaders, games, teams, Lewis Class, side games),
+  // each sized to fit the screen. ?tvSeconds=N changes how long each one stays up.
+  const seconds = Math.max(3, Number(params.get('tvSeconds')) || TV_SLIDE_SECONDS);
+  const slides = useMemo(() => tvSlides(data), [data]);
+  const [slideKey, setSlideKey] = useState<string | null>(null);
+  const idx = keepSlide(slides, slideKey);
+  const slide = slides[idx];
+  // The timer restarts only when the panel changes, not on every data refresh.
+  const slidesRef = useRef(slides);
+  slidesRef.current = slides;
+  const shownKey = slide?.key ?? null;
+  const many = slides.length > 1;
+  useEffect(() => {
+    if (!many) return;
+    const t = setTimeout(() => {
+      const list = slidesRef.current;
+      const at = keepSlide(list, shownKey);
+      setSlideKey(list[(at + 1) % list.length]!.key);
+    }, seconds * 1000);
+    return () => clearTimeout(t);
+  }, [shownKey, many, seconds]);
 
   const tickerItems = ticker.length
     ? ticker.map((m) => ({ key: `${m.kind}-${m.shooterId}-${m.text}`, text: m.text, kind: m.kind }))
@@ -80,16 +101,6 @@ export function TvPage() {
       ];
   const scenic = branding?.theme === 'frontier';
   const sponsors = branding?.sponsors ?? [];
-
-  // Side-game leaders: best try, farthest break, or most rounds won.
-  const sideLeaders = (data?.sideGames ?? []).slice(0, 4).flatMap((g) => {
-    if (g.kind === 'elimination') {
-      const w = g.wins[0];
-      return w && w.won > 0 ? [{ id: g.id, game: g.name, leader: w.name, score: `${w.won} won` }] : [];
-    }
-    const r = g.rows[0];
-    return r ? [{ id: g.id, game: g.name, leader: g.rows.filter((x) => x.rank === 1).map((x) => x.name).join(' / '), score: formatSideScore(g, r.best) }] : [];
-  });
 
   return (
     <div className="tv">
@@ -139,40 +150,27 @@ export function TvPage() {
               );
             })}
           </section>
-          <section>
-            <h4>Division leaders</h4>
-            <div className="dcards">
-              {data.divisions.map((d) => (
-                <div className={`dc${flashDivs.has(d.id) ? ' flash' : ''}`} key={d.id}>
-                  <div className="k">{d.name}</div>
-                  {d.rows.slice(0, 2).map((r, i) => (
-                    <div className={`rw${i ? ' second' : ''}`} key={r.shooterId}>
-                      {i === 0 ? <b>{r.name}</b> : <span>{r.name}</span>}
-                      <AnimatedNumber value={r.total} className="disp" />
-                    </div>
-                  ))}
-                  {d.rows.length === 0 && <div className="rw second"><span>—</span></div>}
+          <section className="tv-carousel" aria-roledescription="carousel" aria-label="More results">
+            {slide && (
+              <>
+                <h4>
+                  {slide.title}
+                  {slide.page && <span className="pg"> · {slide.page}</span>}
+                </h4>
+                <div className="tv-slide" key={slide.key} aria-live="off">
+                  <SlideBody slide={slide} flashDivs={flashDivs} />
                 </div>
-              ))}
-            </div>
-            {data.teams.length > 0 && <h4 style={{ marginTop: 12 }}>Team awards</h4>}
-            <div ref={teamRef}>
-              {data.teams.slice(0, 3).map((t, i) => (
-                <div className={`tm${i === 0 ? ' first' : ''}`} key={t.teamId} data-flip-key={t.teamId}>
-                  <span className="rk">{t.rank}</span>
-                  <span>{t.name}</span>
-                  <AnimatedNumber value={t.total} className="s" />
-                </div>
-              ))}
-            </div>
-            {sideLeaders.length > 0 && <h4 style={{ marginTop: 12 }}>Side games</h4>}
-            {sideLeaders.map((s) => (
-              <div className="tm side" key={s.id}>
-                <span className="lab">{s.game}</span>
-                <span>{s.leader}</span>
-                <span className="s">{s.score}</span>
-              </div>
-            ))}
+                {slides.length > 1 && (
+                  <div className="tv-dots" aria-label={`Panel ${idx + 1} of ${slides.length}`}>
+                    {slides.map((s2, i) => (
+                      <span key={s2.key} className={i === idx ? 'on' : ''} title={s2.title}>
+                        {i === idx && <i style={{ animationDuration: `${seconds}s` }} />}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
           </section>
         </div>
       )}
@@ -201,5 +199,39 @@ export function TvPage() {
         </footer>
       )}
     </div>
+  );
+}
+
+function SlideBody({ slide, flashDivs }: { slide: TvSlide; flashDivs: Set<string> }) {
+  if (slide.kind === 'divisions') {
+    return (
+      <div className="dcards">
+        {slide.divisions.map((d) => (
+          <div className={`dc${flashDivs.has(d.id) ? ' flash' : ''}`} key={d.id}>
+            <div className="k">{d.name}</div>
+            {d.rows.filter((r) => !r.withdrawn).slice(0, 3).map((r, i) => (
+              <div className={`rw${i ? ' second' : ''}`} key={r.shooterId}>
+                {i === 0 ? <b>{r.name}</b> : <span>{r.name}</span>}
+                <AnimatedNumber value={r.total} className="disp" />
+              </div>
+            ))}
+            {d.rows.length === 0 && <div className="rw second"><span>—</span></div>}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <>
+      {slide.rows.length === 0 && <p className="tv-empty">{slide.empty}</p>}
+      {slide.rows.map((r, i) => (
+        <div className={`tm${i === 0 ? ' first' : ''}`} key={r.key}>
+          <span className="rk">{r.rank}</span>
+          <span className="nm">{r.name}{r.sub && <small>{r.sub}</small>}</span>
+          <span className="s">{r.score}</span>
+        </div>
+      ))}
+      {slide.note && <p className="tv-note">{slide.note}</p>}
+    </>
   );
 }

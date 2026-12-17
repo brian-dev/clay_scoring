@@ -66,7 +66,7 @@
 .tv-head .ttl .lab { color: var(--clay-text); font-size: 0.8em; margin-left: 0.4em; }
 .tv-head .meta { position: relative; text-align: right; font-size: 0.75em; line-height: 1.6; }
 .tv-msg { padding: 1em 1.2em; color: var(--band-muted); }
-.tv-body { flex: 1; display: grid; grid-template-columns: 1.08fr 1fr; gap: 1.2em; padding: 0.9em 1.2em 1.2em; }
+.tv-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.08fr 1fr; gap: 1.2em; padding: 0.9em 1.2em 1.2em; }
 .tv h4 { margin: 0 0 0.4em; font-family: var(--f-label); font-weight: 700; font-size: 0.75em; letter-spacing: 0.16em; text-transform: uppercase; color: var(--wheat); }
 .tvr { display: grid; grid-template-columns: 2em 1fr 6em 4em 2.6em; gap: 0.4em; align-items: center; padding: 0.32em 0.4em; border-bottom: 1px solid rgba(255,255,255,0.1); }
 .tvr .rk, .tm .rk { font-family: var(--f-display); color: var(--band-muted); width: auto; height: auto; line-height: inherit; text-align: left; }
@@ -85,9 +85,22 @@
 .tm .s { font-family: var(--f-display); text-align: right; font-size: 1.1em; }
 .tm.first { background: rgba(212,88,28,0.22); }
 .tm.first .rk, .tm.first .s { color: #f6a06c; }
-.tm.side { grid-template-columns: minmax(5em, auto) 1fr auto; }
-.tm.side .lab { font-size: 0.7em; color: var(--band-muted); }
-.tm.side .s { white-space: nowrap; }
+/* Right-hand carousel: one panel at a time, sized to fit (no scrolling on a TV). */
+.tv-carousel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.tv-carousel h4 .pg { color: var(--band-muted); }
+.tv-slide { flex: 1; min-height: 0; overflow: hidden; animation: slideIn 0.6s ease-out both; }
+.tv-carousel .tm { grid-template-columns: 2.4em 1fr auto; padding: 0.38em 0.4em; }
+.tv-carousel .tm .s { white-space: nowrap; font-size: 1.2em; }
+.tv-carousel .tm .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-carousel .tm .nm small { margin-left: 0.6em; font-size: 0.68em; color: var(--band-muted); }
+.tv-carousel .dc .rw { font-size: 0.95em; }
+.tv-empty, .tv-note { color: var(--band-muted); font-size: 0.8em; margin: 0.6em 0.4em 0; }
+.tv-dots { display: flex; gap: 0.35em; justify-content: center; padding-top: 0.6em; }
+.tv-dots span { position: relative; width: 1.6em; height: 0.28em; border-radius: 2px; background: rgba(255,255,255,0.2); overflow: hidden; }
+.tv-dots span.on { background: rgba(255,255,255,0.3); }
+.tv-dots span i { position: absolute; inset: 0; background: var(--wheat); transform-origin: left; animation: dotFill linear both; }
+@keyframes slideIn { from { opacity: 0; transform: translateX(1.2em); } to { opacity: 1; transform: none; } }
+@keyframes dotFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .tv-spons { background: var(--wheat); color: var(--wheat-ink); display: flex; align-items: center; gap: 0.8em; padding: 0.55em 1.2em; flex-wrap: wrap; }
 .tv-spons .lab { font-size: 0.75em; }
 .tv-spons .slot { font-family: var(--f-mono); font-weight: 600; font-size: 0.65em; letter-spacing: 0.06em; text-transform: uppercase; border: 1.5px dashed rgba(58,42,5,0.5); border-radius: 4px; padding: 0.25em 0.8em; }

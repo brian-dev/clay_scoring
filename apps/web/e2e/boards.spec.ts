@@ -25,6 +25,20 @@ test('clubhouse TV view renders all panels', async ({ page }) => {
   await expect(page.locator('.tv-spons')).toContainText('Thank you to our sponsors');
 });
 
+test('TV rotates the right-hand panels so nothing needs scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/tv?tvSeconds=3');
+  const panel = page.locator('.tv-carousel');
+  await expect(panel.locator('h4')).toHaveText('Division leaders');
+  await expect(page.locator('.tv-dots span')).toHaveCount(2); // divisions, team awards
+  await expect(panel.locator('h4')).toHaveText('Team awards', { timeout: 6_000 });
+  await expect(panel.locator('.tm').first()).toBeVisible();
+  await expect(panel.locator('h4')).toHaveText('Division leaders', { timeout: 6_000 });
+  // The whole TV fits the screen: no scrolling.
+  const fits = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1);
+  expect(fits).toBe(true);
+});
+
 test('TV board animates movement: arrows, ticker and score count-up', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/tv?demoInterval=1000&demoSpeed=30');

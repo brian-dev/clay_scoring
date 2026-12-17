@@ -186,3 +186,7 @@ Optional games beside an event or practice: flurry, long bird, knockout, chips a
 - **Practice stats**: `side_game_member_stats()` returns elimination rounds won/played per club member per practice (coaches/board: everyone; parents: their own). Shown on the coach's practice page ("This practice" / "Season").
 - **App**: `src/side/` (API, Supabase and demo implementations, `SideGamesPanel`). Organizer console tab "Side games", coach practice page, volunteers at `/score/side`, board tab "Side games", TV "Side games" leaders. Core ranking: `packages/core/src/sideGames.ts` (`buildSideGames`).
 - **Tests**: `supabase/tests/side_games_test.sql`, `packages/core/test/sideGames.test.ts`, `apps/web/test/sideGames.test.ts`, `apps/web/e2e/side-games.spec.ts`.
+
+## Clubhouse TV carousel (Dec 17, 2026)
+
+The TV keeps **High Overall · Top 10** fixed on the left. The right side rotates one panel at a time every 12 seconds (`TV_SLIDE_SECONDS`; `?tvSeconds=N` to change it), so nothing needs scrolling: division leaders (6 per page, top 3 each), results per game (multi-game events), team awards (8 per page), Lewis Class groups, and each side game. Dots at the bottom show the position and a progress bar. Refreshes keep the current panel; the timer restarts only when the panel changes. Panels are planned in `apps/web/src/board/tvSlides.ts` (unit-tested).
