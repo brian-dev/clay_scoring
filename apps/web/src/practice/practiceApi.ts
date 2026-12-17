@@ -1,6 +1,7 @@
 import type { Branding, GameType, RoundLayout, TargetMeta } from '@slayin/core';
 import type { MissTag, Result } from '../lib/outbox.ts';
 import type { Transport } from '../lib/sync.ts';
+import type { Lifecycle, LifecycleApi } from '../lib/lifecycle.ts';
 import type { Presentation, RosterShooter, TurnOrder } from '../scorer/stationScoring.ts';
 
 /** Team practices: roster, practices, rounds and coach access. Implemented for Supabase and demo mode. */
@@ -25,7 +26,7 @@ export interface RosterMember {
 
 export type MemberInput = Omit<RosterMember, 'id' | 'guardians'> & { id?: string };
 
-export interface PracticeSummary {
+export interface PracticeSummary extends Lifecycle {
   id: string;
   date: string;
   name: string;
@@ -67,8 +68,10 @@ export interface RoundEntry {
 /** Latest score per target, from the server: `${shooterId}|${stationId}|${targetNo}`. */
 export type ScoreMap = Map<string, { result: Result; tag: MissTag | null; recordId: string }>;
 
-export interface PracticeDetail {
+export interface PracticeDetail extends Lifecycle {
   id: string;
+  /** Locked: scores can't change (archiving locks a practice). */
+  locked: boolean;
   date: string;
   name: string;
   venue: string | null;
@@ -95,7 +98,12 @@ export interface PracticeApi {
   listInvites(): Promise<{ email: string; role: ClubRole }[]>;
   setInvite(email: string, role: ClubRole, on: boolean): Promise<void>;
 
+  /** Every practice, including archived ones and those in Trash. */
   listPractices(): Promise<PracticeSummary[]>;
+  /** Archive, Trash, restore and delete forever. */
+  readonly lifecycle: LifecycleApi;
+  /** Reopens a locked practice so scores can change again. */
+  unlock(practiceId: string): Promise<void>;
   createPractice(input: { date: string; name: string; venue: string; memberIds: string[]; groupSize: number }): Promise<string>;
   loadPractice(id: string): Promise<PracticeDetail>;
   addShooters(practiceId: string, memberIds: string[], groupSize: number): Promise<number>;

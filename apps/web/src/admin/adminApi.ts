@@ -1,4 +1,5 @@
 import type { Branding, GameType, RoundLayout } from '@slayin/core';
+import type { Lifecycle, LifecycleApi } from '../lib/lifecycle.ts';
 import type { ImportRow } from './registration.ts';
 
 /** Organizer-side operations. Implemented for Supabase and for demo mode. */
@@ -9,7 +10,7 @@ export type AdultNameFormat = 'full' | 'initial-last';
 export type TurnOrder = 'one-at-a-time' | 'alternating-pairs';
 export type PresentationKind = 'single' | 'report_pair' | 'true_pair' | 'following_pair';
 
-export interface EventSummary {
+export interface EventSummary extends Lifecycle {
   id: string;
   name: string;
   eventDate: string | null;
@@ -123,7 +124,10 @@ export interface AdminApi {
   signUp(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
 
+  /** Every event you organize, including archived ones and those in Trash. */
   listEvents(): Promise<EventSummary[]>;
+  /** Archive, Trash, restore and delete forever. */
+  readonly lifecycle: LifecycleApi;
   createEvent(input: { name: string; joinCode: string; scorerPin: string; refereePin: string; displayName: string }): Promise<string>;
   loadSetup(eventId: string): Promise<EventSetup>;
   updateEvent(eventId: string, patch: Partial<Omit<EventSettings, 'id' | 'joinCode'>>): Promise<void>;

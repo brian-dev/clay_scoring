@@ -60,6 +60,14 @@ export function RoundScoring({ practiceId, roundId, squadId }: { practiceId: str
   if (error) return <div className="error" role="alert">{error}</div>;
   if (!detail || index === null) return <p className="muted">Loading…</p>;
   if (!round || !squad || !squadInfo) return <div className="error" role="alert">That round or group is no longer part of this practice.</div>;
+  if (detail.locked || detail.archivedAt || detail.deletedAt) {
+    return (
+      <div className="stack">
+        <div className="note">This practice is {detail.deletedAt ? 'in Trash' : detail.archivedAt ? 'archived' : 'locked'}, so its scores can't change.</div>
+        <Link className="btn btn-line btn-sm" to={`/coach/p/${practiceId}`}>← Practice</Link>
+      </div>
+    );
+  }
 
   const st = round.stations[index]!;
   const station: StationInfo = { id: st.id, number: st.number, name: st.name, targetCount: st.targetCount, presentations: st.presentations, turnOrder: round.turnOrder };

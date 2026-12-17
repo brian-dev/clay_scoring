@@ -11,6 +11,7 @@ import {
 import { DIVISION_PRESET } from './registration.ts';
 import { clearDemoScoring } from '../lib/demoApi.ts';
 import { summarizeKinds } from './games.ts';
+import { localLifecycle } from '../lib/lifecycle.ts';
 import { demoBranding, DEMO_EVENT_NAME, DEMO_JOIN_CODE, saveDemoBranding } from '../lib/demoBranding.ts';
 
 /**
@@ -82,6 +83,7 @@ function seed(): DemoState {
     event: {
       id: 'demo-event', name: DEMO_EVENT_NAME, eventDate: '2027-04-10', venue: 'Cedar Creek Sporting Grounds',
       joinCode: DEMO_JOIN_CODE, status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time', branding: demoBranding(), publicSlug: 'cedar-creek-classic',
+      archivedAt: null, deletedAt: null,
     },
     games: [{ id: 'demo-course', name: 'Sporting clays', gameType: null, turnOrder: 'one-at-a-time', sortOrder: 0 }],
     stations,
@@ -114,6 +116,8 @@ export function createDemoAdminApi(): AdminApi {
     if (state.event.joinCode !== DEMO_JOIN_CODE) state = seed();
     state.event.branding = demoBranding();
     state.event.publicSlug ??= 'cedar-creek-classic';
+    state.event.archivedAt ??= null;
+    state.event.deletedAt ??= null;
   } catch {
     state = seed();
   }
@@ -129,6 +133,14 @@ export function createDemoAdminApi(): AdminApi {
 
   return {
     mode: 'demo',
+    lifecycle: localLifecycle(
+      (id) => (id === state.event.id ? state.event : undefined),
+      save,
+      () => {
+        throw new AdminError('The demo keeps its one event. Restore it from Trash instead.');
+      },
+      (m) => new AdminError(m),
+    ),
     async currentUser() {
       return signedIn ? { email: 'organizer@demo' } : null;
     },
@@ -149,8 +161,8 @@ export function createDemoAdminApi(): AdminApi {
     },
 
     async listEvents() {
-      const { id, name, eventDate, joinCode, status } = state.event;
-      return [{ id, name, eventDate, joinCode, status }];
+      const { id, name, eventDate, joinCode, status, archivedAt, deletedAt } = state.event;
+      return [{ id, name, eventDate, joinCode, status, archivedAt, deletedAt }];
     },
     async createEvent() {
       throw new AdminError('Demo mode has one event. Connect Supabase to create real events.');

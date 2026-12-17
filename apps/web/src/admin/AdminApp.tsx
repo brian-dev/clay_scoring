@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Band } from '../components/Brand.tsx';
+import { ArchivedAndTrash, LifecycleBanner, useLifecycleActions } from '../components/Lifecycle.tsx';
+import { splitByLifecycle, lifecycleState } from '../lib/lifecycle.ts';
 import { getAdminApi, isDemo } from '../lib/env.ts';
 import { AdminError, type EventSetup, type EventSummary } from './adminApi.ts';
 import { DivisionsPanel } from './DivisionsPanel.tsx';
@@ -98,9 +100,10 @@ function EventList({ onOpen }: { onOpen: (id: string) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', joinCode: '', scorerPin: '', refereePin: '', displayName: '' });
 
-  useEffect(() => {
-    api.listEvents().then(setEvents, (e) => setError(errText(e)));
-  }, [api]);
+  const load = useCallback(() => api.listEvents().then(setEvents, (e) => setError(errText(e))), [api]);
+  useEffect(() => void load(), [load]);
+  const actions = useLifecycleActions('event', api.lifecycle, load);
+  const groups = splitByLifecycle(events ?? []);
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -119,14 +122,23 @@ function EventList({ onOpen }: { onOpen: (id: string) => void }) {
       <div className="card stack">
         <span className="eyebrow">Your events</span>
         {events === null && <p className="muted">Loading…</p>}
-        {events?.length === 0 && <p className="muted" style={{ margin: 0 }}>No events yet. Create one below.</p>}
-        {events?.map((ev) => (
+        {events !== null && groups.active.length === 0 && (
+          <p className="muted" style={{ margin: 0 }}>{events.length ? 'No current events. Archived ones and Trash are below.' : 'No events yet. Create one below.'}</p>
+        )}
+        {groups.active.map((ev) => (
           <button key={ev.id} className="btn btn-ink btn-block" style={{ justifyContent: 'space-between' }} onClick={() => onOpen(ev.id)}>
             <span>{ev.name}</span>
             <span className="mono" style={{ fontSize: '0.85rem' }}>{ev.eventDate ?? 'date TBA'} · {ev.joinCode}</span>
           </button>
         ))}
       </div>
+      <ArchivedAndTrash
+        archived={groups.archived}
+        trash={groups.trash}
+        actions={actions}
+        describe={(ev) => ev.eventDate ?? 'date TBA'}
+        open={(ev) => <Link className="btn btn-ink btn-sm" to={`/admin/${ev.id}/event`}>Open</Link>}
+      />
       {!isDemo && (
         <form className="card stack" onSubmit={create}>
           <span className="eyebrow">New event</span>
@@ -170,8 +182,11 @@ export function AdminApp() {
   }, [api, eventId]);
   useEffect(() => {
     setSetup(null);
+    setError(null);
     if (user) void reload();
   }, [user, reload]);
+  const actions = useLifecycleActions('event', api.lifecycle, reload, () => navigate('/admin'));
+  const closed = !!setup && lifecycleState(setup.event) !== 'active';
 
   return (
     <div className="admin">
@@ -193,12 +208,15 @@ export function AdminApp() {
               ))}
             </nav>
             {!setup && !error && <p className="muted">Loading event…</p>}
-            {setup && tab === 'event' && <EventPanel setup={setup} onChange={reload} />}
+            {setup && <LifecycleBanner kind="event" item={setup.event} actions={actions} />}
+            <fieldset className="readonly-wrap" disabled={closed}>
+            {setup && tab === 'event' && <EventPanel key={`${setup.event.status}-${setup.event.archivedAt}-${setup.event.deletedAt}`} setup={setup} onChange={reload} actions={actions} />}
             {setup && tab === 'look' && <LookPanel key={setup.event.id} setup={setup} onChange={reload} />}
             {setup && tab === 'stations' && <StationsPanel setup={setup} onChange={reload} />}
             {setup && tab === 'divisions' && <DivisionsPanel setup={setup} onChange={reload} />}
             {setup && tab === 'registration' && <RegistrationPanel setup={setup} onChange={reload} />}
             {setup && tab === 'squads' && <SquadsPanel setup={setup} onChange={reload} />}
+            </fieldset>
           </>
         )}
       </main>

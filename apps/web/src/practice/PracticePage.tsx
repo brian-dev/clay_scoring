@@ -1,6 +1,8 @@
 import { displayName, gameType } from '@slayin/core';
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { LifecycleBanner, LifecycleCard, useLifecycleActions, type LifecycleItem } from '../components/Lifecycle.tsx';
+import { lifecycleState } from '../lib/lifecycle.ts';
 import { errText } from '../admin/AdminApp.tsx';
 import { getPracticeApi } from '../lib/env.ts';
 import { useNotify } from '../lib/toast.tsx';
@@ -75,6 +77,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [late, setLate] = useState<Set<string>>(new Set());
+  const navigate = useNavigate();
 
   const load = useCallback(async () => {
     try {
@@ -87,6 +90,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
     }
   }, [api, practiceId]);
   useEffect(() => void load(), [load]);
+  const actions = useLifecycleActions('practice', api.lifecycle, load, () => navigate('/coach'));
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
@@ -100,6 +104,8 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
 
   if (!detail) return loadError ? <div className="error" role="alert">{loadError}</div> : <p className="muted">Loading practice…</p>;
 
+  const item: LifecycleItem = { id: detail.id, name: detail.name, archivedAt: detail.archivedAt, deletedAt: detail.deletedAt, status: detail.locked ? 'locked' : 'live' };
+  const closed = lifecycleState(detail) !== 'active';
   const here = new Set(detail.squads.flatMap((q) => q.shooters.map((s) => s.memberId)));
   const notHere = roster.filter((m) => m.active && !here.has(m.id));
   const groupSize = Math.max(1, ...detail.squads.map((q) => q.shooters.length));
@@ -113,6 +119,14 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
         </div>
         <Link className="btn btn-line btn-sm" to="/coach">All practices</Link>
       </div>
+      <LifecycleBanner kind="practice" item={item} actions={actions} />
+      {!closed && detail.locked && (
+        <div className="note lifecycle-locked">
+          <span>This practice is locked, so its scores can't change.</span>
+          <button type="button" className="btn btn-line btn-sm" onClick={() => void run(() => api.unlock(detail.id), 'Practice unlocked. Scores can change again.')}>Unlock</button>
+        </div>
+      )}
+      <fieldset className="readonly-wrap" disabled={closed || detail.locked}>
 
       <div className="card stack">
         <div className="prow">
@@ -220,6 +234,8 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
           </label>
         ))}
       </div>
+      </fieldset>
+      <LifecycleCard kind="practice" item={item} actions={actions} />
     </div>
   );
 }

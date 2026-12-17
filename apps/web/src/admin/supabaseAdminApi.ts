@@ -2,6 +2,7 @@ import { normalizeBranding, type GameType } from '@slayin/core';
 import { summarizeKinds } from './games.ts';
 import { getStaffClient } from '../lib/staffClient.ts';
 import { rememberSignInReturn } from '../lib/signInReturn.ts';
+import { supabaseLifecycle } from '../lib/lifecycle.ts';
 import {
   AdminError,
   presentationRows,
@@ -26,6 +27,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
 
   return {
     mode: 'supabase',
+    lifecycle: supabaseLifecycle((fn, args) => db.rpc(fn, args), (m) => new AdminError(m)),
 
     async currentUser() {
       const { data } = await db.auth.getUser();
@@ -60,9 +62,9 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       const staff = must(await db.from('staff').select('event_id').eq('user_id', user.user.id).eq('role', 'admin')) as Row[];
       if (staff.length === 0) return [];
       const events = must(
-        await db.from('events').select('id, name, event_date, join_code, status').in('id', staff.map((s) => s.event_id)).order('created_at', { ascending: false }),
+        await db.from('events').select('id, name, event_date, join_code, status, archived_at, deleted_at').in('id', staff.map((s) => s.event_id)).order('created_at', { ascending: false }),
       ) as Row[];
-      return events.map((e) => ({ id: e.id, name: e.name, eventDate: e.event_date, joinCode: e.join_code, status: e.status }));
+      return events.map((e) => ({ id: e.id, name: e.name, eventDate: e.event_date, joinCode: e.join_code, status: e.status, archivedAt: e.archived_at ?? null, deletedAt: e.deleted_at ?? null }));
     },
 
     async createEvent({ name, joinCode, scorerPin, refereePin, displayName }) {
@@ -73,7 +75,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
 
     async loadSetup(eventId): Promise<EventSetup> {
       const [ev, courses, stations, presentations, divisions, teams, shooters, squads] = await Promise.all([
-        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug').eq('id', eventId).single(),
+        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug, archived_at, deleted_at').eq('id', eventId).single(),
         db.from('courses').select('id, name, game_type, turn_order, sort_order').eq('event_id', eventId).order('sort_order').order('id'),
         db.from('stations').select('id, number, name, target_count, qr_token, course_id').eq('event_id', eventId).order('number'),
         db.from('presentations').select('station_id, kind').order('ord'),
@@ -141,6 +143,8 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         turnOrder: e.turn_order ?? 'one-at-a-time',
         branding: normalizeBranding(e.branding, e.name as string),
         publicSlug: (e.public_slug as string | null) ?? null,
+        archivedAt: (e.archived_at as string | null) ?? null,
+        deletedAt: (e.deleted_at as string | null) ?? null,
       };
       return {
         event,

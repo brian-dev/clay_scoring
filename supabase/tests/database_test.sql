@@ -486,4 +486,42 @@ set role authenticated;
 select tests.expect_error($$select public.check_standings_secret('x')$$, 'permission denied');
 reset role;
 
+
+\echo '--- archive and Trash (events)'
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);  -- organizer of TEST01
+set role authenticated;
+update public.events set public_slug = 'test-shoot-2027', status = 'live' where join_code = 'TEST01';
+select public.archive_event((select id from public.events where join_code = 'TEST01'));
+select tests.assert((select status from public.events where join_code = 'TEST01') = 'locked', 'archiving a live event locks it');
+reset role;
+set role anon;
+select tests.assert(public.event_by_slug('test-shoot-2027') is not null, 'an archived event''s public address still works');
+reset role;
+update public.events set scorer_pin_hash = extensions.crypt('4321', extensions.gen_salt('bf')) where join_code = 'TEST01';
+select tests.login('bbbbbbbb-0000-4000-8000-0000000000f1', true);
+set role authenticated;
+select tests.expect_error($$select * from public.join_event('TEST01', '4321', 'Late volunteer')$$, 'archived');
+reset role;
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
+set role authenticated;
+select tests.expect_error($$update public.events set status = 'live' where join_code = 'TEST01'$$, 'Restore it from the archive');
+select public.unarchive_event((select id from public.events where join_code = 'TEST01'));
+select public.trash_event((select id from public.events where join_code = 'TEST01'));
+reset role;
+set role anon;
+select tests.assert(public.event_by_slug('test-shoot-2027') is null, 'an event in Trash has no public address');
+reset role;
+select tests.expect_error($$update public.events set public_slug = 'test-shoot-2027' where join_code = 'SLAYIN'$$, 'duplicate key|unique');
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
+set role authenticated;
+select public.restore_event((select id from public.events where join_code = 'TEST01'));
+reset role;
+set role anon;
+select tests.assert(public.event_by_slug('test-shoot-2027') is not null, 'restoring it brings the address back');
+reset role;
+select tests.login('bbbbbbbb-0000-4000-8000-000000000001', true);  -- scorer on SLAYIN, not TEST01
+set role authenticated;
+select tests.expect_error($$select public.trash_event((select id from public.events where join_code = 'TEST01'))$$, 'Only the people who run this event');
+reset role;
+
 \echo 'ALL DATABASE TESTS PASSED'

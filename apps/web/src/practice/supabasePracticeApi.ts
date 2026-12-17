@@ -2,6 +2,7 @@ import { normalizeBranding, type GameType } from '@slayin/core';
 import { getStaffClient } from '../lib/staffClient.ts';
 import { TransportError, type TapResult, type Transport } from '../lib/sync.ts';
 import type { ConfirmPayload, DisputePayload, TapPayload } from '../lib/outbox.ts';
+import { supabaseLifecycle } from '../lib/lifecycle.ts';
 import {
   PracticeError,
   normalizeEmail,
@@ -36,6 +37,7 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
 
   return {
     mode: 'supabase',
+    lifecycle: supabaseLifecycle((fn, args) => db.rpc(fn, args), (m) => new PracticeError(m)),
     transport,
 
     async clubBranding() {
@@ -89,9 +91,13 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
       must(await db.rpc('set_club_invite', { p_email: email, p_role: role, p_on: on }));
     },
 
+    async unlock(practiceId) {
+      must(await db.from('events').update({ status: 'live' }).eq('id', practiceId).eq('kind', 'practice'));
+    },
+
     async listPractices() {
       const rows = must(
-        await db.from('events').select('id, name, event_date, venue, courses(count), shooters(count)').eq('kind', 'practice').order('event_date', { ascending: false }).limit(200),
+        await db.from('events').select('id, name, event_date, venue, archived_at, deleted_at, courses(count), shooters(count)').eq('kind', 'practice').order('event_date', { ascending: false }).limit(200),
       ) as Row[];
       return rows.map((e) => ({
         id: e.id,
@@ -100,6 +106,8 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
         venue: e.venue,
         rounds: e.courses?.[0]?.count ?? 0,
         shooters: e.shooters?.[0]?.count ?? 0,
+        archivedAt: e.archived_at ?? null,
+        deletedAt: e.deleted_at ?? null,
       }));
     },
 
@@ -111,7 +119,7 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
 
     async loadPractice(id): Promise<PracticeDetail> {
       const [ev, courses, stations, presentations, shooters, squads, entries, notes, scores] = await Promise.all([
-        db.from('events').select('id, name, event_date, venue').eq('id', id).single(),
+        db.from('events').select('id, name, event_date, venue, status, archived_at, deleted_at').eq('id', id).single(),
         db.from('courses').select('id, round_no, game_type, turn_order').eq('event_id', id).not('round_no', 'is', null).order('round_no'),
         db.from('stations').select('id, course_id, number, name, target_count, target_meta').eq('event_id', id).order('number'),
         db.from('presentations').select('station_id, ord, kind, target_count, stations!inner(event_id)').eq('stations.event_id', id).order('ord'),
@@ -133,6 +141,9 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
         date: e.event_date,
         name: e.name,
         venue: e.venue,
+        locked: e.status === 'locked',
+        archivedAt: e.archived_at ?? null,
+        deletedAt: e.deleted_at ?? null,
         squads: (must(squads) as Row[])
           .filter((q) => !q.is_practice)
           .map((q) => ({

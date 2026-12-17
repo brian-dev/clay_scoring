@@ -31,7 +31,7 @@ Work paused here so Brian could change direction. Pick up from this list.
 4. Test: open the preview → Members → request link → expect the (empty) board view.
 5. Later: Google sign-in (Google Cloud OAuth client + Supabase provider), then set `google: true` in `SITE.members`.
 6. Done 2026-12-16: scoring app hosted at https://app.birdlinescoring.com (demo at demo., landing page at the apex). `scoringAppUrl` set on team-site branch `members-live`.
-7. Housekeeping: delete the "Branding smoke test" event (code BRANDT1) and files under `standings/11111111-2222-4333-8444-555555555555/`. Also: delete the two leftover smoke-test files under `standings/1897326a-bdf2-4a04-b913-506882185f6f/` in the Storage dashboard (SQL can't).
+7. Housekeeping: the "Branding smoke test" event (code BRANDT1) is in Trash (Dec 16, 2026); its board files are already gone and the nightly cleanup removes it for good on Jan 15, 2027. Still to do by hand: delete the two leftover smoke-test files under `standings/1897326a-bdf2-4a04-b913-506882185f6f/` in the Storage dashboard (SQL can't).
 
 ## Done 2026-12-16: games in events, practice clean-up
 

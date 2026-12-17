@@ -1,8 +1,10 @@
 import { displayName } from '@slayin/core';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { errText } from '../admin/AdminApp.tsx';
 import { useNotify } from '../lib/toast.tsx';
+import { ArchivedAndTrash, useLifecycleActions } from '../components/Lifecycle.tsx';
+import { splitByLifecycle } from '../lib/lifecycle.ts';
 import { getPracticeApi } from '../lib/env.ts';
 import type { PracticeSummary, RosterMember } from './practiceApi.ts';
 
@@ -57,10 +59,13 @@ export function PracticesPanel() {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
+  const loadPractices = useCallback(() => api.listPractices().then(setPractices, (e) => setError(errText(e))), [api]);
+  const actions = useLifecycleActions('practice', api.lifecycle, loadPractices);
+  const groups = splitByLifecycle(practices ?? []);
   useEffect(() => {
-    api.listPractices().then(setPractices, (e) => setError(errText(e)));
+    void loadPractices();
     api.listRoster().then((r) => setRoster(r.filter((m) => m.active)), (e) => setError(errText(e)));
-  }, [api]);
+  }, [api, loadPractices]);
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -101,8 +106,10 @@ export function PracticesPanel() {
       <div className="card stack">
         <span className="eyebrow">Practices</span>
         {practices === null && <p className="muted">Loading…</p>}
-        {practices?.length === 0 && <p className="muted" style={{ margin: 0 }}>No practices yet.</p>}
-        {practices?.map((p) => (
+        {practices !== null && groups.active.length === 0 && (
+          <p className="muted" style={{ margin: 0 }}>{practices.length ? 'No current practices. Archived ones and Trash are below.' : 'No practices yet.'}</p>
+        )}
+        {groups.active.map((p) => (
           <div className="prow" key={p.id}>
             <div>
               <b>{fmtDate(p.date)}</b> · {p.name}
@@ -112,6 +119,13 @@ export function PracticesPanel() {
           </div>
         ))}
       </div>
+      <ArchivedAndTrash
+        archived={groups.archived}
+        trash={groups.trash}
+        actions={actions}
+        describe={(p) => fmtDate(p.date)}
+        open={(p) => <Link className="btn btn-ink btn-sm" to={`/coach/p/${p.id}`}>Open</Link>}
+      />
     </div>
   );
 }

@@ -165,6 +165,44 @@ async function callerAllowed(client: SupabaseClient, provided: string): Promise<
   return !error && data === true;
 }
 
+/** Removes every file under `<prefix>/` in a bucket (folders included). Returns how many. */
+async function removeFolder(client: SupabaseClient, bucket: string, prefix: string): Promise<number> {
+  const store = client.storage.from(bucket);
+  let removed = 0;
+  for (;;) {
+    const { data, error } = await store.list(prefix, { limit: 1000 });
+    if (error) throw new Error(`list ${bucket}/${prefix}: ${error.message}`);
+    if (!data?.length) return removed;
+    const files = data.filter((f) => f.id).map((f) => `${prefix}/${f.name}`);
+    for (const dir of data.filter((f) => !f.id)) removed += await removeFolder(client, bucket, `${prefix}/${dir.name}`);
+    if (!files.length) return removed;
+    const { error: rmErr } = await store.remove(files);
+    if (rmErr) throw new Error(`remove ${bucket}/${prefix}: ${rmErr.message}`);
+    removed += files.length;
+    if (data.length < 1000) return removed;
+  }
+}
+
+/**
+ * Deleted events: an event in Trash loses its public standings files (restoring rebuilds
+ * them); an event removed for good (purge) also loses its uploaded logo.
+ * Returns a response when the event is gone or in Trash, else null (build as usual).
+ */
+async function cleanUpIfDeleted(client: SupabaseClient, eventId: string, purge: boolean): Promise<Response | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(eventId)) return new Response('bad event_id', { status: 400 });
+  const { data: ev, error } = await client.from('events').select('id, deleted_at').eq('id', eventId).maybeSingle();
+  if (error) return new Response(error.message, { status: 500 });
+  if (ev && !ev.deleted_at) return purge ? new Response('event still exists', { status: 409 }) : null;
+  try {
+    let n = await removeFolder(client, 'standings', eventId);
+    if (!ev) n += await removeFolder(client, 'branding', eventId);
+    if (ev) await client.from('standings_builds').update({ building_since: null }).eq('event_id', eventId);
+    return new Response(`removed ${n} files`, { status: 200 });
+  } catch (err) {
+    return new Response(String(err instanceof Error ? err.message : err), { status: 500 });
+  }
+}
+
 Deno.serve(async (req) => {
   const client = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false },
@@ -172,8 +210,10 @@ Deno.serve(async (req) => {
   if (!(await callerAllowed(client, req.headers.get('x-standings-secret') ?? ''))) {
     return new Response('forbidden', { status: 403 });
   }
-  const { event_id: eventId } = (await req.json().catch(() => ({}))) as { event_id?: string };
+  const { event_id: eventId, purge } = (await req.json().catch(() => ({}))) as { event_id?: string; purge?: boolean };
   if (!eventId) return new Response('event_id required', { status: 400 });
+  const cleaned = await cleanUpIfDeleted(client, eventId, purge === true);
+  if (cleaned) return cleaned;
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     // Claim the build lock for this event (stale after 60 seconds).

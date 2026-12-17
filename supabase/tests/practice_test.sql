@@ -311,4 +311,63 @@ select tests.assert((select branding ->> 'theme' from public.club_settings) = 'v
 select tests.expect_error($$update public.club_settings set branding = '"varsity"'$$, 'check constraint');
 reset role;
 
+
+\echo '--- archive, trash and delete'
+select tests.login('dddddddd-0000-4000-8000-0000000000e1');
+set role authenticated;
+select tests.expect_error($$select public.archive_event((select v from ids where k = 'ev'))$$, 'Only the people who run this event');
+select tests.expect_error($$select public.trash_event((select v from ids where k = 'ev'))$$, 'Only the people who run this event');
+reset role;
+
+select tests.login('dddddddd-0000-4000-8000-0000000000b1');
+set role authenticated;
+do $$
+declare
+  pv uuid := (select ids.v from ids where k = 'ev');
+  sh uuid; sq uuid; st uuid; res jsonb; until timestamptz;
+begin
+  select m.shooter_id, m.squad_id into sh, sq from public.squad_members m join public.squads q on q.id = m.squad_id where q.event_id = pv limit 1;
+  select id into st from public.stations where event_id = pv order by number limit 1;
+  update public.events set status = 'live' where id = pv;
+
+  perform public.archive_event(pv);
+  perform tests.assert((select status = 'locked' and archived_at is not null from public.events where id = pv), 'archiving a live practice locks it');
+  res := public.record_taps(jsonb_build_array(tests.ptap(sh, st, sq, 1, 'hit')));
+  perform tests.assert(tests.statuses(res) = 'rejected' and res -> 0 ->> 'reason' like '%archived%', 'an archived practice refuses scores');
+  perform tests.assert(exists (select 1 from jsonb_array_elements(public.members_practice_data() -> 'practices') x where x ->> 'id' = pv::text),
+    'an archived practice still counts in season stats');
+
+  perform public.unarchive_event(pv);
+  perform tests.assert((select status = 'locked' and archived_at is null from public.events where id = pv), 'restoring from the archive keeps it locked');
+  res := public.record_taps(jsonb_build_array(tests.ptap(sh, st, sq, 1, 'hit')));
+  perform tests.assert(res -> 0 ->> 'reason' like '%locked%', 'a locked event refuses scores');
+
+  until := public.trash_event(pv);
+  perform tests.assert(until::date = (now() + interval '30 days')::date, 'Trash keeps it for 30 days');
+  perform tests.assert(not exists (select 1 from jsonb_array_elements(public.members_practice_data() -> 'practices') x where x ->> 'id' = pv::text),
+    'a practice in Trash drops out of season stats');
+  perform public.restore_event(pv);
+  perform tests.assert(exists (select 1 from jsonb_array_elements(public.members_practice_data() -> 'practices') x where x ->> 'id' = pv::text),
+    'restoring it from Trash brings it back');
+end $$;
+select tests.expect_error($$select public.purge_event((select v from ids where k = 'ev'), 'Saturday practice')$$, 'Trash first');
+select public.trash_event((select v from ids where k = 'ev'));
+select tests.expect_error($$select public.purge_event((select v from ids where k = 'ev'), 'Sunday practice')$$, 'exactly as shown');
+select public.purge_event((select v from ids where k = 'ev'), '  saturday   PRACTICE ');
+select tests.assert(not exists (select 1 from public.events where id = (select v from ids where k = 'ev')), 'Delete forever removes the practice');
+select tests.assert(not exists (select 1 from public.shooters where event_id = (select v from ids where k = 'ev')), 'and everything in it');
+select tests.assert(exists (select 1 from public.club_members), 'the roster stays');
+reset role;
+
+-- Nightly cleanup: only what has been in Trash for more than 30 days.
+insert into public.events (id, name, join_code, scorer_pin_hash, referee_pin_hash, deleted_at) values
+  ('99999999-0000-4000-8000-000000000001', 'Old test', 'OLDTEST1', 'x', 'x', now() - interval '31 days'),
+  ('99999999-0000-4000-8000-000000000002', 'Recent test', 'NEWTEST1', 'x', 'x', now() - interval '3 days');
+select tests.assert(public.purge_expired_events() = 1, 'the nightly cleanup removes one event');
+select tests.assert(not exists (select 1 from public.events where id = '99999999-0000-4000-8000-000000000001'), 'the one past 30 days');
+select tests.assert(exists (select 1 from public.events where id = '99999999-0000-4000-8000-000000000002'), 'and keeps the recent one');
+set role authenticated;
+select tests.expect_error($$select public.purge_expired_events()$$, 'permission denied');
+reset role;
+
 \echo 'ALL PRACTICE TESTS PASSED'

@@ -2,6 +2,7 @@ import type { RoundLayout } from '@slayin/core';
 import type { TapPayload } from '../lib/outbox.ts';
 import type { Transport } from '../lib/sync.ts';
 import { normalizeBranding } from '@slayin/core';
+import { localLifecycle } from '../lib/lifecycle.ts';
 import {
   PracticeError,
   isEmail,
@@ -32,6 +33,9 @@ interface DemoPractice {
   rounds: PracticeRound[];
   entries: RoundEntry[];
   notes: Record<string, string>;
+  status?: string;
+  archivedAt?: string | null;
+  deletedAt?: string | null;
 }
 interface DemoState {
   members: RosterMember[];
@@ -86,6 +90,11 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
   } catch {
     state = seed();
   }
+  for (const p of state.practices) {
+    p.status ??= 'live';
+    p.archivedAt ??= null;
+    p.deletedAt ??= null;
+  }
   const save = () => {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
@@ -121,6 +130,14 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
 
   return {
     mode: 'demo',
+    lifecycle: localLifecycle(
+      (pid) => state.practices.find((p) => p.id === pid) as (DemoPractice & { archivedAt: string | null; deletedAt: string | null }) | undefined,
+      save,
+      (pid) => {
+        state.practices = state.practices.filter((p) => p.id !== pid);
+      },
+      (m) => new PracticeError(m),
+    ),
     transport,
 
     async clubBranding() {
@@ -170,14 +187,19 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
       save();
     },
 
+    async unlock(pid) {
+      practice(pid).status = 'live';
+      save();
+    },
+
     async listPractices() {
       return [...state.practices]
         .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
-        .map((p) => ({ id: p.id, date: p.date, name: p.name, venue: p.venue, rounds: p.rounds.length, shooters: p.squads.reduce((n, q) => n + q.shooters.length, 0) }));
+        .map((p) => ({ id: p.id, date: p.date, name: p.name, venue: p.venue, rounds: p.rounds.length, shooters: p.squads.reduce((n, q) => n + q.shooters.length, 0), archivedAt: p.archivedAt ?? null, deletedAt: p.deletedAt ?? null }));
     },
     async createPractice({ date, name, venue, memberIds, groupSize }) {
       if (!date) throw new PracticeError('Pick the practice date.');
-      const p: DemoPractice = { id: id('prac'), date, name: name.trim() || 'Practice', venue: venue.trim() || null, squads: [], rounds: [], entries: [], notes: {} };
+      const p: DemoPractice = { id: id('prac'), date, name: name.trim() || 'Practice', venue: venue.trim() || null, squads: [], rounds: [], entries: [], notes: {}, status: 'live', archivedAt: null, deletedAt: null };
       addShooters(p, memberIds, groupSize);
       state.practices.push(p);
       save();
@@ -185,7 +207,8 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
     },
     async loadPractice(pid): Promise<PracticeDetail> {
       const p = practice(pid);
-      return { ...structuredClone(p), scores: demoScoreMap(demoTaps()) };
+      const { status, ...rest } = structuredClone(p);
+      return { ...rest, locked: status === 'locked', archivedAt: p.archivedAt ?? null, deletedAt: p.deletedAt ?? null, scores: demoScoreMap(demoTaps()) };
     },
     async addShooters(pid, memberIds, groupSize) {
       const n = addShooters(practice(pid), memberIds, groupSize);

@@ -5,6 +5,7 @@ import { getAdminApi } from '../lib/env.ts';
 import type { EventSetup, EventSettings } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
 import { boardUrl, eventKey, tvUrl } from '../lib/qr.ts';
+import { LifecycleCard, type LifecycleActions } from '../components/Lifecycle.tsx';
 
 /** A suggested public address from the event name and year, e.g. "Slayin' Clays" + 2027 → slayin-clays-2027. */
 export function suggestSlug(name: string, date: string | null): string {
@@ -13,7 +14,7 @@ export function suggestSlug(name: string, date: string | null): string {
   return [base, base.endsWith(year) ? '' : year].filter(Boolean).join('-') || 'my-shoot';
 }
 
-export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
+export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; onChange: () => Promise<void>; actions: LifecycleActions }) {
   const api = getAdminApi();
   const [ev, setEv] = useState<EventSettings>(setup.event);
   const [pins, setPins] = useState({ scorer: '', referee: '' });
@@ -204,6 +205,7 @@ export function EventPanel({ setup, onChange }: { setup: EventSetup; onChange: (
           </>
         )}
       </form>
+      <LifecycleCard kind="event" item={setup.event} actions={actions} />
     </div>
   );
 }

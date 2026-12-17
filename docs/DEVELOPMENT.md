@@ -133,3 +133,16 @@ The product name is **Birdline**. Three Cloudflare Workers serve the repo, each 
 - Every page header (`Band` in `components/Brand.tsx`) and the front page has a **Menu** button (`components/AppMenu.tsx`): Birdline home, the leaderboard and Clubhouse TV of the event you're looking at (or "Find an event"), Score a station, Referee, Organizer console, Team practices. The current page is marked; Escape or a tap outside closes it.
 - Save results and errors appear as messages pinned to the bottom of the screen (`lib/toast.tsx`), so they show wherever the person is on the page. Success messages close on their own after 4–10 seconds (longer text stays longer); errors stay until closed or replaced. Pages call `const setMsg = useNotify()` then `setMsg({ ok, text })`; `setMsg(null)` closes that page's messages. Keep inline boxes only for problems that replace the page (a page that couldn't load) or sit right next to the field they're about.
 - e2e tests find messages with `getByRole('status')` / `getByRole('alert')` and `toContainText`, or `getByTestId('toast')`.
+
+## Archive, Trash and delete forever
+
+Events and practices share one design (a practice is an event with `kind = 'practice'`). Migration `20261216080000_archive_trash.sql`; app pieces in `lib/lifecycle.ts` and `components/Lifecycle.tsx`.
+
+- **Archive** (`archive_event`): sets `archived_at` and locks the event. It leaves the organizer's / coach's list (a "Show archived" switch brings it back), pages are read-only (a disabled `fieldset.readonly-wrap`), and nobody can join, score, confirm or dispute (trigger `refuse_closed_event`). The public board keeps the final results; archived practices still count in season stats. An archived event can't be set back to Live (`archived_stays_locked`). `unarchive_event` puts it back on the list, still locked. Practices get an Unlock button because coaches have no status control.
+- **Locked means locked**: since this change, a locked event refuses new scores, confirmations and disputes in the database (before, Locked was only a label). Setting it back to Live reopens scoring.
+- **Trash** (`trash_event`): sets `deleted_at`; returns the purge date (30 days). The standings function sees `deleted_at` and removes the event's public files; `event_by_slug` stops answering, but the address stays held; deleted practices drop out of `members_practice_data`. `restore_event` undoes it and rebuilds the board.
+- **Delete forever** (`purge_event(id, name)`): only from Trash, and the name must be typed (case and extra spaces ignored). Rows cascade; `request_event_file_cleanup` asks build-standings (`{event_id, purge: true}`) to remove `standings/<id>/` and `branding/<id>/`.
+- **Nightly cleanup**: pg_cron job `purge-trashed-events` runs `purge_expired_events()` at 09:17 UTC (3:17 am Central) and removes anything in Trash for 30 days.
+- Who: whoever can edit the event (`is_admin`): its organizers; for practices, any coach or board member.
+- The demo keeps its one event: "Delete forever" is refused there; everything else works in the browser.
+

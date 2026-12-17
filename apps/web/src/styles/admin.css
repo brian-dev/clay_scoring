@@ -176,3 +176,17 @@ textarea.sponsors:focus { border-color: var(--clay); outline: none; }
   .stations-edit td.actions { grid-area: act; text-align: left; }
   .stations-edit td .text { width: 100%; }
 }
+
+/* Archive and Trash */
+.readonly-wrap { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
+.readonly-wrap:disabled .card { opacity: 0.72; }
+.lifecycle-banner { border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; border: 1px solid var(--line); background: var(--surface); border-left: 6px solid var(--muted); }
+.lifecycle-banner.trash { border-left-color: #b3261e; background: var(--err-bg); color: var(--err-fg); }
+.lifecycle-banner p { margin: 0; }
+.lifecycle-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lifecycle-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lifecycle-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+.lifecycle-toggle { justify-self: start; }
+.lifecycle-locked { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.btn.danger { color: #b3261e; }
+:root[data-theme='dark'] .btn.danger, .lifecycle-banner.trash .btn.danger { color: var(--err-fg); }
