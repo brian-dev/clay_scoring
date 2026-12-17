@@ -143,6 +143,10 @@ export function ScorerApp() {
           </div>
         )}
 
+        {session && !station && (
+          <Link className="btn btn-line btn-block" to="/score/side">Running a side game? Open side games</Link>
+        )}
+
         {session && station && !squad && (
           <div className="card stack">
             <span className="eyebrow">Station {station.number} · {station.targetCount} targets</span>

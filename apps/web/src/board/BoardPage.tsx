@@ -6,8 +6,9 @@ import { parseCode } from '../lib/qr.ts';
 import { useStandings } from './useStandings.ts';
 import { useBranding } from '../lib/branding.ts';
 import { useEventScope } from './eventScope.tsx';
+import { SideBoard } from './SideBoard.tsx';
 
-type Tab = 'overall' | 'games' | 'divisions' | 'teams' | 'me';
+type Tab = 'overall' | 'games' | 'divisions' | 'teams' | 'side' | 'me';
 
 export function RankChip({ rank }: { rank: number }) {
   if (rank === 0) return <span className="rk wd" title="Withdrawn">WD</span>;
@@ -68,14 +69,14 @@ export function BoardPage() {
   return (
     <div className="board">
       <Band
-        label={tab === 'divisions' ? 'Division rankings' : tab === 'teams' ? 'Team awards' : tab === 'games' ? 'Results by game' : games ? 'High overall' : 'Live standings'}
+        label={tab === 'divisions' ? 'Division rankings' : tab === 'teams' ? 'Team awards' : tab === 'games' ? 'Results by game' : tab === 'side' ? 'Side games' : games ? 'High overall' : 'Live standings'}
         right={<span className="live">LIVE</span>}
       />
       <main className="page stack">
         <div className="tabs">
-          {(['overall', ...(games ? ['games'] : []), 'divisions', ...(data && data.teams.length === 0 ? [] : ['teams']), 'me'] as Tab[]).map((t) => (
+          {(['overall', ...(games ? ['games'] : []), 'divisions', ...(data && data.teams.length === 0 ? [] : ['teams']), ...(data?.sideGames?.length ? ['side'] : []), 'me'] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-              {t === 'me' ? 'Me' : t}
+              {t === 'me' ? 'Me' : t === 'side' ? 'Side games' : t}
             </button>
           ))}
         </div>
@@ -152,6 +153,8 @@ export function BoardPage() {
             ))}
           </div>
         )}
+
+        {data && tab === 'side' && data.sideGames?.length ? <SideBoard games={data.sideGames} /> : null}
 
         {tab === 'me' && (
           <form className="card stack" onSubmit={openCard}>

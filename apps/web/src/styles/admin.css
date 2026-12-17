@@ -239,3 +239,32 @@ textarea.sponsors:focus { border-color: var(--clay); outline: none; }
 .pteam { font-family: var(--f-display); font-weight: 800; font-size: 1.05rem; line-height: 1.1; max-width: 2.6in; }
 .print-warn { margin: 0 0 12px; }
 @media print { .print-warn { display: none; } }
+
+/* Side games */
+.side-tabs { flex-wrap: wrap; }
+.side-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg label { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+.seg label.on { background: var(--strong); color: var(--strong-text); border-color: var(--strong); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:focus-within { outline: 3px solid var(--clay); outline-offset: 2px; }
+.counter { display: grid; grid-template-columns: 64px 1fr 120px; gap: 10px; align-items: end; }
+.counter > .btn { height: 64px; font-size: 1.6rem; }
+.counter-plus { font-size: 1.6rem; }
+.counter-total .text { font-size: 2rem; text-align: center; font-family: var(--f-display); }
+.pay-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 420px; }
+.line-order { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.line-order li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px dotted var(--line); padding: 2px 0; }
+.line-order li.off { opacity: 0.55; }
+.line-order li .btn + .btn { margin-left: 4px; }
+.round-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.round-players li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.round-players li .rname { flex: 1; font-weight: 700; font-size: 1.1rem; }
+.round-players li.out { opacity: 0.55; }
+.round-players li.out .rname { text-decoration: line-through; font-weight: 500; }
+.round-players .btn { min-width: 84px; min-height: 44px; }
+.strikes { font-size: 1.1rem; letter-spacing: 2px; color: var(--miss); }
+.round-result { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; border-bottom: 1px dotted var(--line); padding: 4px 0; }
+.round-result .link-btn { margin-left: auto; }
+.organizer-only { border-style: dashed; }
+.organizer-only .link-btn + .link-btn { margin-left: 10px; }

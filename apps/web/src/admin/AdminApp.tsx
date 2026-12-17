@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Band } from '../components/Brand.tsx';
 import { ArchivedAndTrash, LifecycleBanner, useLifecycleActions } from '../components/Lifecycle.tsx';
 import { splitByLifecycle, lifecycleState } from '../lib/lifecycle.ts';
-import { getAdminApi, isDemo } from '../lib/env.ts';
+import { getAdminApi, getStaffSideApi, isDemo } from '../lib/env.ts';
 import { AdminError, type EventSetup, type EventSummary } from './adminApi.ts';
 import { DivisionsPanel } from './DivisionsPanel.tsx';
 import { EventPanel } from './EventPanel.tsx';
@@ -13,10 +13,11 @@ import { RegistrationPanel } from './RegistrationPanel.tsx';
 import { ShootersPanel } from './ShootersPanel.tsx';
 import { SquadsPanel } from './SquadsPanel.tsx';
 import { StationsPanel } from './StationsPanel.tsx';
+import { SideGamesPanel } from '../side/SideGamesPanel.tsx';
 
 export const errText = (e: unknown) => (e instanceof AdminError || e instanceof Error ? e.message : 'Something went wrong.');
 
-type Tab = 'event' | 'look' | 'stations' | 'divisions' | 'registration' | 'shooters' | 'squads';
+type Tab = 'event' | 'look' | 'stations' | 'divisions' | 'registration' | 'shooters' | 'squads' | 'side';
 const TABS: [Tab, string][] = [
   ['event', 'Event'],
   ['look', 'Look & branding'],
@@ -25,6 +26,7 @@ const TABS: [Tab, string][] = [
   ['registration', 'Registration'],
   ['shooters', 'Shooters'],
   ['squads', 'Squads & printing'],
+  ['side', 'Side games'],
 ];
 
 export function SignIn({ onDone, eyebrow = 'Organizers', intro }: { onDone: () => void; eyebrow?: string; intro?: string }) {
@@ -219,6 +221,7 @@ export function AdminApp() {
             {setup && tab === 'registration' && <RegistrationPanel setup={setup} onChange={reload} />}
             {setup && tab === 'shooters' && <ShootersPanel setup={setup} onChange={reload} />}
             {setup && tab === 'squads' && <SquadsPanel setup={setup} onChange={reload} />}
+            {setup && tab === 'side' && <SideGamesPanel api={getStaffSideApi()} eventId={setup.event.id} readOnly={closed} />}
             </fieldset>
           </>
         )}

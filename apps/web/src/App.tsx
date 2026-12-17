@@ -11,6 +11,7 @@ import { applyBranding, BrandingContext, lastBranding } from './lib/branding.ts'
 import { hasSignInResult, signInReturnPath } from './lib/signInReturn.ts';
 import { RefereeApp } from './referee/RefereeApp.tsx';
 import { ScorerApp } from './scorer/ScorerApp.tsx';
+import { ScorerSidePage } from './scorer/ScorerSidePage.tsx';
 import { CoachApp } from './practice/CoachApp.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { ToastProvider } from './lib/toast.tsx';
@@ -34,6 +35,7 @@ export function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/score" element={<ScorerApp />} />
+      <Route path="/score/side" element={<ScorerSidePage />} />
       <Route path="/board" element={<BoardPage />} />
       <Route path="/me/:token" element={<SquadPage />} />
       <Route path="/tv" element={<TvPage />} />

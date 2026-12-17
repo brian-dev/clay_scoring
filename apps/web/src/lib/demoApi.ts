@@ -230,5 +230,9 @@ export function createDemoApi(): ScoringApi {
       d.resolved = true;
       localStorage.setItem('cs.demo.scoring', JSON.stringify(server.store));
     },
+    sideGames() {
+      // Demo side games come from getScorerSideApi() in env.ts.
+      throw new Error('Use getScorerSideApi() in demo mode.');
+    },
   };
 }

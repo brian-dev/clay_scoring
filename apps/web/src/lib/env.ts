@@ -7,6 +7,10 @@ import { createSupabaseApi } from './supabaseApi.ts';
 import type { PracticeApi } from '../practice/practiceApi.ts';
 import { createDemoPracticeApi } from '../practice/demoPracticeApi.ts';
 import { createSupabasePracticeApi } from '../practice/supabasePracticeApi.ts';
+import type { SideGamesApi } from '../side/sideApi.ts';
+import { createDemoSideApi, type DemoRosterShooter } from '../side/demoSideApi.ts';
+import { createSupabaseSideApi } from '../side/supabaseSideApi.ts';
+import { getStaffClient } from './staffClient.ts';
 
 export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '';
 export const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? '';
@@ -39,4 +43,39 @@ let practiceApi: PracticeApi | null = null;
 export function getPracticeApi(): PracticeApi {
   practiceApi ??= isDemo ? createDemoPracticeApi(getApi().transport) : createSupabasePracticeApi(SUPABASE_URL, SUPABASE_ANON_KEY);
   return practiceApi;
+}
+
+// Demo rosters for side games: the demo event's shooters, or a practice's.
+async function demoRoster(eventId: string): Promise<DemoRosterShooter[]> {
+  if (eventId === 'demo-event') {
+    const setup = await getAdminApi().loadSetup(eventId);
+    return [...setup.squads.filter((q) => !q.isPractice).flatMap((q) => q.members), ...setup.unsquadded]
+      .filter((m) => !m.withdrawn)
+      .map((m) => ({ id: m.shooterId, name: `${m.firstName} ${m.lastName}`.trim() }));
+  }
+  const p = await getPracticeApi().loadPractice(eventId);
+  return p.squads.flatMap((q) => q.shooters).map((s) => ({
+    id: s.id, name: `${s.firstName} ${s.lastName}`.trim(), memberId: s.memberId, practice: { id: p.id, date: p.date },
+  }));
+}
+async function demoPracticeRosters(): Promise<DemoRosterShooter[]> {
+  const list = await getPracticeApi().listPractices();
+  const all = await Promise.all(list.filter((p) => !p.deletedAt).map((p) => demoRoster(p.id).catch(() => [])));
+  return all.flat();
+}
+
+let staffSide: SideGamesApi | null = null;
+/** Side games for organizers and coaches (signed in). */
+export function getStaffSideApi(): SideGamesApi {
+  staffSide ??= isDemo
+    ? createDemoSideApi({ organizer: () => true, roster: demoRoster, practiceRosters: demoPracticeRosters })
+    : createSupabaseSideApi(getStaffClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+  return staffSide;
+}
+
+let scorerSide: SideGamesApi | null = null;
+/** Side games for volunteers who joined with the event code and PIN. */
+export function getScorerSideApi(): SideGamesApi {
+  scorerSide ??= isDemo ? createDemoSideApi({ organizer: () => false, roster: demoRoster }) : getApi().sideGames();
+  return scorerSide;
 }

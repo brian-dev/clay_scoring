@@ -1,3 +1,4 @@
+import { createSupabaseSideApi } from '../side/supabaseSideApi.ts';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { toDispute, toSquad, toStation, UserFacingError, type RawDispute, type RawSquad, type RawStation, type ScoringApi, type StaffSession } from './api.ts';
 import type { ConfirmPayload, DisputePayload, TapPayload } from './outbox.ts';
@@ -54,6 +55,7 @@ export function createSupabaseApi(url: string, anonKey: string): ScoringApi {
   return {
     mode: 'supabase',
     transport: new SupabaseTransport(client),
+    sideGames: () => createSupabaseSideApi(client, ensureSignedIn),
 
     async join(joinCode, pin, displayName): Promise<StaffSession> {
       await ensureSignedIn();

@@ -85,6 +85,9 @@
 .tm .s { font-family: var(--f-display); text-align: right; font-size: 1.1em; }
 .tm.first { background: rgba(212,88,28,0.22); }
 .tm.first .rk, .tm.first .s { color: #f6a06c; }
+.tm.side { grid-template-columns: minmax(5em, auto) 1fr auto; }
+.tm.side .lab { font-size: 0.7em; color: var(--band-muted); }
+.tm.side .s { white-space: nowrap; }
 .tv-spons { background: var(--wheat); color: var(--wheat-ink); display: flex; align-items: center; gap: 0.8em; padding: 0.55em 1.2em; flex-wrap: wrap; }
 .tv-spons .lab { font-size: 0.75em; }
 .tv-spons .slot { font-family: var(--f-mono); font-weight: 600; font-size: 0.65em; letter-spacing: 0.06em; text-transform: uppercase; border: 1.5px dashed rgba(58,42,5,0.5); border-radius: 4px; padding: 0.25em 0.8em; }

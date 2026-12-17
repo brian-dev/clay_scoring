@@ -10,7 +10,7 @@
 // every 10 seconds. Requests that arrive during a build are picked up before it exits.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { buildStandings, normalizeBranding, type ScoreRecord } from '../_shared/core/index.ts';
+import { buildSideGames, buildStandings, normalizeBranding, type ScoreRecord, type SideGameRaw } from '../_shared/core/index.ts';
 
 const MIN_INTERVAL_MS = 10_000;
 const MAX_ROUNDS = 6;
@@ -152,6 +152,12 @@ async function buildOnce(client: SupabaseClient, eventId: string) {
     })),
     disputes: disputes.map((d) => ({ id: d.id as string, shooterId: d.shooter_id as string, stationId: d.station_id as string, open: d.resolved_at === null })),
   });
+
+  // Side games: public-safe data only (no money, no tries).
+  const { data: side, error: sideErr } = await client.rpc('side_games_board', { p_event: eventId });
+  if (sideErr) throw new Error(`side games: ${sideErr.message}`);
+  const sideGames = buildSideGames((side ?? []) as SideGameRaw[]);
+  if (sideGames.length) output.standings.sideGames = sideGames;
 
   const bucket = client.storage.from('standings');
   const put = async (path: string, body: unknown) => {

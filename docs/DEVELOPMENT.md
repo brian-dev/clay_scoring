@@ -175,3 +175,14 @@ Decided by Brian, Dec 17, 2026. Migration `20261217000000_roster.sql`; screens `
 - Squads with no team name get a random unused name from `squad_team_names()` (30 family-friendly clay names; the list in `apps/web/src/admin/teamNames.ts` must match, a unit test checks). After the list runs out: "Squad N".
 - `set_team_mode` switching to `squads` names each squad after the team most of its shooters are on; `rename_squad_team` renames (40 chars, unique). Renaming marks the card for reprint.
 - Deleting a squad deletes its team when nothing else uses it.
+
+## Side games (Dec 17, 2026)
+
+Optional games beside an event or practice: flurry, long bird, knockout, chips and custom games (decisions: project doc `claude/side-games-design.md`). They never touch High Overall, divisions, teams or Lewis Class.
+
+- **Kinds** (`side_games.kind`): `count` (targets broken per try; best try counts; individuals, groups or either; optional targets per try), `distance` (long bird: yards of a break, null = lost; farthest break wins; `distance_rule` measured/step_back is a placeholder until the club settles how distance is decided), `elimination` (knockout, chips: rounds; scorer marks strikes, out at `strikes`; each round is its own result; undo via `side_game_rounds.log`).
+- **Players**: registered shooter (by id, or typed name matching a registered shooter), walk-up (first/last), or group (name + member names). One row per person/group per game; re-entries are more tries.
+- **Privacy**: tables have RLS on and no policies; everything goes through functions. `side_games_state(event)` is for event staff (volunteers, organizers; coaches at practice) and includes money (`side_game_payments`) and try counts only for organizers. `side_games_board(event)` (service role only) feeds `standings.json.sideGames` with no money and no tries.
+- **Practice stats**: `side_game_member_stats()` returns elimination rounds won/played per club member per practice (coaches/board: everyone; parents: their own). Shown on the coach's practice page ("This practice" / "Season").
+- **App**: `src/side/` (API, Supabase and demo implementations, `SideGamesPanel`). Organizer console tab "Side games", coach practice page, volunteers at `/score/side`, board tab "Side games", TV "Side games" leaders. Core ranking: `packages/core/src/sideGames.ts` (`buildSideGames`).
+- **Tests**: `supabase/tests/side_games_test.sql`, `packages/core/test/sideGames.test.ts`, `apps/web/test/sideGames.test.ts`, `apps/web/e2e/side-games.spec.ts`.
