@@ -190,3 +190,45 @@ textarea.sponsors:focus { border-color: var(--clay); outline: none; }
 .lifecycle-locked { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .btn.danger { color: #b3261e; }
 :root[data-theme='dark'] .btn.danger, .lifecycle-banner.trash .btn.danger { color: var(--err-fg); }
+
+/* Shooters tab and squad editing */
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 12px; }
+.filter-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.roster { list-style: none; margin: 0; padding: 0; }
+.roster li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.roster li:first-child { border-top: 0; }
+.roster .who { flex: 1; min-width: 0; }
+.roster .who small { display: block; color: var(--muted); font-size: 0.8rem; }
+.roster li.withdrawn .who b { text-decoration: line-through; color: var(--muted); }
+.checkin { display: grid; place-items: center; width: 34px; height: 34px; flex: none; cursor: pointer; }
+.checkin input { width: 20px; height: 20px; accent-color: var(--clay); }
+.pill.wd { background: var(--err-bg); color: var(--err-fg); }
+.form-danger { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+.field.inline { display: flex; align-items: center; gap: 8px; }
+.field.inline .text { width: 72px; }
+.squad-tools { gap: 10px; }
+.sq.over { border-color: var(--clay); }
+.sq .count { font-family: var(--f-label); font-size: 0.75rem; font-weight: 700; color: var(--muted); }
+.sq .count.over { color: var(--clay-text); }
+.sq .reprint-pill { margin: 4px 0 0; display: inline-block; background: var(--clay-tint); color: var(--clay-text); }
+.sq > select.text { margin-top: 6px; width: 100%; }
+.sq-members { padding-left: 22px; }
+.sq-members li { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 4px 0; }
+.sq-members li.withdrawn .who { color: var(--muted); }
+.sq-members .who { min-width: 0; }
+.sq-members .in { color: var(--hit); font-weight: 800; margin-left: 6px; }
+.sq-btns { display: flex; gap: 4px; align-items: center; flex: none; }
+.sq-btns select.text { width: 92px; padding: 4px 6px; }
+.icon-btn { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink); font-weight: 800; line-height: 1; }
+.icon-btn:disabled { opacity: 0.35; }
+.sq-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.link-btn { background: none; border: 0; padding: 4px 0; color: var(--clay-text); font-weight: 700; text-decoration: underline; cursor: pointer; }
+.link-btn.danger { color: #b3261e; }
+.note.reprint { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+/* Phone fixes for the Shooters and Squads tabs */
+.card > .divhead { gap: 4px 12px; flex-wrap: wrap; }
+.squad-tools .field.inline .text.tiny { width: 4.5em; flex: none; min-width: 0; }
+.squad-tools .field.inline { flex: none; }
+.sq-members li { flex-wrap: wrap; }
+.sq-members .who { flex: 1 1 140px; }
+.filter-btns .btn { font-size: 0.72rem; padding: 6px 10px; }

@@ -54,7 +54,7 @@ async function buildOnce(client: SupabaseClient, eventId: string) {
     selectAll(client, 'courses', 'id, name, game_type, sort_order', eventId),
     selectAll(client, 'divisions', 'id, name, sort_order, awards_depth', eventId),
     selectAll(client, 'teams', 'id, name', eventId),
-    selectAll(client, 'shooters', 'id, first_name, last_name, is_minor, division_id, team_id', eventId),
+    selectAll(client, 'shooters', 'id, first_name, last_name, is_minor, division_id, team_id, withdrawn_at', eventId),
     selectAll(client, 'squads', 'id, number, is_practice, qr_token', eventId),
     selectAll(client, 'score_events', 'id, shooter_id, station_id, target_no, result, kind, server_ts, supersedes_id', eventId, ['id'], (q) =>
       q.in('kind', ['official', 'paper']),
@@ -106,6 +106,7 @@ async function buildOnce(client: SupabaseClient, eventId: string) {
         divisionId: (s.division_id as string | null) ?? null,
         teamId: (s.team_id as string | null) ?? null,
         squadId: squadOf.get(s.id as string) ?? null,
+        withdrawn: s.withdrawn_at != null,
       })),
     squads: realSquads.map((q) => ({
       id: q.id as string,

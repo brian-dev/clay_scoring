@@ -10,18 +10,20 @@ import { EventPanel } from './EventPanel.tsx';
 import { LookPanel } from './LookPanel.tsx';
 import { useBranding } from '../lib/branding.ts';
 import { RegistrationPanel } from './RegistrationPanel.tsx';
+import { ShootersPanel } from './ShootersPanel.tsx';
 import { SquadsPanel } from './SquadsPanel.tsx';
 import { StationsPanel } from './StationsPanel.tsx';
 
 export const errText = (e: unknown) => (e instanceof AdminError || e instanceof Error ? e.message : 'Something went wrong.');
 
-type Tab = 'event' | 'look' | 'stations' | 'divisions' | 'registration' | 'squads';
+type Tab = 'event' | 'look' | 'stations' | 'divisions' | 'registration' | 'shooters' | 'squads';
 const TABS: [Tab, string][] = [
   ['event', 'Event'],
   ['look', 'Look & branding'],
   ['stations', 'Games & stations'],
   ['divisions', 'Divisions'],
   ['registration', 'Registration'],
+  ['shooters', 'Shooters'],
   ['squads', 'Squads & printing'],
 ];
 
@@ -215,6 +217,7 @@ export function AdminApp() {
             {setup && tab === 'stations' && <StationsPanel setup={setup} onChange={reload} />}
             {setup && tab === 'divisions' && <DivisionsPanel setup={setup} onChange={reload} />}
             {setup && tab === 'registration' && <RegistrationPanel setup={setup} onChange={reload} />}
+            {setup && tab === 'shooters' && <ShootersPanel setup={setup} onChange={reload} />}
             {setup && tab === 'squads' && <SquadsPanel setup={setup} onChange={reload} />}
             </fieldset>
           </>

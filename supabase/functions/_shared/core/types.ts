@@ -59,6 +59,8 @@ export interface Shooter {
   divisionId: string | null;
   teamId: string | null;
   squadId: string | null;
+  /** Withdrawn: shown as WD with their scores, but never ranked (no awards, team or Lewis score). */
+  withdrawn?: boolean;
 }
 
 export interface Squad {

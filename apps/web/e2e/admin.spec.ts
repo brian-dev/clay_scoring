@@ -21,7 +21,7 @@ test('organizer imports registrations, then prints squad cards with QR codes', a
   await expect(page.getByRole('cell', { name: 'Intermediate Female' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Junior Male' })).toBeVisible();
   await page.getByRole('button', { name: 'Import 4 shooters' }).click();
-  await expect(page.getByRole('status')).toContainText('Imported 4 shooters. Created 2 squads and 1 teams.');
+  await expect(page.getByRole('status')).toContainText('Imported 4 new shooters. Created 2 squads and 1 teams.');
 
   await page.getByRole('link', { name: 'Squads & printing' }).click();
   await expect(page.getByText('Squad 4', { exact: true })).toBeVisible();

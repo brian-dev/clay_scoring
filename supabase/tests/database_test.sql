@@ -293,6 +293,138 @@ begin
 end $$;
 reset role;
 
+\echo '--- managing shooters and squads'
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
+set role authenticated;
+do $$
+declare v uuid; res jsonb;
+begin
+  v := public.create_event('Roster Shoot', 'roster1', '5151', '6262', 'Organizer');
+  res := public.import_registrations(v, '[
+    {"first_name": "Ray", "last_name": "Delgado", "squad": "1", "shoot_order": "2"},
+    {"first_name": "Emma", "last_name": "Ruiz", "is_minor": true, "squad": "1"},
+    {"first_name": "Gus", "last_name": "Holloway", "squad": "2"},
+    {"first_name": "Walk", "last_name": "Up"}
+  ]'::jsonb);
+  perform tests.assert((res ->> 'shooters')::int = 4, 'roster test event imported');
+end $$;
+reset role;
+-- A station and one score for Ray (squad 1), so the "has scores" rules can be checked.
+do $$
+declare v uuid := (select id from public.events where join_code = 'ROSTER1'); st uuid;
+begin
+  insert into public.stations (event_id, course_id, number, name, target_count)
+  values (v, (select id from public.courses where event_id = v order by sort_order limit 1), 90, 'Roster test', 2)
+  returning id into st;
+  insert into public.score_events (id, event_id, shooter_id, station_id, squad_id, target_no, result, kind, device_ts)
+  select gen_random_uuid(), v, s.id, st, m.squad_id, 1, 'hit', 'official', now()
+  from public.shooters s join public.squad_members m on m.shooter_id = s.id where s.event_id = v and s.first_name = 'Ray';
+end $$;
+
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
+set role authenticated;
+do $$
+declare
+  v uuid := (select id from public.events where join_code = 'ROSTER1');
+  sq1 uuid := (select id from public.squads where event_id = v and number = 1);
+  sq2 uuid := (select id from public.squads where event_id = v and number = 2);
+  ray uuid := (select id from public.shooters where event_id = v and first_name = 'Ray');
+  emma uuid := (select id from public.shooters where event_id = v and first_name = 'Emma');
+  gus uuid := (select id from public.shooters where event_id = v and first_name = 'Gus');
+  walk uuid := (select id from public.shooters where event_id = v and first_name = 'Walk');
+  nu uuid; n int; res jsonb; flags jsonb;
+begin
+  perform tests.assert((select squad_size from public.events where id = v) = 4, 'squads default to 4 shooters');
+
+  -- Add and edit shooters (a new team is created on the fly; contacts stay separate).
+  nu := public.save_shooter(v, null, '{"first_name": " Lia ", "last_name": "Moreno", "is_minor": true, "team": "Karnes City", "email": "lia@example.com"}');
+  perform tests.assert((select first_name = 'Lia' and is_minor and team_id is not null from public.shooters where id = nu), 'a new shooter is added with a new team');
+  perform tests.assert(public.shooter_contact(nu) ->> 'email' = 'lia@example.com', 'contact details are kept for organizers');
+  perform public.save_shooter(v, nu, '{"first_name": "Lia", "last_name": "Moreno-Diaz", "is_minor": true}');
+  perform tests.assert((select last_name = 'Moreno-Diaz' and team_id is null from public.shooters where id = nu), 'a shooter can be edited');
+  perform tests.assert(not exists (select 1 from public.shooter_contacts where shooter_id = nu), 'clearing email and phone removes the contact row');
+  perform tests.expect_error(format($f$select public.save_shooter(%L, null, '{"first_name": " "}')$f$, v), 'First name is missing');
+
+  -- Place, reorder and move.
+  perform public.place_shooter(walk, sq2, 1);
+  perform tests.assert((select array_agg(s.first_name order by m.shoot_order) from public.squad_members m join public.shooters s on s.id = m.shooter_id where m.squad_id = sq2) = '{Walk,Gus}',
+    'a shooter can be put in a squad at a position');
+  perform public.place_shooter(nu, sq2, null);
+  perform public.set_squad_order(sq2, array[gus, nu, walk]);
+  perform tests.assert((select array_agg(m.shoot_order order by m.shoot_order) from public.squad_members m where m.squad_id = sq2) = '{1,2,3}'
+    and (select m.shoot_order from public.squad_members m where m.shooter_id = walk) = 3, 'a squad can be reordered');
+  perform tests.expect_error(format($f$select public.set_squad_order(%L, array[%L]::uuid[])$f$, sq2, gus), 'squad changed');
+  perform public.place_shooter(emma, sq2, 1);
+  perform tests.assert((select m.squad_id = sq2 and m.shoot_order = 1 from public.squad_members m where m.shooter_id = emma)
+    and (select array_agg(m.shoot_order order by m.shoot_order) from public.squad_members m where m.squad_id = sq1) = '{1}',
+    'a shooter with no scores can move squads; the old squad closes up');
+  perform tests.expect_error(format($f$select public.place_shooter(%L, %L, null)$f$, ray, sq2), 'already has scores in squad 1');
+  perform tests.expect_error(format($f$select public.place_shooter(%L, null, null)$f$, ray), 'already has scores');
+  perform public.place_shooter(ray, sq1, 1);  -- same squad: fine
+
+  -- Squads: add, renumber, delete.
+  n := public.add_squad(v, null);
+  perform tests.assert(n = 3, 'a new squad takes the next number');
+  perform tests.expect_error(format($f$select public.add_squad(%L, 2)$f$, v), 'already a squad 2');
+  perform public.renumber_squad((select id from public.squads where event_id = v and number = 3), 7);
+  perform tests.expect_error(format($f$select public.renumber_squad(%L, 1)$f$, sq2), 'already a squad 1');
+  perform public.place_shooter(walk, (select id from public.squads where event_id = v and number = 7), null);
+  perform tests.assert(public.delete_squad((select id from public.squads where event_id = v and number = 7)) = 1, 'an unscored squad can be deleted');
+  perform tests.assert(not exists (select 1 from public.squad_members where shooter_id = walk), 'its shooters become unsquadded');
+  perform tests.expect_error(format($f$select public.delete_squad(%L)$f$, sq1), 'Squad 1 already has scores');
+
+  flags := public.roster_score_flags(v);
+  perform tests.assert(flags -> 'shooters' ? ray::text and flags -> 'squads' ? sq1::text and not (flags -> 'shooters' ? gus::text), 'score flags list who has scores');
+
+  -- Withdraw, reinstate, delete, check in.
+  perform tests.expect_error(format($f$select public.delete_shooter(%L)$f$, ray), 'Withdraw them instead');
+  perform public.set_shooter_withdrawn(ray, true);
+  perform tests.assert((select withdrawn_at is not null from public.shooters where id = ray), 'a shooter can be withdrawn');
+  perform public.set_shooter_withdrawn(ray, false);
+  perform tests.assert((select withdrawn_at is null from public.shooters where id = ray), 'and reinstated');
+  perform public.delete_shooter(walk);
+  perform tests.assert(not exists (select 1 from public.shooters where id = walk), 'a shooter with no scores can be deleted');
+  perform public.set_checked_in(gus, true);
+  perform tests.assert((select checked_in_at is not null from public.shooters where id = gus), 'check-in is recorded');
+
+  -- Auto-squad plan.
+  res := public.apply_squad_plan(v, jsonb_build_array(jsonb_build_object('shooter_id', public.save_shooter(v, null, '{"first_name": "Zed"}'), 'squad_number', 4)));
+  perform tests.assert((res ->> 'placed')::int = 1 and (res ->> 'squads_created')::int = 1, 'an auto-squad plan places shooters and creates squads');
+  perform tests.expect_error(format($f$select public.apply_squad_plan(%L, %L)$f$, v, jsonb_build_array(jsonb_build_object('shooter_id', gus, 'squad_number', 5))), 'already in a squad');
+
+  -- Reprint reminders.
+  perform public.mark_cards_printed(v);
+  perform tests.assert(not exists (select 1 from public.squads where event_id = v and changed_at > (select cards_printed_at from public.events where id = v)), 'nothing to reprint right after printing');
+  perform public.save_shooter(v, gus, '{"first_name": "Gus", "last_name": "Holloway Jr"}');
+  perform tests.assert((select changed_at > (select cards_printed_at from public.events where id = v) from public.squads where id = sq2), 'renaming a shooter flags their squad card for reprinting');
+
+  -- Re-import adds only what's new.
+  res := public.import_registrations(v, '[
+    {"first_name": "Ray", "last_name": "Delgado"},
+    {"first_name": "EMMA", "last_name": " ruiz "},
+    {"first_name": "Ray", "last_name": "Delgado", "registration_ref": "R-9"},
+    {"first_name": "Nia", "last_name": "Park", "squad": "2"}
+  ]'::jsonb);
+  perform tests.assert((res ->> 'shooters')::int = 2 and (res ->> 'skipped')::int = 2, 're-import skips shooters already registered and adds new ones');
+  res := public.import_registrations(v, '[{"first_name": "Someone", "last_name": "Else", "registration_ref": "R-9"}]'::jsonb);
+  perform tests.assert((res ->> 'skipped')::int = 1, 'a matching registration ID counts as already registered');
+end $$;
+reset role;
+
+-- Withdrawn shooters can't be scored and aren't on the scorer's squad card.
+update public.shooters set withdrawn_at = now() where first_name = 'Gus' and event_id = (select id from public.events where join_code = 'ROSTER1');
+select tests.expect_error($$insert into public.score_events (id, event_id, shooter_id, station_id, squad_id, target_no, result, kind, device_ts)
+  select gen_random_uuid(), s.event_id, s.id, (select id from public.stations where event_id = s.event_id and number = 90), m.squad_id, 1, 'hit', 'official', now()
+  from public.shooters s join public.squad_members m on m.shooter_id = s.id where s.first_name = 'Gus' and s.event_id = (select id from public.events where join_code = 'ROSTER1')$$,
+  'withdrawn');
+update public.shooters set withdrawn_at = null where first_name = 'Gus';
+
+select tests.login('bbbbbbbb-0000-4000-8000-000000000001', true);  -- scorer on SLAYIN
+set role authenticated;
+select tests.expect_error($$select public.save_shooter((select id from public.events where join_code = 'ROSTER1'), null, '{"first_name": "X"}')$$, 'Only the people who run this event');
+select tests.expect_error($$select public.add_squad('00000000-0000-4000-8000-000000000001', null)$$, 'Only the people who run this event');
+reset role;
+
 select tests.login('bbbbbbbb-0000-4000-8000-000000000001', true);  -- scorer on SLAYIN
 set role authenticated;
 select tests.expect_error($$select public.import_registrations('00000000-0000-4000-8000-000000000001', '[{"first_name":"X"}]')$$, 'Only an event admin');

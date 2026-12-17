@@ -65,7 +65,7 @@ export function TvPage() {
     return () => clearTimeout(t);
   }, [flashDivs]);
 
-  const top = useMemo(() => data?.overall.slice(0, 10) ?? [], [data]);
+  const top = useMemo(() => data?.overall.filter((r) => !r.withdrawn).slice(0, 10) ?? [], [data]);
   const listRef = useRef<HTMLElement>(null);
   const teamRef = useRef<HTMLDivElement>(null);
   useFlip(listRef, top.map((r) => r.shooterId).join());

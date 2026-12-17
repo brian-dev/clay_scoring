@@ -1,7 +1,8 @@
 import { displayName } from '@slayin/core';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { needsReprint } from './roster.ts';
 import { BrandTitle } from '../components/Brand.tsx';
 import { useBranding } from '../lib/branding.ts';
 import { getAdminApi } from '../lib/env.ts';
@@ -45,7 +46,7 @@ function SquadCard({ squad, setup, origin }: { squad: AdminSquad; setup: EventSe
           )}
         </div>
         <ol className="pmembers">
-          {squad.members.map((m) => (
+          {squad.members.filter((m) => !m.withdrawn).map((m) => (
             <li key={m.shooterId}>
               <span>{displayName(m, setup.event.adultNameFormat)}</span>
               <small>{m.division ?? ''}</small>
@@ -89,6 +90,8 @@ function StationSign({ station, setup, origin }: { station: AdminStation; setup:
 /** Printable squad cards (4 per page) or station signs (1 per page). Use the browser's Print → Save as PDF. */
 export function PrintPage() {
   const { eventId = '', kind = 'squads' } = useParams();
+  const [params] = useSearchParams();
+  const changedOnly = params.get('changed') === '1';
   const [setup, setSetup] = useState<EventSetup | null>(null);
   useBranding(setup?.event.branding);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +101,18 @@ export function PrintPage() {
     getAdminApi().loadSetup(eventId).then(setSetup, (e) => setError(errText(e)));
   }, [eventId]);
 
-  const squads = setup ? [...setup.squads].sort((a, b) => Number(a.isPractice) - Number(b.isPractice) || a.number - b.number) : [];
+  const changed = setup && changedOnly ? new Set(needsReprint(setup).map((q) => q.id)) : null;
+  const squads = setup
+    ? [...setup.squads].filter((q) => !changed || changed.has(q.id)).sort((a, b) => Number(a.isPractice) - Number(b.isPractice) || a.number - b.number)
+    : [];
+
+  // Printing squad cards (all, or the changed ones) brings every card up to date.
+  useEffect(() => {
+    if (kind !== 'squads' || !setup) return;
+    const done = () => void getAdminApi().markCardsPrinted(setup.event.id).catch(() => {});
+    window.addEventListener('afterprint', done);
+    return () => window.removeEventListener('afterprint', done);
+  }, [kind, setup]);
 
   return (
     <div className={`print print-${kind}`}>
@@ -106,7 +120,7 @@ export function PrintPage() {
         <Link className="btn btn-line btn-sm" to={`/admin/${eventId}/squads`}>← Back</Link>
         <button className="btn btn-clay btn-sm" onClick={() => window.print()}>Print / Save as PDF</button>
         <span className="muted small">
-          {kind === 'squads' ? `${squads.length} squad cards, 4 per page` : `${setup?.stations.length ?? 0} station signs, 1 per page`}
+          {kind === 'squads' ? `${squads.length} ${changedOnly ? 'changed ' : ''}squad cards, 4 per page` : `${setup?.stations.length ?? 0} station signs, 1 per page`}
         </span>
       </div>
       {error && <div className="error">{error}</div>}

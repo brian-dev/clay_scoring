@@ -175,3 +175,6 @@
   .tv-head .scene .flying { display: none; }
   .tv-ticker .belt { flex-wrap: wrap; }
 }
+/* Withdrawn shooters: listed with their scores, not ranked */
+.rk.wd { font-family: var(--f-label); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; border: 1px solid var(--line); }
+.lrow.withdrawn .nm, .lrow.withdrawn .scr { opacity: 0.6; }

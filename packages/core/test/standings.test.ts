@@ -134,4 +134,26 @@ describe('buildStandings', () => {
     const { standings } = buildStandings(input);
     expect(standings.conflictCount).toBe(1);
   });
+
+  it('lists withdrawn shooters as WD with their scores but never ranks them', () => {
+    const input = baseInput();
+    input.shooters = input.shooters.map((s) => (s.id === 'ray' ? { ...s, withdrawn: true } : s));
+    const { standings, squads } = buildStandings(input);
+    expect(standings.overall.map((r) => [r.name, r.rank, r.total, r.progress, r.withdrawn ?? false])).toEqual([
+      ['Kaden Whitfield', 1, 7, 'Final', false],
+      ['Lisa Strand', 2, 2, 'thru 1', false],
+      ['Ray Delgado', 0, 7, 'WD', true],
+    ]);
+    // Their division still lists them, unranked; no team score; no Lewis Class.
+    expect(standings.divisions[0]!.rows.map((r) => [r.name, r.rank, r.progress])).toEqual([['Ray Delgado', 0, 'WD']]);
+    expect(standings.divisions[0]!.count).toBe(1);
+    expect(standings.teams.find((t) => t.name === 'Sponsor Team A')!.total).toBe(7);
+    expect(standings.lewis!.flatMap((g) => g.rows.map((r) => r.name))).not.toContain('Ray Delgado');
+    // Final once everyone still shooting is finished.
+    input.scores.push(...scoreStation('lis', s2, 'HHHH'));
+    input.confirmations.push({ squadId: 'q2', stationId: 's2', status: 'confirmed' });
+    expect(buildStandings(input).standings.final).toBe(true);
+    const card = squads.get('q1')!.shooters.find((x) => x.name === 'Ray Delgado')!;
+    expect([card.progress, card.overallRank]).toEqual(['WD', null]);
+  });
 });

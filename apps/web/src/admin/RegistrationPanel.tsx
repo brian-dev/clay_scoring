@@ -45,7 +45,10 @@ export function RegistrationPanel({ setup, onChange }: { setup: EventSetup; onCh
       if (res.ok) {
         setText('');
         await onChange();
-        notify({ ok: true, text: `Imported ${res.shooters} shooters. Created ${res.squadsCreated} squads and ${res.teamsCreated} teams.` });
+        notify({
+          ok: true,
+          text: `Imported ${res.shooters} new shooter${res.shooters === 1 ? '' : 's'}${res.skipped ? `; skipped ${res.skipped} already registered` : ''}. Created ${res.squadsCreated} squads and ${res.teamsCreated} teams.`,
+        });
       } else {
         notify({ ok: false, text: `Nothing was imported: ${res.errors.length === 1 ? '1 row has a problem' : `${res.errors.length} rows have problems`}. They're listed at the top of this page.` });
       }
@@ -74,6 +77,9 @@ export function RegistrationPanel({ setup, onChange }: { setup: EventSetup; onCh
           Export the sign-up list as a CSV (EventCreate, Google Sheets, Excel all work) and choose the file, or paste it below.
           Columns are matched automatically; check them before importing. Contact details are stored privately and never shown on leaderboards.{' '}
           <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`} download="registration-template.csv">Download a template</a>.
+        </p>
+        <p className="muted small">
+          Importing an updated file again adds only new shooters. Anyone already registered (same registration ID, or the same name when there's no ID) is skipped, so fix details on the <b>Shooters</b> tab.
         </p>
         <input type="file" accept=".csv,text/csv" aria-label="Registration CSV file"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then(load); }} />

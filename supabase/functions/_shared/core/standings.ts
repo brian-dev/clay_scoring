@@ -52,6 +52,8 @@ export interface BoardRow {
   progress: string;
   finished: boolean;
   underReview: boolean;
+  /** Withdrawn: rank is 0 and the board shows WD. */
+  withdrawn?: boolean;
 }
 
 export interface DivisionBoard {
@@ -162,7 +164,7 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
   const totals = shooterTotals(input.shooters, stationsAsc, results);
   const openDisputeShooters = new Set(input.disputes.filter((d) => d.open).map((d) => d.shooterId));
 
-  const rankInputs: ShooterRankInput[] = input.shooters.map((shooter) => {
+  const allInputs: ShooterRankInput[] = input.shooters.map((shooter) => {
     const t = totals.get(shooter.id)!;
     const name = displayName(shooter, event.adultNameFormat);
     return {
@@ -176,6 +178,13 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
       name,
     };
   });
+  // Withdrawn shooters are listed (as WD, after everyone ranked) but never ranked.
+  const rankInputs = allInputs.filter((r) => !r.shooter.withdrawn);
+  const withdrawnInputs = allInputs
+    .filter((r) => r.shooter.withdrawn)
+    .sort((a, b) => b.total - a.total || a.sortKey.localeCompare(b.sortKey));
+  const wdRows = (pick: (r: ShooterRankInput) => boolean, map: (r: ShooterRankInput) => ShooterRankInput = (r) => r): BoardRow[] =>
+    withdrawnInputs.filter(pick).map(map).map((entry) => ({ ...toRow({ entry, rank: 0, tied: false, shootOff: false }), progress: 'WD', withdrawn: true }));
 
   const toRow = (r: Ranked<ShooterRankInput>): BoardRow => ({
     shooterId: r.entry.id,
@@ -191,7 +200,7 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
   });
 
   const overallRanked = rankEntries(rankInputs, { tieBreak: event.tieBreak, awardsDepth: 1 });
-  const overall = overallRanked.map(toRow);
+  const overall = [...overallRanked.map(toRow), ...wdRows(() => true)];
   const overallRankById = new Map(overallRanked.map((r) => [r.entry.id, r.rank]));
 
   const divisionRankById = new Map<string, number>();
@@ -201,7 +210,8 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
       const members = rankInputs.filter((r) => r.shooter.divisionId === d.id);
       const ranked = rankEntries(members, { tieBreak: event.tieBreak, awardsDepth: d.awardsDepth });
       for (const r of ranked) divisionRankById.set(r.entry.id, r.rank);
-      return { id: d.id, name: d.name, awardsDepth: d.awardsDepth, count: members.length, rows: ranked.map(toRow) };
+      const wd = wdRows((r) => r.shooter.divisionId === d.id);
+      return { id: d.id, name: d.name, awardsDepth: d.awardsDepth, count: members.length + wd.length, rows: [...ranked.map(toRow), ...wd] };
     });
 
   const teams = buildTeams(input.teams, rankInputs, event.teamBestN);
@@ -233,7 +243,7 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
     else if (done > 0) squadsOnCourse++;
   }
 
-  const games = buildGames(input.games ?? [], stationsAsc, rankInputs, toRow, event);
+  const games = buildGames(input.games ?? [], stationsAsc, rankInputs, withdrawnInputs, toRow, event);
 
   const branding = event.branding ?? normalizeBranding(undefined, event.name);
   const standings: StandingsFile = {
@@ -255,7 +265,7 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
     conflictCount: conflicts.length,
   };
 
-  const byId = new Map(rankInputs.map((r) => [r.id, r]));
+  const byId = new Map(allInputs.map((r) => [r.id, r]));
   const squads = new Map<string, SquadFile>();
   for (const squad of input.squads) {
     const shooters: SquadShooterCard[] = squad.shooterIds
@@ -268,7 +278,7 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
         total: r.total,
         overallRank: overallRankById.get(r.id) ?? null,
         divisionRank: divisionRankById.get(r.id) ?? null,
-        progress: progressLabel(r.totals),
+        progress: r.shooter.withdrawn ? 'WD' : progressLabel(r.totals),
         stations: stationsAsc.map((s) => {
           const st = r.totals.stations.get(s.id)!;
           return {
@@ -291,6 +301,7 @@ function buildGames(
   games: Game[],
   stationsAsc: Station[],
   shooters: ShooterRankInput[],
+  withdrawn: ShooterRankInput[],
   toRow: (r: Ranked<ShooterRankInput>) => BoardRow,
   event: EventConfig,
 ): GameBoard[] | null {
@@ -301,7 +312,7 @@ function buildGames(
   if (withStations.length < 2) return null;
   return withStations.map(({ game, stations }) => {
     const desc = [...stations].reverse();
-    const entries: ShooterRankInput[] = shooters.map((r) => {
+    const forGame = (r: ShooterRankInput): ShooterRankInput => {
       const per = stations.map((s) => r.totals.stations.get(s.id)!);
       const total = per.reduce((n, s) => n + s.hits, 0);
       const done = per.filter((s) => s.complete).length;
@@ -312,9 +323,13 @@ function buildGames(
         countback: desc.map((s) => r.totals.stations.get(s.id)?.hits ?? 0),
         totals: { ...r.totals, total, stationsComplete: done, stationCount: stations.length, finished: done === stations.length },
       };
-    });
-    const ranked = rankEntries(entries, { tieBreak: event.tieBreak, awardsDepth: 1 });
-    return { id: game.id, name: game.name, gameType: game.gameType, targets: courseTargetCount(stations), rows: ranked.map(toRow) };
+    };
+    const ranked = rankEntries(shooters.map(forGame), { tieBreak: event.tieBreak, awardsDepth: 1 });
+    const wd = withdrawn
+      .map(forGame)
+      .sort((a, b) => b.total - a.total || a.sortKey.localeCompare(b.sortKey))
+      .map((entry) => ({ ...toRow({ entry, rank: 0, tied: false, shootOff: false }), progress: 'WD', withdrawn: true }));
+    return { id: game.id, name: game.name, gameType: game.gameType, targets: courseTargetCount(stations), rows: [...ranked.map(toRow), ...wd] };
   });
 }
 

@@ -29,6 +29,10 @@ export interface EventSettings extends EventSummary {
   branding: Branding;
   /** Public address name for the boards (/e/<publicSlug>/board), e.g. "slayin-2027". */
   publicSlug: string | null;
+  /** Squad size the organizer aims for (default 4); bigger squads get a warning, not a block. */
+  squadSize: number;
+  /** When squad cards were last printed (null = never); squads changed since need reprinting. */
+  cardsPrintedAt: string | null;
 }
 
 export interface AdminStation {
@@ -70,6 +74,14 @@ export interface AdminMember {
   division: string | null;
   team: string | null;
   shootOrder: number;
+  divisionId: string | null;
+  teamId: string | null;
+  registrationRef: string | null;
+  /** Withdrawn: keeps their scores, shown as WD, never ranked. */
+  withdrawn: boolean;
+  checkedIn: boolean;
+  /** Has at least one score: can't move to another squad or be deleted (only withdrawn). */
+  hasScores: boolean;
 }
 
 export interface AdminSquad {
@@ -79,6 +91,10 @@ export interface AdminSquad {
   qrToken: string;
   startStationNumber: number | null;
   members: AdminMember[];
+  /** Last time this squad's card would print differently. */
+  changedAt: string | null;
+  /** Someone in it has been scored: it can't be deleted. */
+  hasScores: boolean;
 }
 
 export interface EventSetup {
@@ -110,8 +126,30 @@ export interface StationInput {
 }
 
 export type ImportResult =
-  | { ok: true; shooters: number; teamsCreated: number; squadsCreated: number }
+  | { ok: true; shooters: number; skipped: number; teamsCreated: number; squadsCreated: number }
   | { ok: false; errors: { row: number; message: string }[] };
+
+/** A shooter as entered on the Shooters tab. Team is a name: a new one is created. */
+export interface ShooterInput {
+  firstName: string;
+  lastName: string;
+  isMinor: boolean;
+  divisionId: string | null;
+  team: string;
+  registrationRef: string;
+  email: string;
+  phone: string;
+}
+
+export interface ShooterContact {
+  email: string | null;
+  phone: string | null;
+}
+
+export interface SquadPlacement {
+  shooterId: string;
+  squadNumber: number;
+}
 
 export interface AdminApi {
   readonly mode: 'supabase' | 'demo';
@@ -156,6 +194,26 @@ export interface AdminApi {
   setSquadStart(squadId: string, stationId: string | null): Promise<void>;
   /** Squad 99 with two practice shooters, for the volunteer phone check. */
   ensurePracticeSquad(eventId: string): Promise<void>;
+
+  // Shooters and squads after the import
+  /** Adds (shooterId null) or edits a shooter; returns its id. */
+  saveShooter(eventId: string, shooterId: string | null, input: ShooterInput): Promise<string>;
+  shooterContact(shooterId: string): Promise<ShooterContact>;
+  /** Puts a shooter in a squad at a position (null = last), or out of any squad (squadId null). Refused once they have scores. */
+  placeShooter(shooterId: string, squadId: string | null, position: number | null): Promise<void>;
+  /** Saves a squad's shooting order: every member, in order. */
+  setSquadOrder(squadId: string, shooterIds: string[]): Promise<void>;
+  setWithdrawn(shooterId: string, withdrawn: boolean): Promise<void>;
+  /** Only for shooters with no scores. */
+  deleteShooter(shooterId: string): Promise<void>;
+  setCheckedIn(shooterId: string, checkedIn: boolean): Promise<void>;
+  /** Adds an empty squad (number null = next); returns its number. */
+  addSquad(eventId: string, number: number | null): Promise<number>;
+  renumberSquad(squadId: string, number: number): Promise<void>;
+  /** Only squads nobody has been scored in; returns how many shooters became unsquadded. */
+  deleteSquad(squadId: string): Promise<number>;
+  applySquadPlan(eventId: string, plan: SquadPlacement[]): Promise<{ placed: number; squadsCreated: number }>;
+  markCardsPrinted(eventId: string): Promise<void>;
   /** Removes the practice squad, its two practice shooters and any practice taps. Real squads are untouched. */
   removePracticeSquad(eventId: string): Promise<void>;
 }

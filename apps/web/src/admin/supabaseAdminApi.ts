@@ -74,15 +74,16 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
     },
 
     async loadSetup(eventId): Promise<EventSetup> {
-      const [ev, courses, stations, presentations, divisions, teams, shooters, squads] = await Promise.all([
-        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug, archived_at, deleted_at').eq('id', eventId).single(),
+      const [ev, courses, stations, presentations, divisions, teams, shooters, squads, flags] = await Promise.all([
+        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug, archived_at, deleted_at, squad_size, cards_printed_at').eq('id', eventId).single(),
         db.from('courses').select('id, name, game_type, turn_order, sort_order').eq('event_id', eventId).order('sort_order').order('id'),
         db.from('stations').select('id, number, name, target_count, qr_token, course_id').eq('event_id', eventId).order('number'),
         db.from('presentations').select('station_id, kind').order('ord'),
         db.from('divisions').select('id, name, sort_order, awards_depth').eq('event_id', eventId).order('sort_order'),
         db.from('teams').select('id, name').eq('event_id', eventId).order('name'),
-        db.from('shooters').select('id, first_name, last_name, is_minor, division_id, team_id').eq('event_id', eventId).order('last_name').limit(5000),
-        db.from('squads').select('id, number, is_practice, qr_token, start_station_id, squad_members(shooter_id, shoot_order)').eq('event_id', eventId).order('number'),
+        db.from('shooters').select('id, first_name, last_name, is_minor, division_id, team_id, registration_ref, withdrawn_at, checked_in_at').eq('event_id', eventId).order('last_name').limit(5000),
+        db.from('squads').select('id, number, is_practice, qr_token, start_station_id, changed_at, squad_members(shooter_id, shoot_order)').eq('event_id', eventId).order('number'),
+        db.rpc('roster_score_flags', { p_event: eventId }),
       ]);
       const e = must(ev) as Row;
       const st = must(stations) as Row[];
@@ -92,6 +93,9 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       const shs = must(shooters) as Row[];
       const sqs = must(squads) as Row[];
       const crs = must(courses) as Row[];
+      const flagRow = must(flags) as { shooters: string[]; squads: string[] };
+      const scoredShooters = new Set(flagRow.shooters);
+      const scoredSquads = new Set(flagRow.squads);
       const courseId = (crs.find((c) => !c.game_type)?.id ?? crs[0]?.id ?? '') as string;
 
       const divName = new Map(divs.map((d) => [d.id, d.name as string]));
@@ -105,6 +109,12 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         isMinor: s.is_minor as boolean,
         division: s.division_id ? divName.get(s.division_id) ?? null : null,
         team: s.team_id ? teamName.get(s.team_id) ?? null : null,
+        divisionId: (s.division_id as string | null) ?? null,
+        teamId: (s.team_id as string | null) ?? null,
+        registrationRef: (s.registration_ref as string | null) ?? null,
+        withdrawn: s.withdrawn_at != null,
+        checkedIn: s.checked_in_at != null,
+        hasScores: scoredShooters.has(s.id as string),
       });
       const squadded = new Set<string>();
       const squadList: AdminSquad[] = sqs.map((q) => ({
@@ -113,6 +123,8 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         isPractice: q.is_practice,
         qrToken: q.qr_token,
         startStationNumber: q.start_station_id ? stationNumber.get(q.start_station_id) ?? null : null,
+        changedAt: (q.changed_at as string | null) ?? null,
+        hasScores: scoredSquads.has(q.id as string),
         members: (q.squad_members as Row[])
           .sort((a, b) => a.shoot_order - b.shoot_order)
           .map((m) => {
@@ -145,6 +157,8 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         publicSlug: (e.public_slug as string | null) ?? null,
         archivedAt: (e.archived_at as string | null) ?? null,
         deletedAt: (e.deleted_at as string | null) ?? null,
+        squadSize: (e.squad_size as number | null) ?? 4,
+        cardsPrintedAt: (e.cards_printed_at as string | null) ?? null,
       };
       return {
         event,
@@ -187,6 +201,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       if (patch.turnOrder !== undefined) row.turn_order = patch.turnOrder;
       if (patch.branding !== undefined) row.branding = patch.branding;
       if (patch.publicSlug !== undefined) row.public_slug = patch.publicSlug || null;
+      if (patch.squadSize !== undefined) row.squad_size = patch.squadSize;
       const res = await db.from('events').update(row).eq('id', eventId);
       if (res.error?.message.includes('events_public_slug_key')) throw new AdminError('Another event already uses that public address. Pick a different one.');
       if (res.error?.message.includes('events_public_slug_shape')) throw new AdminError('Public address: 3 to 40 lowercase letters, numbers and single dashes, like slayin-2027.');
@@ -257,7 +272,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
     async importRegistrations(eventId, rows): Promise<ImportResult> {
       const res = must(await db.rpc('import_registrations', { p_event: eventId, p_rows: rows })) as Row;
       return res.ok
-        ? { ok: true, shooters: res.shooters, teamsCreated: res.teams_created, squadsCreated: res.squads_created }
+        ? { ok: true, shooters: res.shooters, skipped: res.skipped ?? 0, teamsCreated: res.teams_created, squadsCreated: res.squads_created }
         : { ok: false, errors: res.errors };
     },
 
@@ -286,6 +301,61 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         if (ids.length) must(await db.from('shooters').delete().in('id', ids).eq('event_id', eventId));
         must(await db.from('squads').delete().eq('id', sq.id as string).eq('is_practice', true));
       }
+    },
+    async saveShooter(eventId, shooterId, input) {
+      return must(
+        await db.rpc('save_shooter', {
+          p_event: eventId,
+          p_shooter: shooterId,
+          p: {
+            first_name: input.firstName,
+            last_name: input.lastName,
+            is_minor: input.isMinor,
+            division_id: input.divisionId ?? '',
+            team: input.team,
+            registration_ref: input.registrationRef,
+            email: input.email,
+            phone: input.phone,
+          },
+        }),
+      ) as string;
+    },
+    async shooterContact(shooterId) {
+      const c = must(await db.rpc('shooter_contact', { p_shooter: shooterId })) as Row;
+      return { email: c.email ?? null, phone: c.phone ?? null };
+    },
+    async placeShooter(shooterId, squadId, position) {
+      must(await db.rpc('place_shooter', { p_shooter: shooterId, p_squad: squadId, p_position: position }));
+    },
+    async setSquadOrder(squadId, shooterIds) {
+      must(await db.rpc('set_squad_order', { p_squad: squadId, p_shooters: shooterIds }));
+    },
+    async setWithdrawn(shooterId, withdrawn) {
+      must(await db.rpc('set_shooter_withdrawn', { p_shooter: shooterId, p_withdrawn: withdrawn }));
+    },
+    async deleteShooter(shooterId) {
+      must(await db.rpc('delete_shooter', { p_shooter: shooterId }));
+    },
+    async setCheckedIn(shooterId, checkedIn) {
+      must(await db.rpc('set_checked_in', { p_shooter: shooterId, p_in: checkedIn }));
+    },
+    async addSquad(eventId, number) {
+      return must(await db.rpc('add_squad', { p_event: eventId, p_number: number })) as number;
+    },
+    async renumberSquad(squadId, number) {
+      must(await db.rpc('renumber_squad', { p_squad: squadId, p_number: number }));
+    },
+    async deleteSquad(squadId) {
+      return must(await db.rpc('delete_squad', { p_squad: squadId })) as number;
+    },
+    async applySquadPlan(eventId, plan) {
+      const res = must(
+        await db.rpc('apply_squad_plan', { p_event: eventId, p_plan: plan.map((p) => ({ shooter_id: p.shooterId, squad_number: p.squadNumber })) }),
+      ) as Row;
+      return { placed: res.placed, squadsCreated: res.squads_created };
+    },
+    async markCardsPrinted(eventId) {
+      must(await db.rpc('mark_cards_printed', { p_event: eventId }));
     },
   };
 }

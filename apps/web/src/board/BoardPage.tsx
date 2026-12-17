@@ -10,6 +10,7 @@ import { useEventScope } from './eventScope.tsx';
 type Tab = 'overall' | 'games' | 'divisions' | 'teams' | 'me';
 
 export function RankChip({ rank }: { rank: number }) {
+  if (rank === 0) return <span className="rk wd" title="Withdrawn">WD</span>;
   return <span className={`rk${rank === 1 ? ' g' : rank <= 3 ? ' s' : ''}`}>{rank}</span>;
 }
 
@@ -19,7 +20,7 @@ export function Rows({ rows, limit }: { rows: BoardRow[]; limit?: number }) {
   return (
     <div className="list">
       {shown.map((r, i) => (
-        <div className={`lrow${r.rank === 1 && i === 0 ? ' first' : ''}`} key={r.shooterId}>
+        <div className={`lrow${r.rank === 1 && i === 0 ? ' first' : ''}${r.withdrawn ? ' withdrawn' : ''}`} key={r.shooterId}>
           <RankChip rank={r.rank} />
           <div className="nm">
             {r.name}

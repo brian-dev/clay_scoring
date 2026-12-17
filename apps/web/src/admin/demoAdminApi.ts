@@ -9,7 +9,7 @@ import {
   type ImportResult,
 } from './adminApi.ts';
 import { DIVISION_PRESET } from './registration.ts';
-import { clearDemoScoring } from '../lib/demoApi.ts';
+import { clearDemoScoring, demoScored } from '../lib/demoApi.ts';
 import { summarizeKinds } from './games.ts';
 import { localLifecycle } from '../lib/lifecycle.ts';
 import { demoBranding, DEMO_EVENT_NAME, DEMO_JOIN_CODE, saveDemoBranding } from '../lib/demoBranding.ts';
@@ -26,6 +26,11 @@ interface DemoShooter {
   isMinor: boolean;
   divisionId: string | null;
   teamId: string | null;
+  registrationRef?: string | null;
+  withdrawn?: boolean;
+  checkedIn?: boolean;
+  email?: string | null;
+  phone?: string | null;
 }
 interface DemoSquad {
   id: string;
@@ -34,6 +39,7 @@ interface DemoSquad {
   qrToken: string;
   startStationId: string | null;
   members: { shooterId: string; shootOrder: number }[];
+  changedAt?: string | null;
 }
 interface DemoState {
   event: EventSettings;
@@ -46,6 +52,8 @@ interface DemoState {
   seq: number;
   /** Goes up each time the scores are cleared. */
   scoreRound?: number;
+  /** Shooters with scores that aren't in the demo scoring store (e.g. tests). */
+  scoredShooters?: string[];
 }
 
 const KEY = 'cs.demo.admin';
@@ -83,7 +91,7 @@ function seed(): DemoState {
     event: {
       id: 'demo-event', name: DEMO_EVENT_NAME, eventDate: '2027-04-10', venue: 'Cedar Creek Sporting Grounds',
       joinCode: DEMO_JOIN_CODE, status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time', branding: demoBranding(), publicSlug: 'cedar-creek-classic',
-      archivedAt: null, deletedAt: null,
+      archivedAt: null, deletedAt: null, squadSize: 4, cardsPrintedAt: null,
     },
     games: [{ id: 'demo-course', name: 'Sporting clays', gameType: null, turnOrder: 'one-at-a-time', sortOrder: 0 }],
     stations,
@@ -118,6 +126,8 @@ export function createDemoAdminApi(): AdminApi {
     state.event.publicSlug ??= 'cedar-creek-classic';
     state.event.archivedAt ??= null;
     state.event.deletedAt ??= null;
+    state.event.squadSize ??= 4;
+    state.event.cardsPrintedAt ??= null;
   } catch {
     state = seed();
   }
@@ -129,6 +139,19 @@ export function createDemoAdminApi(): AdminApi {
     }
   };
   const id = (p: string) => `${p}-${++state.seq}`;
+  const shooter = (sid: string) => {
+    const sh = state.shooters.find((x) => x.id === sid);
+    if (!sh) throw new AdminError('Shooter not found.');
+    return sh;
+  };
+  const hasScores = (sid: string) => demoScored().shooters.has(sid) || (state.scoredShooters ?? []).includes(sid);
+  const renumber = (q: DemoSquad) => {
+    q.members = [...q.members].sort((a, b) => a.shootOrder - b.shootOrder).map((m, i) => ({ ...m, shootOrder: i + 1 }));
+    q.changedAt = new Date().toISOString();
+  };
+  const touchSquadOf = (sid: string) => {
+    for (const q of state.squads) if (q.members.some((m) => m.shooterId === sid)) q.changedAt = new Date().toISOString();
+  };
   let signedIn = true;
 
   return {
@@ -173,10 +196,16 @@ export function createDemoAdminApi(): AdminApi {
       const teamName = new Map(state.teams.map((t) => [t.id, t.name]));
       const stNum = new Map(state.stations.map((s) => [s.id, s.number]));
       const byId = new Map(state.shooters.map((s) => [s.id, s]));
+      const scored = demoScored();
+      for (const sid of state.scoredShooters ?? []) scored.shooters.add(sid);
+      const squadOfShooter = new Map(state.squads.flatMap((q) => q.members.map((m) => [m.shooterId, q.id] as const)));
+      for (const sid of state.scoredShooters ?? []) if (squadOfShooter.has(sid)) scored.squads.add(squadOfShooter.get(sid)!);
       const member = (s: DemoShooter) => ({
         shooterId: s.id, firstName: s.firstName, lastName: s.lastName, isMinor: s.isMinor,
         division: s.divisionId ? divName.get(s.divisionId) ?? null : null,
         team: s.teamId ? teamName.get(s.teamId) ?? null : null,
+        divisionId: s.divisionId, teamId: s.teamId, registrationRef: s.registrationRef ?? null,
+        withdrawn: !!s.withdrawn, checkedIn: !!s.checkedIn, hasScores: scored.shooters.has(s.id),
       });
       const squadded = new Set(state.squads.flatMap((q) => q.members.map((m) => m.shooterId)));
       return structuredClone({
@@ -189,6 +218,8 @@ export function createDemoAdminApi(): AdminApi {
         squads: [...state.squads].sort((a, b) => a.number - b.number).map((q) => ({
           id: q.id, number: q.number, isPractice: q.isPractice, qrToken: q.qrToken,
           startStationNumber: q.startStationId ? stNum.get(q.startStationId) ?? null : null,
+          changedAt: q.changedAt ?? null,
+          hasScores: scored.squads.has(q.id),
           members: [...q.members].sort((a, b) => a.shootOrder - b.shootOrder).map((m) => ({ ...member(byId.get(m.shooterId)!), shootOrder: m.shootOrder })),
         })),
         unsquadded: state.shooters.filter((s) => !squadded.has(s.id)).map(member),
@@ -302,7 +333,19 @@ export function createDemoAdminApi(): AdminApi {
 
       const teamsBefore = state.teams.length;
       const squadsBefore = state.squads.length;
+      const norm = (v: string) => v.trim().replace(/\s+/g, ' ').toLowerCase();
+      let added = 0;
+      let skipped = 0;
       for (const r of rows) {
+        const ref = r.registration_ref?.trim() || null;
+        const exists = state.shooters.some((x) =>
+          ref ? x.registrationRef === ref : norm(x.firstName) === norm(r.first_name) && norm(x.lastName) === norm(r.last_name),
+        );
+        if (exists) {
+          skipped++;
+          continue;
+        }
+        added++;
         let teamId: string | null = null;
         if (r.team.trim()) {
           let t = state.teams.find((x) => x.name === r.team.trim());
@@ -312,6 +355,7 @@ export function createDemoAdminApi(): AdminApi {
         const shooter: DemoShooter = {
           id: id('sh'), firstName: r.first_name.trim(), lastName: r.last_name.trim(), isMinor: r.is_minor,
           divisionId: r.division ? divByLower.get(r.division.toLowerCase()) ?? null : null, teamId,
+          registrationRef: ref, email: r.email?.trim() || null, phone: r.phone?.trim() || null,
         };
         state.shooters.push(shooter);
         if (r.squad) {
@@ -321,10 +365,11 @@ export function createDemoAdminApi(): AdminApi {
           const wanted = r.shoot_order ? Number(r.shoot_order) : null;
           const order = wanted && !q.members.some((m) => m.shootOrder === wanted) ? wanted : Math.max(0, ...q.members.map((m) => m.shootOrder)) + 1;
           q.members.push({ shooterId: shooter.id, shootOrder: order });
+          q.changedAt = new Date().toISOString();
         }
       }
       save();
-      return { ok: true, shooters: rows.length, teamsCreated: state.teams.length - teamsBefore, squadsCreated: state.squads.length - squadsBefore };
+      return { ok: true, shooters: added, skipped, teamsCreated: state.teams.length - teamsBefore, squadsCreated: state.squads.length - squadsBefore };
     },
 
     async setSquadStart(squadId, stationId) {
@@ -347,6 +392,142 @@ export function createDemoAdminApi(): AdminApi {
       const ids = new Set(practice.members.map((m) => m.shooterId));
       state.squads = state.squads.filter((q) => !q.isPractice);
       state.shooters = state.shooters.filter((s) => !ids.has(s.id));
+      save();
+    },
+    async saveShooter(_eventId, shooterId, input) {
+      if (!input.firstName.trim()) throw new AdminError('First name is missing.');
+      if (input.divisionId && !state.divisions.some((d) => d.id === input.divisionId)) throw new AdminError("That division isn't part of this event.");
+      let teamId: string | null = null;
+      if (input.team.trim()) {
+        let t = state.teams.find((x) => x.name === input.team.trim());
+        if (!t) state.teams.push((t = { id: id('tm'), name: input.team.trim() }));
+        teamId = t.id;
+      }
+      const fields = {
+        firstName: input.firstName.trim(), lastName: input.lastName.trim(), isMinor: input.isMinor, divisionId: input.divisionId, teamId,
+        registrationRef: input.registrationRef.trim() || null, email: input.email.trim() || null, phone: input.phone.trim() || null,
+      };
+      if (!shooterId) {
+        const sh: DemoShooter = { id: id('sh'), ...fields };
+        state.shooters.push(sh);
+        save();
+        return sh.id;
+      }
+      const sh = shooter(shooterId);
+      const printed = [sh.firstName, sh.lastName, sh.isMinor, sh.divisionId, sh.teamId].join('|');
+      Object.assign(sh, fields);
+      if (printed !== [sh.firstName, sh.lastName, sh.isMinor, sh.divisionId, sh.teamId].join('|')) touchSquadOf(shooterId);
+      save();
+      return shooterId;
+    },
+    async shooterContact(shooterId) {
+      const sh = shooter(shooterId);
+      return { email: sh.email ?? null, phone: sh.phone ?? null };
+    },
+    async placeShooter(shooterId, squadId, position) {
+      const sh = shooter(shooterId);
+      const from = state.squads.find((q) => q.members.some((m) => m.shooterId === shooterId)) ?? null;
+      const to = squadId ? state.squads.find((q) => q.id === squadId) : null;
+      if (squadId && !to) throw new AdminError("That squad isn't part of this event.");
+      if (to?.isPractice) throw new AdminError('The practice squad is only for phone checks.');
+      if (from && from.id !== squadId && hasScores(shooterId)) {
+        throw new AdminError(`${sh.firstName} ${sh.lastName} already has scores in squad ${from.number}, so they can't move to another squad.`);
+      }
+      if (from) {
+        from.members = from.members.filter((m) => m.shooterId !== shooterId);
+        renumber(from);
+      }
+      if (to) {
+        const ids = [...to.members].sort((a, b) => a.shootOrder - b.shootOrder).map((m) => m.shooterId);
+        const at = Math.min(Math.max(position ?? ids.length + 1, 1), ids.length + 1);
+        ids.splice(at - 1, 0, shooterId);
+        to.members = ids.map((sid, i) => ({ shooterId: sid, shootOrder: i + 1 }));
+        to.changedAt = new Date().toISOString();
+      }
+      save();
+    },
+    async setSquadOrder(squadId, shooterIds) {
+      const q = state.squads.find((x) => x.id === squadId);
+      if (!q) throw new AdminError('Squad not found.');
+      if ([...q.members.map((m) => m.shooterId)].sort().join() !== [...shooterIds].sort().join()) {
+        throw new AdminError('The squad changed while you were editing. Reload and try again.');
+      }
+      q.members = shooterIds.map((sid, i) => ({ shooterId: sid, shootOrder: i + 1 }));
+      q.changedAt = new Date().toISOString();
+      save();
+    },
+    async setWithdrawn(shooterId, withdrawn) {
+      shooter(shooterId).withdrawn = withdrawn;
+      touchSquadOf(shooterId);
+      save();
+    },
+    async deleteShooter(shooterId) {
+      const sh = shooter(shooterId);
+      if (hasScores(shooterId)) throw new AdminError(`${sh.firstName} ${sh.lastName} already has scores. Withdraw them instead.`);
+      for (const q of state.squads) {
+        if (q.members.some((m) => m.shooterId === shooterId)) {
+          q.members = q.members.filter((m) => m.shooterId !== shooterId);
+          renumber(q);
+        }
+      }
+      state.shooters = state.shooters.filter((x) => x.id !== shooterId);
+      save();
+    },
+    async setCheckedIn(shooterId, checkedIn) {
+      shooter(shooterId).checkedIn = checkedIn;
+      save();
+    },
+    async addSquad(_eventId, number) {
+      let n = number;
+      if (n === null) {
+        n = Math.max(0, ...state.squads.filter((q) => !q.isPractice).map((q) => q.number)) + 1;
+        while (state.squads.some((q) => q.number === n)) n++;
+      } else if (n < 1 || n > 9999) {
+        throw new AdminError('Squad numbers go from 1 to 9999.');
+      } else if (state.squads.some((q) => q.number === n)) {
+        throw new AdminError(`There's already a squad ${n}.`);
+      }
+      state.squads.push({ id: id('sq'), number: n, isPractice: false, qrToken: `squad-${id('qr')}`, startStationId: null, members: [], changedAt: new Date().toISOString() });
+      save();
+      return n;
+    },
+    async renumberSquad(squadId, number) {
+      const q = state.squads.find((x) => x.id === squadId);
+      if (!q) throw new AdminError('Squad not found.');
+      if (q.isPractice) throw new AdminError('The practice squad keeps its number.');
+      if (!Number.isInteger(number) || number < 1 || number > 9999) throw new AdminError('Squad numbers go from 1 to 9999.');
+      if (state.squads.some((x) => x.number === number && x.id !== squadId)) throw new AdminError(`There's already a squad ${number}.`);
+      q.number = number;
+      q.changedAt = new Date().toISOString();
+      save();
+    },
+    async deleteSquad(squadId) {
+      const q = state.squads.find((x) => x.id === squadId);
+      if (!q) throw new AdminError('Squad not found.');
+      if (q.isPractice) throw new AdminError('Use "Remove the practice squad" for the practice squad.');
+      if (q.members.some((m) => hasScores(m.shooterId)) || demoScored().squads.has(q.id)) throw new AdminError(`Squad ${q.number} already has scores, so it can't be deleted.`);
+      state.squads = state.squads.filter((x) => x.id !== squadId);
+      save();
+      return q.members.length;
+    },
+    async applySquadPlan(_eventId, plan) {
+      const before = state.squads.length;
+      for (const p of plan) {
+        const sh = shooter(p.shooterId);
+        if (state.squads.some((q) => q.members.some((m) => m.shooterId === p.shooterId))) {
+          throw new AdminError(`${sh.firstName} ${sh.lastName} is already in a squad. Reload and try again.`);
+        }
+        let q = state.squads.find((x) => x.number === p.squadNumber);
+        if (!q) state.squads.push((q = { id: id('sq'), number: p.squadNumber, isPractice: false, qrToken: `squad-${id('qr')}`, startStationId: null, members: [] }));
+        if (q.isPractice) throw new AdminError(`Squad ${q.number} is the practice squad.`);
+        q.members.push({ shooterId: p.shooterId, shootOrder: Math.max(0, ...q.members.map((m) => m.shootOrder)) + 1 });
+        q.changedAt = new Date().toISOString();
+      }
+      save();
+      return { placed: plan.length, squadsCreated: state.squads.length - before };
+    },
+    async markCardsPrinted() {
+      state.event.cardsPrintedAt = new Date().toISOString();
       save();
     },
   };
