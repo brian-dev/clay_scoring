@@ -50,6 +50,12 @@ export function createSupabaseApi(url: string, anonKey: string): ScoringApi {
     if (error) throw new UserFacingError('Could not sign in. Check your signal and try again.');
   }
 
+  const toSession = (data: unknown, displayName: string): StaffSession => {
+    const row = (data as { event_id: string; staff_id: string; role: StaffSession['role']; event_name: string }[])[0];
+    if (!row) throw new UserFacingError('Could not join the event.');
+    return { eventId: row.event_id, eventName: row.event_name, staffId: row.staff_id, role: row.role, displayName };
+  };
+
   const userError = (e: { message: string } | null) => new UserFacingError(e?.message ?? 'Something went wrong.');
 
   return {
@@ -65,9 +71,21 @@ export function createSupabaseApi(url: string, anonKey: string): ScoringApi {
         p_display_name: displayName,
       });
       if (error) throw userError(error);
-      const row = (data as { event_id: string; staff_id: string; role: StaffSession['role']; event_name: string }[])[0];
-      if (!row) throw new UserFacingError('Could not join the event.');
-      return { eventId: row.event_id, eventName: row.event_name, staffId: row.staff_id, role: row.role, displayName };
+      return toSession(data, displayName);
+    },
+
+    async eventForCode(code) {
+      const { data, error } = await client.rpc('event_by_volunteer_code', { p_code: code });
+      if (error) throw userError(error);
+      const row = (data as { event_id: string; event_name: string }[])[0];
+      return row ? { id: row.event_id, name: row.event_name } : null;
+    },
+
+    async joinByCode(code, displayName) {
+      await ensureSignedIn();
+      const { data, error } = await client.rpc('join_event_by_code', { p_code: code, p_display_name: displayName });
+      if (error) throw userError(error);
+      return toSession(data, displayName);
     },
 
     async eventBranding(eventId) {

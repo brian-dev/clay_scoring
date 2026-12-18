@@ -73,6 +73,51 @@ export function ScorerApp() {
     }
   }, [session, stationParam, openStation, setParams]);
 
+  // The volunteer sign-in sheet, scanned with the phone camera or in the app: /score?join=<code>.
+  const joinCode = params.get('join');
+  const [joinEvent, setJoinEvent] = useState<{ id: string; name: string } | null>(null);
+  const setJoinCode = useCallback(
+    (code: string | null) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (code) next.set('join', code);
+          else next.delete('join');
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const signedInEvent = session?.eventId ?? null;
+  useEffect(() => {
+    setJoinEvent(null);
+    if (!joinCode) return;
+    let stale = false;
+    api.eventForCode(joinCode).then(
+      (ev) => {
+        if (stale) return;
+        if (!ev) {
+          setError('This sign-in code no longer works. Ask the organizer for the current one.');
+          setJoinCode(null);
+        } else if (ev.id === signedInEvent) {
+          notify({ ok: true, text: `You're signed in to ${ev.name}.` });
+          setJoinCode(null);
+        } else setJoinEvent(ev);
+      },
+      () => {
+        // No signal: someone signing in can still type a name and try; someone signed in carries on.
+        if (stale || !signedInEvent) return;
+        setError('Could not check that sign-in code. Check your signal and scan it again.');
+        setJoinCode(null);
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [api, joinCode, signedInEvent, setError, setJoinCode, notify]);
+  const switching = !!(session && joinCode && joinEvent);
+
   const openSquad = useCallback(
     async (token: string) => {
       if (!station) return;
@@ -112,11 +157,30 @@ export function ScorerApp() {
         {showProblems && <RejectedList outbox={outbox} onClose={() => setShowProblems(false)} />}
         {notice && !squad && <div className="ok">{notice}</div>}
 
-        {!session && (
+        {(!session || switching) && (
           <>
-            <InstallBanner />
+            {!session && <InstallBanner />}
             <JoinScreen
               demo={isDemo}
+              scanned={joinCode ? { eventName: joinEvent?.name ?? null } : null}
+              signedInTo={session?.eventName ?? null}
+              onScan={setJoinCode}
+              onCancelScan={() => setJoinCode(null)}
+              onJoinScanned={async (name) => {
+                setError(null);
+                try {
+                  const s = await api.joinByCode(joinCode!, name);
+                  saveStation(null);
+                  setStation(null);
+                  setSquad(null);
+                  setNotice(null);
+                  saveSession(s);
+                  setSession(s);
+                  setJoinCode(null);
+                } catch (e) {
+                  setError(message(e));
+                }
+              }}
               onJoin={async (code, pin, name) => {
                 setError(null);
                 try {
@@ -131,27 +195,27 @@ export function ScorerApp() {
           </>
         )}
 
-        {session && session.role !== 'scorer' && (
+        {session && !switching && session.role !== 'scorer' && (
           <Link className="btn btn-ink btn-block" to="/referee">Open the referee dispute queue</Link>
         )}
 
-        {session && !station && (
+        {session && !switching && !station && (
           <div className="card stack">
             <span className="eyebrow">Step 1</span>
             <h2>Scan your station sign</h2>
-            <QrScan kind="station" prompt="Point the camera at the QR code on the station sign." onCode={openStation} busy={busy} />
+            <QrScan kind="station" prompt="Point the camera at the QR code on the station sign." onCode={openStation} onJoinCode={setJoinCode} busy={busy} />
           </div>
         )}
 
-        {session && !station && (
+        {session && !switching && !station && (
           <Link className="btn btn-line btn-block" to="/score/side">Running a side game? Open side games</Link>
         )}
 
-        {session && station && !squad && (
+        {session && !switching && station && !squad && (
           <div className="card stack">
             <span className="eyebrow">Station {station.number} · {station.targetCount} targets</span>
             <h2>Scan the squad card</h2>
-            <QrScan kind="squad" prompt="Scan the QR code on the squad's card when they arrive." onCode={openSquad} busy={busy} />
+            <QrScan kind="squad" prompt="Scan the QR code on the squad's card when they arrive." onCode={openSquad} onJoinCode={setJoinCode} busy={busy} />
             <button
               className="btn btn-line btn-sm"
               onClick={() => {
@@ -176,7 +240,7 @@ export function ScorerApp() {
           </div>
         )}
 
-        {session && station && squad && (
+        {session && !switching && station && squad && (
           <ScoringScreen
             station={station}
             squad={squad}

@@ -62,6 +62,11 @@ export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: 
     });
   };
 
+  const replaceCode = () => {
+    if (!confirm('Make a new volunteer sign-in code?\n\nSheets you already printed stop working, so print the new one. Volunteers who are signed in stay signed in.')) return;
+    void run(() => api.replaceVolunteerCode(setup.event.id), 'New sign-in code made. Print the new sheet.');
+  };
+
   return (
     <div className="stack">
       <div className="card stack">
@@ -78,6 +83,13 @@ export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: 
         <div className="row-form">
           <Link className="btn btn-clay" to={`/admin/${setup.event.id}/print/squads`}>Print squad cards ({real.length})</Link>
           <Link className="btn btn-ink" to={`/admin/${setup.event.id}/print/stations`}>Print station signs ({setup.stations.length})</Link>
+          <Link className="btn btn-ink" to={`/admin/${setup.event.id}/print/volunteers`}>Print volunteer sign-in sheet</Link>
+        </div>
+        <p className="muted small" style={{ margin: 0 }}>
+          Volunteers scan the sign-in sheet and type only their name. Anyone who scans it can enter scores, so keep it at the volunteer table. If it gets out, make a new code: the old sheet stops working.
+        </p>
+        <div className="row-form">
+          <button type="button" className="btn btn-line btn-sm" onClick={replaceCode}>Make a new sign-in code</button>
         </div>
       </div>
 

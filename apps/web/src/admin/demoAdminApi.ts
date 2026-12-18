@@ -9,7 +9,7 @@ import {
   type ImportResult,
 } from './adminApi.ts';
 import { DIVISION_PRESET } from './registration.ts';
-import { clearDemoScoring, demoScored } from '../lib/demoApi.ts';
+import { clearDemoScoring, DEMO_VOLUNTEER_CODE, demoScored } from '../lib/demoApi.ts';
 import { summarizeKinds } from './games.ts';
 import { localLifecycle } from '../lib/lifecycle.ts';
 import { nextSquadTeamName } from './teamNames.ts';
@@ -54,6 +54,8 @@ interface DemoState {
   seq: number;
   /** Goes up each time the scores are cleared. */
   scoreRound?: number;
+  /** Set once the volunteer sign-in code has been replaced. */
+  volunteerCode?: string;
   /** Shooters with scores that aren't in the demo scoring store (e.g. tests). */
   scoredShooters?: string[];
 }
@@ -273,6 +275,15 @@ export function createDemoAdminApi(): AdminApi {
     async setPins(_e, scorer, referee) {
       if (!/^\d{4,8}$/.test(scorer) || !/^\d{4,8}$/.test(referee)) throw new AdminError('PINs must be 4 to 8 digits.');
       if (scorer === referee) throw new AdminError('The scorer and referee PINs must differ.');
+    },
+
+    async volunteerCode() {
+      return state.volunteerCode ?? DEMO_VOLUNTEER_CODE;
+    },
+    async replaceVolunteerCode() {
+      state.volunteerCode = id('volunteer');
+      save();
+      return state.volunteerCode;
     },
 
     async clearScores(_eventId, confirmCode) {

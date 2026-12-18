@@ -188,6 +188,10 @@ export interface AdminApi {
   loadSetup(eventId: string): Promise<EventSetup>;
   updateEvent(eventId: string, patch: Partial<Omit<EventSettings, 'id' | 'joinCode'>>): Promise<void>;
   setPins(eventId: string, scorerPin: string, refereePin: string): Promise<void>;
+  /** The code in the QR on the volunteer sign-in sheet (signs people in as scorers). */
+  volunteerCode(eventId: string): Promise<string>;
+  /** Makes a new code: printed sheets with the old one stop working; people already signed in stay signed in. */
+  replaceVolunteerCode(eventId: string): Promise<string>;
   /** Upload a logo image (PNG, JPEG or WebP, up to 512 KB) and return its public URL. */
   uploadLogo(eventId: string, file: File): Promise<string>;
   /**

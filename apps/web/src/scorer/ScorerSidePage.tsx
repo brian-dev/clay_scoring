@@ -15,7 +15,7 @@ export function ScorerSidePage() {
       <main className="page stack">
         {!session ? (
           <div className="card stack">
-            <p style={{ margin: 0 }}>Join the event with its code and PIN first.</p>
+            <p style={{ margin: 0 }}>Sign in to the event first.</p>
             <Link className="btn btn-clay" to="/score">Join the event</Link>
           </div>
         ) : (

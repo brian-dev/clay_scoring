@@ -91,6 +91,10 @@ textarea.text.csv { font-family: var(--f-mono); font-size: 0.85rem; resize: vert
 .psign .qr { width: 3.8in; height: 3.8in; margin: 16px 0 8px; }
 .psign .cta { font-family: var(--f-label); font-size: 1.6rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .psign .code { font-size: 1rem; }
+.pvol .vtitle { font-size: 4.6rem; line-height: 0.95; }
+.pvol .qr { width: 3.6in; height: 3.6in; margin: 10px 0 4px; }
+.vsteps { text-align: left; max-width: 6.4in; margin: 4px 0; padding-left: 28px; font-size: 1.15rem; line-height: 1.4; display: grid; gap: 6px; }
+.vfoot { margin: 0; max-width: 6.6in; font-size: 0.95rem; }
 
 @media print {
   @page { size: letter; margin: 0; }

@@ -6,7 +6,7 @@ import { needsReprint, overSize } from './roster.ts';
 import { BrandTitle } from '../components/Brand.tsx';
 import { useBranding } from '../lib/branding.ts';
 import { getAdminApi } from '../lib/env.ts';
-import { eventKey, squadQrUrl, stationQrUrl } from '../lib/qr.ts';
+import { eventKey, squadQrUrl, stationQrUrl, volunteerQrUrl } from '../lib/qr.ts';
 import type { AdminSquad, AdminStation, EventSetup } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
 
@@ -88,7 +88,32 @@ function StationSign({ station, setup, origin }: { station: AdminStation; setup:
   );
 }
 
-/** Printable squad cards (4 per page) or station signs (1 per page). Use the browser's Print → Save as PDF. */
+function VolunteerSheet({ code, setup, origin }: { code: string; setup: EventSetup; origin: string }) {
+  return (
+    <section className="psign pvol">
+      <header className="pband">
+        <BrandTitle branding={setup.event.branding} />
+      </header>
+      <div className="psign-body">
+        <div className="lab clay">Volunteers</div>
+        <div className="disp vtitle">Scan to sign in</div>
+        <div className="sname">{setup.event.name}</div>
+        <Qr url={volunteerQrUrl(origin, code)} label="QR code for volunteer sign-in" />
+        <ol className="vsteps">
+          <li><b>Scan</b> this code with your phone’s camera and open the link.</li>
+          <li><b>iPhone:</b> tap Share, then Add to Home Screen. Open Birdline from there, tap <b>Scan the sign-in code</b> and scan this again.</li>
+          <li><b>Type your name</b> and tap Join. Then scan the sign at your station.</li>
+        </ol>
+        <p className="muted vfoot">
+          Can’t scan? Go to <b>{origin.replace(/^https?:\/\//, '')}/score</b> and type event code <b className="mono">{setup.event.joinCode}</b> and the scorer PIN.
+        </p>
+        <p className="muted vfoot">Organizers: keep this at the volunteer table. Anyone who scans it can enter scores.</p>
+      </div>
+    </section>
+  );
+}
+
+/** Printable squad cards (4 per page), station signs or the volunteer sign-in sheet (1 per page). Use the browser's Print → Save as PDF. */
 export function PrintPage() {
   const { eventId = '', kind = 'squads' } = useParams();
   const [params] = useSearchParams();
@@ -96,11 +121,16 @@ export function PrintPage() {
   const [setup, setSetup] = useState<EventSetup | null>(null);
   useBranding(setup?.event.branding);
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(null);
   const origin = window.location.origin;
 
   useEffect(() => {
     getAdminApi().loadSetup(eventId).then(setSetup, (e) => setError(errText(e)));
   }, [eventId]);
+
+  useEffect(() => {
+    if (kind === 'volunteers') getAdminApi().volunteerCode(eventId).then(setCode, (e) => setError(errText(e)));
+  }, [eventId, kind]);
 
   const changed = setup && changedOnly ? new Set(needsReprint(setup).map((q) => q.id)) : null;
   const squads = setup
@@ -121,7 +151,7 @@ export function PrintPage() {
         <Link className="btn btn-line btn-sm" to={`/admin/${eventId}/squads`}>← Back</Link>
         <button className="btn btn-clay btn-sm" onClick={() => window.print()}>Print / Save as PDF</button>
         <span className="muted small">
-          {kind === 'squads' ? `${squads.length} ${changedOnly ? 'changed ' : ''}squad cards, 4 per page` : `${setup?.stations.length ?? 0} station signs, 1 per page`}
+          {kind === 'squads' ? `${squads.length} ${changedOnly ? 'changed ' : ''}squad cards, 4 per page` : kind === 'volunteers' ? 'Volunteer sign-in sheet, 1 page. You can also show it on this screen.' : `${setup?.stations.length ?? 0} station signs, 1 per page`}
         </span>
       </div>
       {error && <div className="error">{error}</div>}
@@ -131,6 +161,7 @@ export function PrintPage() {
         </div>
       )}
       {setup && kind === 'squads' && <div className="pgrid">{squads.map((q) => <SquadCard key={q.id} squad={q} setup={setup} origin={origin} />)}</div>}
+      {setup && kind === 'volunteers' && code && <VolunteerSheet code={code} setup={setup} origin={origin} />}
       {setup && kind === 'stations' && setup.stations.map((s) => <StationSign key={s.id} station={s} setup={setup} origin={origin} />)}
     </div>
   );

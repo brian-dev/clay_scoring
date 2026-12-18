@@ -61,7 +61,7 @@ interface DemoStore {
 const STORE_KEY = 'cs.demo.scoring';
 
 /** Settings from the demo admin screen in this browser. */
-function demoAdmin(): { event?: { turnOrder?: TurnOrder }; scoreRound?: number } | null {
+function demoAdmin(): { event?: { turnOrder?: TurnOrder }; scoreRound?: number; volunteerCode?: string } | null {
   try {
     return JSON.parse(localStorage.getItem('cs.demo.admin') ?? 'null');
   } catch {
@@ -72,6 +72,10 @@ function demoAdmin(): { event?: { turnOrder?: TurnOrder }; scoreRound?: number }
 const demoTurnOrder = (): TurnOrder => (demoAdmin()?.event?.turnOrder === 'alternating-pairs' ? 'alternating-pairs' : 'one-at-a-time');
 /** Goes up each time the demo admin clears the scores. */
 const demoScoreRound = (): number => demoAdmin()?.scoreRound ?? 1;
+
+/** The code on the demo's volunteer sign-in sheet; the demo admin can replace it. */
+export const DEMO_VOLUNTEER_CODE = 'volunteer-demo';
+const demoVolunteerCode = (): string => demoAdmin()?.volunteerCode ?? DEMO_VOLUNTEER_CODE;
 
 function readStore(): DemoStore {
   try {
@@ -191,6 +195,14 @@ export function createDemoApi(): ScoringApi {
         role: pin === '5678' ? 'referee' : 'scorer',
         displayName: displayName.trim(),
       };
+    },
+    async eventForCode(code) {
+      return code === demoVolunteerCode() ? { id: 'demo-event', name: DEMO_EVENT_NAME } : null;
+    },
+    async joinByCode(code, displayName) {
+      if (!displayName.trim()) throw new UserFacingError('Please enter your name.');
+      if (code !== demoVolunteerCode()) throw new UserFacingError('This sign-in code no longer works. Ask the organizer for the current one.');
+      return { eventId: 'demo-event', eventName: DEMO_EVENT_NAME, staffId: 'demo-staff', role: 'scorer', displayName: displayName.trim() };
     },
     async eventBranding() {
       return demoBranding();

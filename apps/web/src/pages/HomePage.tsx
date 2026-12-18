@@ -165,7 +165,7 @@ export function HomePage() {
         <section className="home-doors" aria-label="Sign in by role">
           <h2 className="home-doors-title">At the range</h2>
           <Door to="/score" icon="score" who="Volunteers" title="Score a station">
-            Join with the event code and PIN from the organizers, then scan the station sign.
+            Scan the volunteer sign-in code (or type the event code and PIN), then scan the station sign.
           </Door>
           <Door to="/referee" icon="referee" who="Referees" title="Settle disputes">
             See disputed targets and correct scores after a second look.
