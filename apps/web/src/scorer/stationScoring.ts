@@ -46,6 +46,8 @@ export interface StationInfo {
   targetLabels?: string[];
   /** The game this station belongs to, in events with several games. */
   gameName?: string;
+  /** Set when this is a stand of a game one person scores as whole rounds (5-Stand): that game's id. */
+  lineGameId?: string;
 }
 
 export interface Cell {

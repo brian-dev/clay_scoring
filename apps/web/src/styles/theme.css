@@ -280,3 +280,52 @@ input.text:focus { border-color: var(--clay); outline: none; }
 .band .mark .menu-btn svg { width: 16px; height: 16px; color: var(--clay); }
 .band .mark .menu-btn[aria-expanded='true'] svg, .home-top .menu-btn[aria-expanded='true'] svg { color: inherit; }
 .home-top .menu-btn svg { color: var(--clay-text); }
+
+/* 5-Stand with one scorer */
+.line-slots { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.line-slots li { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 8px; min-height: 44px; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.line-slots li .lab { font-size: 0.76rem; color: var(--clay-text); }
+.line-slots li .nm { font-weight: 600; }
+.line-slots li.empty { border-style: dashed; }
+.line-slots li.empty .nm { color: var(--muted); font-weight: 400; }
+.line-move { display: flex; gap: 2px; }
+.line-move button { min-width: 38px; min-height: 38px; border: none; border-radius: 6px; background: transparent; color: var(--ink); font-size: 1.05rem; }
+.line-move button:disabled { opacity: 0.25; cursor: default; }
+.squad-chip { min-height: 40px; padding: 4px 12px; font-size: 0.88rem; }
+.line-hit { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); text-align: left; }
+.line-hit:disabled { opacity: 0.55; cursor: default; }
+.pair4 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair4 button {
+  border: none; border-radius: 14px; color: #fff; font-family: var(--f-label); font-weight: 800; font-size: 1.5rem; letter-spacing: 0.04em;
+  text-transform: uppercase; min-height: 104px; touch-action: manipulation;
+}
+.pair4 .hit { background: var(--hit); }
+.pair4 .miss { background: var(--miss); }
+.pair4 .half { background: var(--strong); color: var(--strong-text); }
+.pair4 button:active { transform: scale(0.98); }
+.line-sheet { display: grid; gap: 10px; }
+.line-row { display: grid; gap: 4px; padding-left: 8px; border-left: 3px solid transparent; }
+.line-row.current { border-left-color: var(--clay); }
+.line-row.left { opacity: 0.65; }
+.line-who { display: flex; align-items: baseline; gap: 8px; }
+.line-who .tally { margin-left: auto; }
+.line-row.current .nm { font-weight: 700; }
+.line-stands { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.line-stand { display: grid; justify-items: center; gap: 2px; padding: 3px 2px 5px; border-radius: 6px; background: var(--surface-2); }
+.line-stand.on { box-shadow: inset 0 0 0 2px var(--clay); }
+.line-stand .lab { font-size: 0.66rem; color: var(--muted); }
+.line-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.ldot { position: relative; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1.5px solid var(--dot-ring); background: transparent; }
+.ldot.h { background: var(--clay); border-color: var(--clay); }
+.ldot.m { border-color: var(--ink); background: var(--surface); }
+.ldot.m::after { content: ''; position: absolute; left: 2px; right: 2px; top: 50%; border-top: 2px solid var(--ink); transform: translateY(-50%) rotate(-45deg); }
+button.ldot::before { content: ''; position: absolute; inset: -5px -2px; }
+.line-rounds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.line-rounds li { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.line-rounds li:first-child { border-top: none; padding-top: 0; }
+.line-round-head { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; padding: 4px 0; border: none; background: none; color: var(--ink); text-align: left; }
+.line-round-head .line-round-sum { grid-column: 1 / -1; }
+.pick-list { display: grid; gap: 6px; }
+.pick-list summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; font-weight: 600; }
+.pick-list .chips { padding-top: 4px; }
+.ready-line { font-size: 0.85rem; color: var(--muted); margin: 0; }

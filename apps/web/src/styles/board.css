@@ -194,3 +194,5 @@
 /* Withdrawn shooters: listed with their scores, not ranked */
 .rk.wd { font-family: var(--f-label); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; border: 1px solid var(--line); }
 .lrow.withdrawn .nm, .lrow.withdrawn .scr { opacity: 0.6; }
+.strow-game { padding: 10px 12px 4px; font-size: 0.76rem; color: var(--clay-text); border-bottom: 1px solid var(--row-line); }
+.strow-game .muted { text-transform: none; letter-spacing: 0; }

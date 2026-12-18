@@ -1,6 +1,7 @@
 import { createSupabaseSideApi } from '../side/supabaseSideApi.ts';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { toDispute, toSquad, toStation, UserFacingError, type RawDispute, type RawSquad, type RawStation, type ScoringApi, type StaffSession } from './api.ts';
+import { createSupabaseLineApi, type LineRoundPayload } from './lineApi.ts';
+import { NoSignalError, toDispute, toPack, toSquad, toStation, UserFacingError, type RawDispute, type RawPack, type RawSquad, type RawStation, type ScoringApi, type StaffSession } from './api.ts';
 import type { ConfirmPayload, DisputePayload, TapPayload } from './outbox.ts';
 import { TransportError, type TapResult, type Transport } from './sync.ts';
 import { normalizeBranding } from '@slayin/core';
@@ -36,6 +37,9 @@ class SupabaseTransport implements Transport {
       }),
     );
   }
+  async saveLineRound(p: LineRoundPayload): Promise<void> {
+    check(await this.client.rpc('save_line_round', { p_round: p }));
+  }
 }
 
 export function createSupabaseApi(url: string, anonKey: string): ScoringApi {
@@ -57,6 +61,8 @@ export function createSupabaseApi(url: string, anonKey: string): ScoringApi {
   };
 
   const userError = (e: { message: string } | null) => new UserFacingError(e?.message ?? 'Something went wrong.');
+  /** A refusal from the database keeps its message; no answer at all is "no signal". */
+  const failure = (message: string, status: number) => (isRetryable(status) ? new NoSignalError() : new UserFacingError(message));
 
   return {
     mode: 'supabase',
@@ -95,20 +101,28 @@ export function createSupabaseApi(url: string, anonKey: string): ScoringApi {
     },
 
     async startStation(stationToken, deviceId, appVersion) {
-      const { data, error } = await client.rpc('start_station_session', {
+      const { data, error, status } = await client.rpc('start_station_session', {
         p_station_token: stationToken,
         p_device_id: deviceId,
         p_app_version: appVersion,
       });
-      if (error) throw userError(error);
+      if (error) throw failure(error.message, status);
       return toStation(data as RawStation);
     },
 
     async squadByToken(squadToken) {
-      const { data, error } = await client.rpc('squad_by_token', { p_squad_token: squadToken });
-      if (error) throw userError(error);
+      const { data, error, status } = await client.rpc('squad_by_token', { p_squad_token: squadToken });
+      if (error) throw failure(error.message, status);
       return toSquad(data as RawSquad);
     },
+
+    async eventPack(eventId) {
+      const { data, error, status } = await client.rpc('event_pack', { p_event: eventId });
+      if (error) throw failure(error.message, status);
+      return toPack(data as RawPack);
+    },
+
+    lineRounds: createSupabaseLineApi(client, failure),
 
     async listDisputes(eventId) {
       const { data, error } = await client.rpc('open_disputes', { p_event: eventId });

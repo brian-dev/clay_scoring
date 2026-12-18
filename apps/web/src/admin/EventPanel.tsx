@@ -23,15 +23,26 @@ export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; on
   const [clearCode, setClearCode] = useState('');
   const [clearing, setClearing] = useState(false);
 
+  const scored = setup.squads.some((q) => q.hasScores);
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    const teamsChanged = ev.teamMode !== setup.event.teamMode;
+    if (teamsChanged && ev.teamMode === 'squads' && setup.shooterCount > 0 &&
+        !confirm('Each squad becomes a team. Squads are named after the team most of their shooters are on, or get a generated name. Continue?')) return;
+    const publishing = ev.publishResults !== setup.event.publishResults || (ev.publishResults && ev.status !== setup.event.status);
     try {
+      if (teamsChanged) await api.setTeamMode(ev.id, ev.teamMode);
       await api.updateEvent(ev.id, {
         name: ev.name, eventDate: ev.eventDate, venue: ev.venue, status: ev.status, tieBreak: ev.tieBreak, publicSlug: ev.publicSlug,
         lewisGroups: ev.lewisGroups, teamBestN: ev.teamBestN, adultNameFormat: ev.adultNameFormat, turnOrder: ev.turnOrder,
+        publishResults: ev.publishResults,
       });
       await onChange();
-      setMsg({ ok: true, text: 'Event saved.' });
+      const winners = !publishing ? ''
+        : !ev.publishResults ? ' Winners are off your website. It can take a minute to catch up.'
+        : ev.status === 'locked' ? ' Winners will show on your website within a minute or two.'
+        : ' Winners will show on your website once the status is Locked (results final).';
+      setMsg({ ok: true, text: `Event saved.${teamsChanged ? ` Teams: ${TEAM_MODES.find((m) => m.id === ev.teamMode)!.label.toLowerCase()}.` : ''}${winners}` });
     } catch (err) {
       setMsg({ ok: false, text: errText(err) });
     }
@@ -169,6 +180,9 @@ export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; on
           </label>
         </div>
         <p className="muted small">Applies to every shooter, adults and under-18s alike. Contact details never appear.</p>
+
+        <TeamModeFields mode={ev.teamMode} scored={scored} onPick={(teamMode) => setEv({ ...ev, teamMode })} />
+        <WebsiteResultsFields ev={ev} onPick={(publishResults) => setEv({ ...ev, publishResults })} />
         <button className="btn btn-clay">Save event</button>
       </form>
 
@@ -185,7 +199,7 @@ export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; on
       <form className="card stack danger-zone" onSubmit={clearScores} aria-label="Clear scores">
         <span className="eyebrow">Clear scores</span>
         <p className="small" style={{ margin: 0 }}>
-          Use after a practice run or a test. Removes <b>every score, station confirmation and dispute</b> for this event and empties the
+          Use after a practice run or a test. Removes <b>every score, 5-Stand round, station confirmation and dispute</b> for this event and empties the
           leaderboards. Stations, divisions, shooters, teams and squads stay as they are.
         </p>
         <p className="muted small" style={{ margin: 0 }}>
@@ -206,83 +220,44 @@ export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; on
           </>
         )}
       </form>
-      <TeamModeCard setup={setup} onChange={onChange} />
-      <WebsiteResultsCard setup={setup} onChange={onChange} />
       <LifecycleCard kind="event" item={setup.event} actions={actions} />
     </div>
   );
 }
 
-/** Whether this event's winners go in the club's results feed, which its own website shows. */
-function WebsiteResultsCard({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
-  const notify = useNotify();
-  const [busy, setBusy] = useState(false);
-  const { id, publishResults: on, status, archivedAt, eventDate } = setup.event;
-  const locked = status === 'locked';
-  const change = async (next: boolean) => {
-    setBusy(true);
-    try {
-      await getAdminApi().updateEvent(id, { publishResults: next });
-      await onChange();
-      notify({
-        ok: true,
-        text: !next ? 'Winners are off your website. It can take a minute to catch up.'
-          : locked ? 'Winners will show on your website within a minute or two.'
-          : 'Winners will show on your website once the status is Locked (results final).',
-      });
-    } catch (e) {
-      notify({ ok: false, text: errText(e) });
-    } finally {
-      setBusy(false);
-    }
-  };
+/** Whether this event's winners go to the club's website (its results feed). Saved with the event. */
+function WebsiteResultsFields({ ev, onPick }: { ev: EventSettings; onPick: (on: boolean) => void }) {
   return (
-    <div className="card stack" role="region" aria-label="Results on your website">
-      <span className="eyebrow">Results on your website</span>
+    <section className="stack" aria-label="Results on your website">
+      <span className="eyebrow" style={{ marginTop: 8 }}>Results on your website</span>
       <label className="check">
-        <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void change(e.target.checked)} />
+        <input type="checkbox" checked={ev.publishResults} onChange={(e) => onPick(e.target.checked)} />
         <span><b>Show winners on our website</b></span>
       </label>
       <p className="muted small" style={{ margin: 0 }}>
         Shows High Overall, each division’s winner and the top team by name, under-18s included, with a link to the full leaderboard.
         Leave it off for tests and practice runs.
       </p>
-      {on && (
+      {ev.publishResults && (
         <p className="small" style={{ margin: 0 }}>
-          {locked ? <>This event’s results are final, so its winners are in your club’s results feed.</>
-            : <>Nothing shows yet. Winners appear when you set the status to <b>Locked (results final)</b>.</>}
-          {!eventDate && <> Add the event’s date so it lands in the right order.</>}
+          {ev.status === 'locked' ? <>With the status on Locked, this event’s winners are in your club’s results feed.</>
+            : <>Winners appear when the status is <b>Locked (results final)</b>.</>}
+          {!ev.eventDate && <> Add the event’s date so it lands in the right order.</>}
         </p>
       )}
-      {archivedAt && <p className="muted small" style={{ margin: 0 }}>Restore this event from the archive to change this.</p>}
-    </div>
+    </section>
   );
 }
 
-/** How teams work for this event: each squad is a team, separate, or none. Fixed once scoring starts. */
-function TeamModeCard({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
-  const notify = useNotify();
-  const scored = setup.squads.some((q) => q.hasScores);
-  const current = TEAM_MODES.find((m) => m.id === setup.event.teamMode) ?? TEAM_MODES[0]!;
-  const change = async (mode: TeamMode) => {
-    const next = TEAM_MODES.find((m) => m.id === mode)!;
-    if (mode === 'squads' && setup.shooterCount > 0 &&
-        !confirm('Each squad becomes a team. Squads are named after the team most of their shooters are on, or get a generated name. Continue?')) return;
-    notify(null);
-    try {
-      await getAdminApi().setTeamMode(setup.event.id, mode);
-      await onChange();
-      notify({ ok: true, text: `Teams: ${next.label.toLowerCase()}.` });
-    } catch (e) {
-      notify({ ok: false, text: errText(e) });
-    }
-  };
+/** How teams work for this event: each squad is a team, separate, or none. Fixed once scoring starts. Saved with the event. */
+function TeamModeFields({ mode, scored, onPick }: { mode: TeamMode; scored: boolean; onPick: (mode: TeamMode) => void }) {
+  const current = TEAM_MODES.find((m) => m.id === mode) ?? TEAM_MODES[0]!;
   return (
-    <div className="card stack">
-      <span className="eyebrow">Teams</span>
+    <section className="stack" aria-label="Teams">
+      <span className="eyebrow" style={{ marginTop: 8 }}>Teams</span>
       <label className="field">
         <span>How teams work</span>
-        <select className="text" value={setup.event.teamMode} disabled={scored} onChange={(e) => void change(e.target.value as TeamMode)}>
+        <select className="text" value={mode} disabled={scored} onChange={(e) => onPick(e.target.value as TeamMode)}>
           {TEAM_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
       </label>
@@ -290,6 +265,6 @@ function TeamModeCard({ setup, onChange }: { setup: EventSetup; onChange: () => 
         {current.help}
         {scored && ' Scoring has started, so this can\u2019t change any more.'}
       </p>
-    </div>
+    </section>
   );
 }

@@ -35,6 +35,12 @@ export interface Game {
   name: string;
   gameType: string | null;
   sortOrder: number;
+  /** False: the game has its own results only, and isn't part of High Overall, divisions or teams. */
+  countsOverall?: boolean;
+  /** Scored as whole rounds by one person (5-Stand): no stand-by-stand confirmations. */
+  oneScorer?: boolean;
+  /** Someone may shoot it again; their best round counts. */
+  reentry?: boolean;
 }
 
 export interface Division {
@@ -61,6 +67,8 @@ export interface Shooter {
   squadId: string | null;
   /** Withdrawn: shown as WD with their scores, but never ranked (no awards, team or Lewis score). */
   withdrawn?: boolean;
+  /** Not in a squad, but has shot a one-scorer game: listed in that game's results only. */
+  gameOnly?: boolean;
 }
 
 export interface Squad {

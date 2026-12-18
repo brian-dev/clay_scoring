@@ -22,6 +22,7 @@ import {
   normalizeBranding,
   resultsEvent,
   RESULTS_FEED_MAX,
+  type LineRound,
   type ResultsEvent,
   type ScoreRecord,
   type SideGameRaw,
@@ -68,9 +69,9 @@ async function buildOnce(client: SupabaseClient, eventId: string): Promise<{ sta
     .single();
   if (evErr || !ev) throw new Error(`event: ${evErr?.message ?? 'not found'}`);
 
-  const [stations, courses, divisions, teams, shooters, squads, scores, confirmations, disputes] = await Promise.all([
+  const [stations, courses, divisions, teams, shooters, squads, scores, confirmations, disputes, lineRounds, lineShooters] = await Promise.all([
     selectAll(client, 'stations', 'id, number, name, target_count, course_id', eventId),
-    selectAll(client, 'courses', 'id, name, game_type, sort_order', eventId),
+    selectAll(client, 'courses', 'id, name, game_type, sort_order, one_scorer, reentry, counts_overall', eventId),
     selectAll(client, 'divisions', 'id, name, sort_order, awards_depth', eventId),
     selectAll(client, 'teams', 'id, name', eventId),
     selectAll(client, 'shooters', 'id, first_name, last_name, is_minor, division_id, team_id, withdrawn_at', eventId),
@@ -80,6 +81,8 @@ async function buildOnce(client: SupabaseClient, eventId: string): Promise<{ sta
     ),
     selectAll(client, 'station_confirmations', 'squad_id, station_id, status', eventId, ['squad_id', 'station_id']),
     selectAll(client, 'disputes', 'id, shooter_id, station_id, resolved_at', eventId),
+    selectAll(client, 'line_rounds', 'id, course_id, status, started_at', eventId, ['id'], (q) => q.neq('status', 'void')),
+    selectAll(client, 'line_round_shooters', 'round_id, shooter_id, start_stand, left_line, marks', eventId, ['round_id', 'shooter_id']),
   ]);
 
   // squad_members has no event_id, so fetch it through the event's squads.
@@ -97,6 +100,26 @@ async function buildOnce(client: SupabaseClient, eventId: string): Promise<{ sta
     }
   }
   const squadOf = new Map(members.map((m) => [m.shooter_id as string, m.squad_id as string]));
+
+  // 5-Stand rounds scored by one person. Anyone registered can shoot them, in a squad or not;
+  // the practice squad (phone checks) never counts.
+  const practiceShooters = new Set<string>();
+  const practiceIds = squads.filter((s) => s.is_practice).map((s) => s.id as string);
+  if (practiceIds.length && lineRounds.length) {
+    const { data, error } = await client.from('squad_members').select('shooter_id').in('squad_id', practiceIds);
+    if (error) throw new Error(`practice squad: ${error.message}`);
+    for (const m of data ?? []) practiceShooters.add(m.shooter_id as string);
+  }
+  const rounds: LineRound[] = lineRounds.map((r) => ({
+    id: r.id as string,
+    gameId: r.course_id as string,
+    status: r.status as LineRound['status'],
+    startedAt: r.started_at as string,
+    shooters: lineShooters
+      .filter((s) => s.round_id === r.id && !practiceShooters.has(s.shooter_id as string))
+      .map((s) => ({ id: s.shooter_id as string, stand: s.start_stand as number, left: s.left_line === true, marks: (s.marks ?? {}) as Record<string, string> })),
+  }));
+  const shotRounds = new Set(rounds.flatMap((r) => r.shooters.map((s) => s.id)));
 
   // Teams: none when team scoring is off; only teams with someone in a squad; when each squad is
   // a team, labelled "Orange Crush · Squad 3".
@@ -127,12 +150,14 @@ async function buildOnce(client: SupabaseClient, eventId: string): Promise<{ sta
     stations: stations.map((s) => ({
       id: s.id as string, number: s.number as number, name: s.name as string, targetCount: s.target_count as number, gameId: s.course_id as string,
     })),
-    games: courses.map((c) => ({ id: c.id as string, name: c.name as string, gameType: (c.game_type as string | null) ?? null, sortOrder: c.sort_order as number })),
+    games: courses.map((c) => ({ id: c.id as string, name: c.name as string, gameType: (c.game_type as string | null) ?? null, sortOrder: c.sort_order as number,
+      oneScorer: c.one_scorer === true, reentry: c.reentry === true, countsOverall: c.counts_overall !== false })),
+    lineRounds: rounds,
     divisions: divisions.map((d) => ({ id: d.id as string, name: d.name as string, sortOrder: d.sort_order as number, awardsDepth: d.awards_depth as number })),
     teams: boardTeams,
-    // Only shooters in a real (non-practice) squad appear on the boards.
+    // Only shooters in a real (non-practice) squad appear on the boards, plus anyone who shot a one-scorer round.
     shooters: shooters
-      .filter((s) => squadOf.has(s.id as string))
+      .filter((s) => squadOf.has(s.id as string) || shotRounds.has(s.id as string))
       .map((s) => ({
         id: s.id as string,
         firstName: s.first_name as string,
@@ -142,6 +167,7 @@ async function buildOnce(client: SupabaseClient, eventId: string): Promise<{ sta
         teamId: teamMode === 'none' ? null : ((s.team_id as string | null) ?? null),
         squadId: squadOf.get(s.id as string) ?? null,
         withdrawn: s.withdrawn_at != null,
+        gameOnly: !squadOf.has(s.id as string),
       })),
     squads: realSquads.map((q) => ({
       id: q.id as string,

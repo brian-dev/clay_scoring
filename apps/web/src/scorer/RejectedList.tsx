@@ -20,7 +20,7 @@ export function RejectedList({ outbox, onClose }: { outbox: Outbox; onClose: () 
           <p style={{ margin: 0 }}>The server refused these. Show this list to a referee.</p>
           {items.map((it) => (
             <div key={it.seq} className="error">
-              <b>{it.kind === 'tap' ? `Target ${it.payload.target_no}` : it.kind === 'confirm' ? 'Station confirmation' : 'Dispute'}</b>: {it.reason}
+              <b>{it.kind === 'tap' ? `Target ${it.payload.target_no}` : it.kind === 'confirm' ? 'Station confirmation' : it.kind === 'line' ? '5-Stand round' : 'Dispute'}</b>: {it.reason}
             </div>
           ))}
         </>
