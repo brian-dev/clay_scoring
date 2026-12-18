@@ -42,7 +42,7 @@ export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; on
         : !ev.publishResults ? ' Winners are off your website. It can take a minute to catch up.'
         : ev.status === 'locked' ? ' Winners will show on your website within a minute or two.'
         : ' Winners will show on your website once the status is Locked (results final).';
-      setMsg({ ok: true, text: `Event saved.${teamsChanged ? ` Teams: ${TEAM_MODES.find((m) => m.id === ev.teamMode)!.label.toLowerCase()}.` : ''}${winners}` });
+      setMsg({ ok: true, text: `Event saved.${teamsChanged ? ` Teams: ${TEAM_MODES.find((m) => m.id === ev.teamMode)!.label.toLowerCase()}.` : ''}${winners}${ev.status === 'locked' && setup.event.status !== 'locked' ? ' The shoot report is ready on the Report tab.' : ''}` });
     } catch (err) {
       setMsg({ ok: false, text: errText(err) });
     }
@@ -103,6 +103,9 @@ export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; on
           <br />
           Clubhouse TV: <a href={tvUrl(location.origin, eventKey(setup.event))} target="_blank" rel="noopener" className="mono">{tvUrl(location.origin, eventKey(setup.event))}</a>
         </p>
+        {setup.event.status === 'locked' && (
+          <p style={{ margin: 0 }}><Link className="btn btn-ink btn-sm" to={`/admin/${ev.id}/report`}>See the shoot report</Link></p>
+        )}
         <p className="muted small">
           Volunteers scan the <Link to={`/admin/${ev.id}/print/volunteers`}>sign-in sheet</Link>, or go to <b>/score</b> and type event code <b className="mono">{setup.event.joinCode}</b> and the scorer PIN. Referees type the referee PIN, then open <b>/referee</b>.
         </p>

@@ -91,6 +91,8 @@ const demoScoreRound = (): number => demoAdmin()?.scoreRound ?? 1;
 export const DEMO_VOLUNTEER_CODE = 'volunteer-demo';
 const demoVolunteerCode = (): string => demoAdmin()?.volunteerCode ?? DEMO_VOLUNTEER_CODE;
 
+export const readDemoStore = (): DemoStore => readStore();
+
 function readStore(): DemoStore {
   try {
     return JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null') ?? { taps: [], confirmed: [], disputes: [] };
@@ -118,7 +120,7 @@ export function clearDemoScoring() {
 }
 
 /** The demo event as a phone would load it: the sample data, or what the demo organizer screens changed. */
-function demoPack(): EventPack {
+export function demoPack(): EventPack {
   const admin = demoAdmin();
   const games = admin?.games ?? [];
   const named = games.filter((g) => (admin?.stations ?? []).some((s) => s.gameId === g.id)).length > 1;

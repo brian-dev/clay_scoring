@@ -3,6 +3,7 @@ import type { Lifecycle, LifecycleApi } from '../lib/lifecycle.ts';
 import type { TeamMode } from './teamNames.ts';
 import type { LineRoundsApi } from '../lib/lineApi.ts';
 import type { ImportRow } from './registration.ts';
+import type { ReportSource } from '../report/report.ts';
 
 /** Organizer-side operations. Implemented for Supabase and for demo mode. */
 
@@ -199,6 +200,8 @@ export interface AdminApi {
   readonly lifecycle: LifecycleApi;
   createEvent(input: { name: string; joinCode: string; scorerPin: string; refereePin: string; displayName: string; orgId?: string | null }): Promise<string>;
   loadSetup(eventId: string): Promise<EventSetup>;
+  /** Everything recorded at the event, for its report. Organizers only. */
+  loadReport(eventId: string): Promise<ReportSource>;
   updateEvent(eventId: string, patch: Partial<Omit<EventSettings, 'id' | 'joinCode'>>): Promise<void>;
   setPins(eventId: string, scorerPin: string, refereePin: string): Promise<void>;
   /** The code in the QR on the volunteer sign-in sheet (signs people in as scorers). */

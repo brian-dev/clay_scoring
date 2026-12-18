@@ -13,6 +13,7 @@ import { RegistrationPanel } from './RegistrationPanel.tsx';
 import { ShootersPanel } from './ShootersPanel.tsx';
 import { SquadsPanel } from './SquadsPanel.tsx';
 import { StationsPanel } from './StationsPanel.tsx';
+import { ReportPanel } from '../report/ReportPanel.tsx';
 import { SideGamesPanel } from '../side/SideGamesPanel.tsx';
 import { hasAccess, managedOrgs, type MyAccount } from '../account/accountApi.ts';
 import { InviteOnly, PendingInvites, useAccount, AdultPage } from '../account/parts.tsx';
@@ -20,7 +21,7 @@ import { ResetPasswordRequest } from '../account/AccountSettings.tsx';
 
 export const errText = (e: unknown) => (e instanceof AdminError || e instanceof Error ? e.message : 'Something went wrong.');
 
-type Tab = 'event' | 'look' | 'stations' | 'divisions' | 'registration' | 'shooters' | 'squads' | 'side';
+type Tab = 'event' | 'look' | 'stations' | 'divisions' | 'registration' | 'shooters' | 'squads' | 'side' | 'report';
 const TABS: [Tab, string][] = [
   ['event', 'Event'],
   ['look', 'Look & branding'],
@@ -30,6 +31,7 @@ const TABS: [Tab, string][] = [
   ['shooters', 'Shooters'],
   ['squads', 'Squads & printing'],
   ['side', 'Side games'],
+  ['report', 'Report'],
 ];
 
 export function SignIn({ onDone, eyebrow = 'Organizers', intro }: { onDone: () => void; eyebrow?: string; intro?: string }) {
@@ -262,6 +264,8 @@ export function AdminApp() {
             {setup && tab === 'squads' && <SquadsPanel setup={setup} onChange={reload} />}
             {setup && tab === 'side' && <SideGamesPanel api={getStaffSideApi()} eventId={setup.event.id} readOnly={closed} />}
             </fieldset>
+            {/* Outside the fieldset: an archived event's report can still be printed and downloaded. */}
+            {setup && tab === 'report' && <ReportPanel key={setup.event.id} setup={setup} />}
           </>
         )}
       </main>
