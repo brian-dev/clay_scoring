@@ -5,6 +5,8 @@ import { Band } from '../components/Brand.tsx';
 import { getAdminApi } from '../lib/env.ts';
 import { hasAccess, roleLabel } from './accountApi.ts';
 import { InviteOnly, PendingInvites, useAccount } from './parts.tsx';
+import { DeleteAccount, NewPasswordForm, ProfileAndSignIn, ResetPasswordRequest } from './AccountSettings.tsx';
+import { useNavigate } from 'react-router-dom';
 
 /** Your account: who you're signed in as, your organizations and invites. */
 export function AccountPage() {
@@ -18,7 +20,13 @@ export function AccountPage() {
         {error && <div className="error" role="alert">{error}</div>}
         {account === undefined && <p className="muted">Loading…</p>}
         {account === null && <SignIn onDone={() => setTick((n) => n + 1)} eyebrow="Birdline account" />}
-        {account && !hasAccess(account) && <InviteOnly account={account} onChange={() => void reload()} onSignOut={signOut} />}
+        {account && !hasAccess(account) && (
+          <>
+            <InviteOnly account={account} onChange={() => void reload()} onSignOut={signOut} />
+            <ProfileAndSignIn account={account} onChange={() => void reload()} />
+            <DeleteAccount account={account} />
+          </>
+        )}
         {account && hasAccess(account) && (
           <>
             <PendingInvites invites={account.invites} onChange={() => void reload()} />
@@ -45,8 +53,36 @@ export function AccountPage() {
                 {account.platform_admin && <Link className="btn btn-line btn-sm" to="/birdline-admin">Birdline admin</Link>}
               </div>
             </div>
+            <ProfileAndSignIn account={account} onChange={() => void reload()} />
+            <DeleteAccount account={account} />
           </>
         )}
+        <LegalLinks />
+      </main>
+    </div>
+  );
+}
+
+export function LegalLinks() {
+  return (
+    <p className="muted small legal-links">
+      <Link to="/terms">Terms of Use</Link> · <Link to="/privacy">Privacy Policy</Link> · <a href="mailto:hello@birdlinescoring.com">hello@birdlinescoring.com</a>
+    </p>
+  );
+}
+
+/** Where a password-reset link lands: choose a new password (or ask for a new link). */
+export function PasswordPage() {
+  const navigate = useNavigate();
+  const [tick, setTick] = useState(0);
+  const { account } = useAccount(tick);
+  return (
+    <div className="admin">
+      <Band label="Password" />
+      <main className="page stack">
+        {account === undefined && <p className="muted">Loading…</p>}
+        {account === null && <ResetPasswordRequest onBack={() => navigate('/account')} />}
+        {account && <NewPasswordForm onDone={() => { setTick((n) => n + 1); navigate('/account'); }} />}
       </main>
     </div>
   );

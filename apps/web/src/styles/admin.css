@@ -279,3 +279,15 @@ textarea.sponsors:focus { border-color: var(--clay); outline: none; }
 .row-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .org-tag { font-weight: 500; opacity: 0.75; }
 .invites-card { border-color: var(--clay); }
+
+/* Account settings, Terms and Privacy */
+.legal h1 { margin: 0; font-size: 1.8rem; }
+.legal h2 { margin: 12px 0 0; font-size: 1.1rem; }
+.legal p, .legal li { line-height: 1.55; max-width: 70ch; }
+.legal ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.legal-links { text-align: center; margin-top: 8px; }
+.danger-zone { border-color: color-mix(in srgb, var(--danger, #b3261e) 45%, transparent); }
+.btn.danger { color: var(--danger, #b3261e); }
+.btn.btn-clay.danger { background: var(--danger, #b3261e); color: #fff; }
+.row-form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.link-btn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }

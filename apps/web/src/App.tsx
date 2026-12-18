@@ -15,7 +15,8 @@ import { ScorerSidePage } from './scorer/ScorerSidePage.tsx';
 import { CoachApp } from './practice/CoachApp.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { ToastProvider } from './lib/toast.tsx';
-import { AccountPage } from './account/AccountPage.tsx';
+import { AccountPage, PasswordPage } from './account/AccountPage.tsx';
+import { LegalPage } from './pages/LegalPage.tsx';
 import { BirdlineAdminPage } from './account/BirdlineAdminPage.tsx';
 import { InvitePage } from './account/InvitePage.tsx';
 import { OrgPage } from './account/OrgPage.tsx';
@@ -52,6 +53,9 @@ export function App() {
       <Route path="/referee" element={<RefereeApp />} />
       <Route path="/admin" element={<AdminApp />} />
       <Route path="/account" element={<AccountPage />} />
+      <Route path="/account/password" element={<PasswordPage />} />
+      <Route path="/terms" element={<LegalPage doc="terms" />} />
+      <Route path="/privacy" element={<LegalPage doc="privacy" />} />
       <Route path="/org/:orgId" element={<OrgPage />} />
       <Route path="/invite/:inviteId" element={<InvitePage />} />
       <Route path="/birdline-admin" element={<BirdlineAdminPage />} />

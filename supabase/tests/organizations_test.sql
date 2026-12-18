@@ -145,4 +145,77 @@ select tests.assert(public.claim_club_access() -> 'roles' = '["coach"]', 'a Poth
 select tests.assert(public.is_coach(), 'and counts as a coach');
 reset role;
 
+\echo '--- suspending and deleting accounts'
+insert into auth.users (id, email, email_confirmed_at) values
+  ('0b000000-0000-4000-8000-0000000000c1', 'solo@club.test', now()),
+  ('0b000000-0000-4000-8000-0000000000c2', 'leaver@club.test', now());
+select tests.login('0b000000-0000-4000-8000-0000000000a1', false);
+set role authenticated;
+do $$
+declare solo uuid; o uuid := (select v from ids where k = 'org');
+begin
+  insert into ids values ('soloinv', public.create_invite(null, 'solo@club.test', 'owner', 'Solo Club'));
+  perform tests.assert(jsonb_array_length(public.admin_accounts()) >= 5, 'the admin lists accounts');
+  perform tests.assert((select (a ->> 'me')::boolean from jsonb_array_elements(public.admin_accounts()) a where a ->> 'email' = 'admin@birdline.test'), 'and marks their own');
+  perform tests.expect_error($q$select public.admin_set_account_suspended('0b000000-0000-4000-8000-0000000000a1', true)$q$, 'your own account');
+  -- Suspend the organization's owner: they lose access at once.
+  perform public.admin_set_account_suspended('0b000000-0000-4000-8000-0000000000b2', true);
+  perform tests.assert((select (a ->> 'suspended')::boolean from jsonb_array_elements(public.admin_accounts()) a where a ->> 'email' = 'org@club.test'), 'suspended shows in the list');
+  perform public.admin_set_org_suspended(o, true);
+end $$;
+reset role;
+
+select tests.login('0b000000-0000-4000-8000-0000000000b2', false);
+set role authenticated;
+select tests.assert(not public.is_admin((select v from ids where k = 'event')), 'a suspended account manages nothing');
+reset role;
+select tests.login('0b000000-0000-4000-8000-0000000000b1', false);  -- organizer in the suspended org
+set role authenticated;
+select tests.assert(not public.is_admin((select v from ids where k = 'event')), 'nobody manages a suspended organization''s events');
+reset role;
+select tests.login('0b000000-0000-4000-8000-0000000000a1', false);
+set role authenticated;
+select public.admin_set_account_suspended('0b000000-0000-4000-8000-0000000000b2', false);
+select public.admin_set_org_suspended((select v from ids where k = 'org'), false);
+reset role;
+select tests.login('0b000000-0000-4000-8000-0000000000b2', false);
+set role authenticated;
+select tests.assert(public.is_admin((select v from ids where k = 'event')), 'lifting both restores access');
+-- The only owner of an organization with events and people can't delete their account.
+select tests.assert(jsonb_array_length(public.account_delete_blockers()) = 1, 'the blocker is shown in advance');
+select tests.expect_error($$select public.delete_my_account()$$, 'only owner of Cedar Creek Clays');
+reset role;
+
+-- A solo owner with no events: the account and the empty organization go together.
+select tests.login('0b000000-0000-4000-8000-0000000000c1', false);
+set role authenticated;
+select public.accept_invite((select v from ids where k = 'soloinv'));
+select tests.assert(jsonb_array_length(public.account_delete_blockers()) = 0, 'nothing blocks a solo owner with no events');
+select public.delete_my_account();
+reset role;
+select tests.assert(not exists (select 1 from auth.users where email = 'solo@club.test'), 'the account is gone');
+select tests.assert(not exists (select 1 from public.organizations where name = 'Solo Club'), 'and its empty organization');
+
+-- An organizer leaving Birdline: memberships and roles go; the event stays.
+insert into public.org_members (org_id, user_id, role, email) values ((select v from ids where k = 'org'), '0b000000-0000-4000-8000-0000000000c2', 'organizer', 'leaver@club.test');
+insert into public.staff (event_id, user_id, role, display_name) values ((select v from ids where k = 'event'), '0b000000-0000-4000-8000-0000000000c2', 'admin', 'Leaver');
+select tests.login('0b000000-0000-4000-8000-0000000000c2', false);
+set role authenticated;
+select public.delete_my_account();
+reset role;
+select tests.assert(not exists (select 1 from public.org_members where user_id = '0b000000-0000-4000-8000-0000000000c2')
+                    and not exists (select 1 from public.staff where user_id = '0b000000-0000-4000-8000-0000000000c2'), 'memberships and event roles are removed');
+select tests.assert(exists (select 1 from public.events where id = (select v from ids where k = 'event')), 'the organization''s event stays');
+
+-- The only Birdline admin can't delete their account.
+select tests.login('0b000000-0000-4000-8000-0000000000a1', false);
+set role authenticated;
+select tests.expect_error($$select public.delete_my_account()$$, 'only Birdline admin');
+select tests.expect_error($$select public.admin_set_org_suspended('00000000-0000-4000-8000-000000000000', true)$$, 'no longer exists');
+reset role;
+select tests.login('0b000000-0000-4000-8000-0000000000b1', false);
+set role authenticated;
+select tests.expect_error($$select public.admin_accounts()$$, 'Only the Birdline admin');
+reset role;
+
 \echo 'ALL ORGANIZATION TESTS PASSED'

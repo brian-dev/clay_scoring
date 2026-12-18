@@ -85,7 +85,50 @@ export interface AdminOverview {
   invites: { id: string; email: string; org_name: string; expires_at: string; expired: boolean }[];
 }
 
+export interface AdminAccount {
+  id: string;
+  email: string;
+  name: string;
+  created_at: string;
+  last_sign_in_at: string | null;
+  verified: boolean;
+  suspended: boolean;
+  me: boolean;
+  platform_admin: boolean;
+  orgs: { id: string; name: string; role: OrgRole }[];
+}
+
+/** How this account can sign in. */
+export interface SignInMethods {
+  google: boolean;
+  /** Has a password set (email provider). */
+  password: boolean;
+}
+
+export interface DeleteBlocker {
+  org_id: string;
+  org_name: string;
+  people: number;
+  events: number;
+}
+
 export interface AccountApi {
+  // Your own account
+  updateName(name: string): Promise<void>;
+  /** Sends a confirmation link to the new address; the change happens when it's opened. */
+  changeEmail(email: string): Promise<void>;
+  setPassword(password: string): Promise<void>;
+  signInMethods(): Promise<SignInMethods>;
+  connectGoogle(): Promise<void>;
+  sendPasswordReset(email: string): Promise<void>;
+  signOutEverywhere(): Promise<void>;
+  deleteBlockers(): Promise<DeleteBlocker[]>;
+  deleteAccount(): Promise<void>;
+  // The Birdline admin
+  adminAccounts(): Promise<AdminAccount[]>;
+  setAccountSuspended(userId: string, suspended: boolean): Promise<void>;
+  setOrgSuspended(orgId: string, suspended: boolean): Promise<void>;
+
   myAccount(): Promise<MyAccount | null>;
   createInvite(orgId: string | null, email: string, role: OrgRole, orgName?: string): Promise<string>;
   inviteInfo(inviteId: string): Promise<InviteInfo | null>;

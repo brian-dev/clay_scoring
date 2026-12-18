@@ -191,6 +191,8 @@ export function HomePage() {
         <nav aria-label="Birdline links">
           <a href="https://birdlinescoring.com">About Birdline</a>
           {!isDemo && <a href="https://demo.birdlinescoring.com">Try the demo</a>}
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
           <a href="mailto:hello@birdlinescoring.com">hello@birdlinescoring.com</a>
         </nav>
       </footer>

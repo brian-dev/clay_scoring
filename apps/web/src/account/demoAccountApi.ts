@@ -1,4 +1,4 @@
-import { AccountError, type AccountApi, type AdminOverview, type MyAccount, type OrgDetails, type OrgRole } from './accountApi.ts';
+import { AccountError, type AccountApi, type AdminAccount, type AdminOverview, type MyAccount, type OrgDetails, type OrgRole } from './accountApi.ts';
 
 /**
  * Demo accounts: you're the owner of Cedar Creek Gun Club and the Birdline admin. Invites you
@@ -10,7 +10,7 @@ const ME = 'demo-user';
 interface DemoOrg { id: string; name: string; slug: string; suspended: boolean; created_at: string }
 interface DemoMember { org: string; user: string; email: string; name: string; role: OrgRole; since: string }
 interface DemoInvite { id: string; org: string | null; org_name: string | null; email: string; role: OrgRole; expires_at: string; accepted: boolean; revoked: boolean }
-interface Store { seq: number; orgs: DemoOrg[]; members: DemoMember[]; invites: DemoInvite[] }
+interface Store { seq: number; orgs: DemoOrg[]; members: DemoMember[]; invites: DemoInvite[]; name?: string; google?: boolean; password?: boolean; suspended?: string[] }
 
 const fresh = (): Store => ({
   seq: 0,
@@ -50,11 +50,70 @@ export function createDemoAccountApi(signedIn: () => Promise<boolean>): AccountA
   const live = (i: DemoInvite) => !i.accepted && !i.revoked && new Date(i.expires_at) > new Date();
 
   return {
+    async updateName(name) {
+      const n = clean(name);
+      if (n.length > 80) throw new AccountError('Names can be up to 80 characters.');
+      tx((s) => {
+        s.name = n;
+        for (const m of s.members) if (m.user === ME) m.name = n;
+      });
+    },
+    async changeEmail(email) {
+      if (!validEmail(email.trim())) throw new AccountError('Enter a valid email address.');
+    },
+    async setPassword(password) {
+      if (password.length < 8) throw new AccountError('Use at least 8 characters.');
+      tx((s) => void (s.password = true));
+    },
+    async signInMethods() {
+      const s = load();
+      return { google: !!s.google, password: !!s.password };
+    },
+    async connectGoogle() {
+      tx((s) => void (s.google = true));
+    },
+    async sendPasswordReset(email) {
+      if (!validEmail(email.trim())) throw new AccountError('Enter a valid email address.');
+    },
+    async signOutEverywhere() {},
+    async deleteBlockers() {
+      const s = load();
+      return s.members.filter((m) => m.user === ME && m.role === 'owner' && owners(s, m.org) === 1 && (s.members.filter((x) => x.org === m.org).length > 1 || m.org === 'demo-org'))
+        .map((m) => ({ org_id: m.org, org_name: s.orgs.find((o) => o.id === m.org)!.name, people: s.members.filter((x) => x.org === m.org).length - 1, events: m.org === 'demo-org' ? 1 : 0 }));
+    },
+    async deleteAccount() {
+      throw new AccountError('The demo account can’t be deleted. On Birdline, this removes your sign-in and memberships; events and scores stay.');
+    },
+    async adminAccounts(): Promise<AdminAccount[]> {
+      const s = load();
+      const people = new Map<string, DemoMember[]>();
+      for (const m of s.members) people.set(m.user, [...(people.get(m.user) ?? []), m]);
+      return [...people.entries()].map(([user, ms]) => ({
+        id: user, email: ms[0]!.email, name: ms[0]!.name, created_at: ms[0]!.since, last_sign_in_at: user === ME ? new Date().toISOString() : null,
+        verified: true, suspended: (s.suspended ?? []).includes(user), me: user === ME, platform_admin: user === ME,
+        orgs: ms.map((m) => ({ id: m.org, name: s.orgs.find((o) => o.id === m.org)!.name, role: m.role })),
+      }));
+    },
+    async setAccountSuspended(userId, suspended) {
+      if (userId === ME) throw new AccountError('You can’t suspend your own account.');
+      tx((s) => {
+        const list = new Set(s.suspended ?? []);
+        if (suspended) list.add(userId); else list.delete(userId);
+        s.suspended = [...list];
+      });
+    },
+    async setOrgSuspended(orgId, suspended) {
+      tx((s) => {
+        const o = s.orgs.find((x) => x.id === orgId);
+        if (!o) throw new AccountError('That organization no longer exists.');
+        o.suspended = suspended;
+      });
+    },
     async myAccount() {
       if (!(await signedIn())) return null;
       const s = load();
       const acct: MyAccount = {
-        email: 'organizer@demo', email_verified: true, name: 'Demo Organizer', platform_admin: true,
+        email: 'organizer@demo', email_verified: true, name: s.name ?? 'Demo Organizer', platform_admin: true,
         orgs: s.members.filter((m) => m.user === ME).map((m) => {
           const o = s.orgs.find((x) => x.id === m.org)!;
           return { id: o.id, name: o.name, slug: o.slug, role: m.role, suspended: o.suspended };

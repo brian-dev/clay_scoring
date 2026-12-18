@@ -4,7 +4,7 @@ import { SignIn } from '../admin/AdminApp.tsx';
 import { Band } from '../components/Brand.tsx';
 import { getAccountApi } from '../lib/env.ts';
 import { useNotify } from '../lib/toast.tsx';
-import { inviteLink, type AdminOverview } from './accountApi.ts';
+import { inviteLink, type AdminAccount, type AdminOverview } from './accountApi.ts';
 import { accountErr, CopyLink, useAccount } from './parts.tsx';
 
 /** For the Birdline admin: invite new organizations and see them all. */
@@ -14,13 +14,16 @@ export function BirdlineAdminPage() {
   const [tick, setTick] = useState(0);
   const { account } = useAccount(tick);
   const [data, setData] = useState<AdminOverview | null>(null);
+  const [people, setPeople] = useState<AdminAccount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ orgName: '', email: '' });
   const [newLink, setNewLink] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setData(await api.adminOverview());
+      const [o, a] = await Promise.all([api.adminOverview(), api.adminAccounts()]);
+      setData(o);
+      setPeople(a);
       setError(null);
     } catch (e) {
       setError(accountErr(e));
@@ -40,6 +43,16 @@ export function BirdlineAdminPage() {
       await load();
     } catch (err) {
       notify({ ok: false, text: accountErr(err) });
+    }
+  };
+
+  const act = async (fn: () => Promise<void>, ok: string) => {
+    try {
+      await fn();
+      notify({ ok: true, text: ok });
+      await load();
+    } catch (e) {
+      notify({ ok: false, text: accountErr(e) });
     }
   };
 
@@ -92,7 +105,7 @@ export function BirdlineAdminPage() {
                 <span className="eyebrow">Organizations · {data.orgs.length}</span>
                 <div className="scroll">
                   <table className="tbl" aria-label="All organizations">
-                    <thead><tr><th>Name</th><th>Owners</th><th>People</th><th>Events</th><th>Since</th></tr></thead>
+                    <thead><tr><th>Name</th><th>Owners</th><th>People</th><th>Events</th><th>Since</th><th><span className="sr-only">Actions</span></th></tr></thead>
                     <tbody>
                       {data.orgs.map((o) => (
                         <tr key={o.id}>
@@ -101,6 +114,48 @@ export function BirdlineAdminPage() {
                           <td>{o.members}</td>
                           <td>{o.events}</td>
                           <td className="mono">{new Date(o.created_at).toLocaleDateString()}</td>
+                          <td>
+                            <button type="button" className="btn btn-line btn-sm" onClick={() => {
+                              if (!o.suspended && !confirm(`Suspend ${o.name}? Its people lose access to its events until you turn it back on. Public boards stay up.`)) return;
+                              void act(() => api.setOrgSuspended(o.id, !o.suspended), o.suspended ? `${o.name} is back on.` : `${o.name} suspended.`);
+                            }}>{o.suspended ? `Turn ${o.name} back on` : `Suspend ${o.name}`}</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {people && (
+              <div className="card stack" role="region" aria-label="Accounts">
+                <span className="eyebrow">Accounts · {people.length}</span>
+                <p className="muted small" style={{ margin: 0 }}>Suspending an account signs it out everywhere and blocks it from every organization until you turn it back on.</p>
+                <div className="scroll">
+                  <table className="tbl" aria-label="All accounts">
+                    <thead><tr><th>Person</th><th>Organizations</th><th>Last sign-in</th><th>Joined</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                    <tbody>
+                      {people.map((p) => (
+                        <tr key={p.id}>
+                          <td>
+                            <b>{p.name || p.email}</b>{p.me && <span className="muted"> (you)</span>}
+                            {p.platform_admin && <span className="pill" style={{ marginLeft: 6 }}>Birdline admin</span>}
+                            {p.suspended && <span className="pill" style={{ marginLeft: 6 }}>Suspended</span>}
+                            <div className="muted small">{p.email}{p.verified ? '' : ' · not confirmed'}</div>
+                          </td>
+                          <td>{p.orgs.length ? p.orgs.map((o) => `${o.name} (${o.role})`).join(', ') : <span className="muted">none</span>}</td>
+                          <td className="mono">{p.last_sign_in_at ? new Date(p.last_sign_in_at).toLocaleDateString() : '—'}</td>
+                          <td className="mono">{new Date(p.created_at).toLocaleDateString()}</td>
+                          <td>
+                            {!p.me && (
+                              <button type="button" className="btn btn-line btn-sm" onClick={() => {
+                                const who = p.name || p.email;
+                                if (!p.suspended && !confirm(`Suspend ${who}? They're signed out everywhere and can't open anything until you turn them back on.`)) return;
+                                void act(() => api.setAccountSuspended(p.id, !p.suspended), p.suspended ? `${who} can sign in again.` : `${who} suspended.`);
+                              }}>{p.suspended ? `Unsuspend ${p.name || p.email}` : `Suspend ${p.name || p.email}`}</button>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

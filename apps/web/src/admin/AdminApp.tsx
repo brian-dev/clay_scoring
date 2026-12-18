@@ -16,6 +16,7 @@ import { StationsPanel } from './StationsPanel.tsx';
 import { SideGamesPanel } from '../side/SideGamesPanel.tsx';
 import { hasAccess, managedOrgs, type MyAccount } from '../account/accountApi.ts';
 import { InviteOnly, PendingInvites, useAccount } from '../account/parts.tsx';
+import { ResetPasswordRequest } from '../account/AccountSettings.tsx';
 
 export const errText = (e: unknown) => (e instanceof AdminError || e instanceof Error ? e.message : 'Something went wrong.');
 
@@ -35,7 +36,7 @@ export function SignIn({ onDone, eyebrow = 'Organizers', intro }: { onDone: () =
   const api = getAdminApi();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [mode, setMode] = useState<'in' | 'up' | 'link'>('link');
+  const [mode, setMode] = useState<'in' | 'up' | 'link' | 'reset'>('link');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   if (mode === 'link') {
@@ -70,9 +71,11 @@ export function SignIn({ onDone, eyebrow = 'Organizers', intro }: { onDone: () =
           </>
         )}
         <button type="button" className="btn btn-line btn-sm" onClick={() => setMode('in')}>Use a password instead</button>
+        <SignInLegal />
       </form>
     );
   }
+  if (mode === 'reset') return <ResetPasswordRequest initialEmail={email} onBack={() => setMode('in')} />;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -86,17 +89,27 @@ export function SignIn({ onDone, eyebrow = 'Organizers', intro }: { onDone: () =
   };
   return (
     <form className="card stack" onSubmit={submit}>
-      <span className="eyebrow">Organizers</span>
-      <h2>{mode === 'in' ? 'Sign in' : 'Create an organizer account'}</h2>
+      <span className="eyebrow">{eyebrow}</span>
+      <h2>{mode === 'in' ? 'Sign in' : 'Create an account'}</h2>
       {error && <div className="error" role="alert">{error}</div>}
       <label className="field"><span>Email</span><input className="text" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
       <label className="field"><span>Password</span><input className="text" type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required /></label>
       <button className="btn btn-clay">{mode === 'in' ? 'Sign in' : 'Create account'}</button>
+      {mode === 'in' && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setMode('reset')}>Forgot your password?</button>}
       <button type="button" className="btn btn-line btn-sm" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
-        {mode === 'in' ? 'New organizer? Create an account' : 'Have an account? Sign in'}
+        {mode === 'in' ? 'Invited? Create an account with a password' : 'Have an account? Sign in'}
       </button>
       <button type="button" className="btn btn-line btn-sm" onClick={() => setMode('link')}>Sign in with Google or an email link</button>
+      <SignInLegal />
     </form>
+  );
+}
+
+function SignInLegal() {
+  return (
+    <p className="muted small" style={{ margin: 0 }}>
+      Birdline is invite only. By signing in you agree to the <Link to="/terms">Terms of Use</Link> and <Link to="/privacy">Privacy Policy</Link>.
+    </p>
   );
 }
 
