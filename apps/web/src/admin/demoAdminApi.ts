@@ -10,6 +10,7 @@ import {
   type EventSetup,
   type ImportResult,
 } from './adminApi.ts';
+import type { RoundLayout } from '@slayin/core';
 import { DIVISION_PRESET } from './registration.ts';
 import { createDemoLineApi, demoLineRounds } from '../lib/demoLine.ts';
 import { clearDemoScoring, DEMO_VOLUNTEER_CODE, demoScored } from '../lib/demoApi.ts';
@@ -182,6 +183,16 @@ export function createDemoAdminApi(): AdminApi {
   const touchSquadOf = (sid: string) => {
     for (const q of state.squads) if (q.members.some((m) => m.shooterId === sid)) q.changedAt = new Date().toISOString();
   };
+  const addStations = (gameId: string, layout: RoundLayout) => {
+    let next = Math.max(0, ...state.stations.map((x) => x.number)) + 1;
+    for (const st of layout.stations) {
+      const kinds = st.presentations.map((p) => p.kind);
+      state.stations.push({
+        id: id('st'), number: next++, name: st.name, targetCount: st.targets.length, qrToken: id('stn'),
+        presentation: kinds[0] ?? 'single', gameId, presentationSummary: summarizeKinds(kinds),
+      });
+    }
+  };
   let signedIn = true;
 
   return {
@@ -301,10 +312,10 @@ export function createDemoAdminApi(): AdminApi {
       return cleared;
     },
 
-    async saveStation(_e, _c, s) {
+    async saveStation(_e, courseId, s) {
       if (state.stations.some((x) => x.number === s.number && x.id !== s.id)) throw new AdminError(`Station ${s.number} already exists.`);
       if (s.id) state.stations = state.stations.map((x) => (x.id === s.id ? { ...x, ...s, id: x.id } : x));
-      else state.stations.push({ ...s, id: id('st'), qrToken: id('stn'), gameId: 'demo-course', presentationSummary: '' });
+      else state.stations.push({ ...s, id: id('st'), qrToken: id('stn'), gameId: courseId, presentationSummary: '' });
       save();
     },
     async deleteStation(stationId) {
@@ -316,13 +327,27 @@ export function createDemoAdminApi(): AdminApi {
       const gameId = id('game');
       const games = (state.games ??= []);
       games.push({ id: gameId, name: name.trim(), gameType: layout.gameType, turnOrder: layout.turnOrder, sortOrder: Math.max(0, ...games.map((g) => g.sortOrder)) + 1, ...GAME_DEFAULTS, oneScorer: canRunLine(layout) });
-      let next = Math.max(0, ...state.stations.map((x) => x.number)) + 1;
-      for (const st of layout.stations) {
-        const kinds = st.presentations.map((p) => p.kind);
-        state.stations.push({
-          id: id('st'), number: next++, name: st.name, targetCount: st.targets.length, qrToken: id('stn'),
-          presentation: kinds[0] ?? 'single', gameId, presentationSummary: summarizeKinds(kinds),
-        });
+      addStations(gameId, layout);
+      save();
+    },
+    async setGame(gameId, name, layout) {
+      if (!name.trim()) throw new AdminError('Give the game a name.');
+      const own = new Set(state.stations.filter((x) => x.gameId === gameId).map((x) => x.id));
+      if (demoLineRounds(gameId).length || demoScored().stations.size > 0 && [...own].some((x) => demoScored().stations.has(x))) {
+        throw new AdminError('This game already has scores. Clear the scores first (Event tab), then change it.');
+      }
+      state.games = (state.games ?? []).map((g) => (g.id === gameId
+        ? { ...g, name: name.trim(), gameType: layout?.gameType ?? null, turnOrder: layout?.turnOrder ?? 'one-at-a-time', oneScorer: !!layout && canRunLine(layout) }
+        : g));
+      if (layout) {
+        state.stations = state.stations.filter((x) => x.gameId !== gameId);
+        for (const q of state.squads) if (q.startStationId && own.has(q.startStationId)) q.startStationId = null;
+        addStations(gameId, layout);
+        // 1, 2, 3... across the event, in game order.
+        const order = new Map(state.games.map((g) => [g.id, g.sortOrder]));
+        state.stations = [...state.stations]
+          .sort((a, b) => (order.get(a.gameId) ?? 0) - (order.get(b.gameId) ?? 0) || a.number - b.number)
+          .map((x, i) => ({ ...x, number: i + 1 }));
       }
       save();
     },

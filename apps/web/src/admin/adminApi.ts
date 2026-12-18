@@ -218,6 +218,11 @@ export interface AdminApi {
   /** Adds a game from a layout (a standard one, or edited); its stations get the next numbers. */
   addGame(eventId: string, name: string, layout: RoundLayout): Promise<void>;
   renameGame(gameId: string, name: string): Promise<void>;
+  /**
+   * Picks or changes a game's type, the event's first game included: its stations are replaced by the
+   * layout's. With no layout it becomes your own stations, keeping the ones it has. Refused once it has scores.
+   */
+  setGame(gameId: string, name: string, layout: RoundLayout | null): Promise<void>;
   updateGame(gameId: string, patch: Partial<GameSettings>): Promise<void>;
   /** 5-Stand rounds: list them, or correct one. */
   lineRounds: LineRoundsApi;

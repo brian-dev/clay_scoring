@@ -1,4 +1,4 @@
-import { gameType, type RoundLayout } from '@slayin/core';
+import { GAME_TYPES, gameType, type RoundLayout } from '@slayin/core';
 import { useNotify } from '../lib/toast.tsx';
 import { useState } from 'react';
 import { RoundBuilder } from '../practice/RoundBuilder.tsx';
@@ -100,6 +100,9 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
   const setMsg = useNotify();
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
+  /** The game whose type is being picked, and one whose empty list the organizer chose to fill by hand. */
+  const [changing, setChanging] = useState<string | null>(null);
+  const [byHand, setByHand] = useState<string | null>(null);
   const total = setup.stations.reduce((n, s) => n + s.targetCount, 0);
   const nextNumber = Math.max(0, ...setup.stations.map((s) => s.number)) + 1;
   const withStations = setup.games.filter((g) => setup.stations.some((s) => s.gameId === g.id));
@@ -115,12 +118,12 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
       return false;
     }
   };
-  const save = (v: StationInput, ok: string) => {
+  const save = (gameId: string, v: StationInput, ok: string) => {
     if (setup.stations.some((s) => s.number === v.number && s.id !== v.id)) {
       setMsg({ ok: false, text: `Station ${v.number} is already used in this event. Station numbers run across all games.` });
       return Promise.resolve();
     }
-    return run(() => api.saveStation(setup.event.id, setup.courseId, v), ok).then(() => {});
+    return run(() => api.saveStation(setup.event.id, gameId, v), ok).then(() => {});
   };
 
   const toInput = (s: AdminStation): StationInput => ({ id: s.id, number: s.number, name: s.name, targetCount: s.targetCount, presentation: s.presentation });
@@ -132,15 +135,28 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
     }
   };
 
+  /** Picks or changes a game's type. A name the organizer chose is kept; a standard one follows the game. */
+  const changeGame = async (g: AdminGame, layout: RoundLayout | null) => {
+    const count = setup.stations.filter((s) => s.gameId === g.id).length;
+    const what = layout ? gameType(layout.gameType).name : 'your own stations';
+    if (layout && count > 0 && !confirm(`Change ${g.name} to ${what}? Its ${count} station${count === 1 ? ' is' : 's are'} replaced, so print new signs. Squads starting there lose their start station.`)) return;
+    const standard = g.name === 'Main course' || GAME_TYPES.some((x) => x.name === g.name);
+    const name = !standard ? g.name : layout ? gameType(layout.gameType).name : 'Main course';
+    if (await run(() => api.setGame(g.id, name, layout), layout ? `${name} is set up with ${layout.stations.length} stations.` : `${name} now has your own stations. Edit them below.`)) {
+      setChanging(null);
+      setByHand(null);
+    }
+  };
+
   return (
     <div className="stack">
       <div className="card stack">
         <div className="divhead">
           <span className="eyebrow">Games</span>
-          <span className="muted small"><b>{withStations.length || 1}</b> {withStations.length === 1 ? 'game' : 'games'} · <b>{setup.stations.length}</b> stations · <b>{total}</b> targets per shooter</span>
+          <span className="muted small"><b>{withStations.length || 1}</b> {withStations.length <= 1 ? 'game' : 'games'} · <b>{setup.stations.length}</b> stations · <b>{total}</b> targets per shooter</span>
         </div>
         <p className="muted small" style={{ margin: 0 }}>
-          Run one game or several (trap, skeet, sporting, 5-Stand, Whizbang…). With two or more, each game gets its own leaderboard and the
+          Run one game or several (trap, skeet, sporting, 5-Stand, Whizbang…). Pick a game, or set up your own stations; you can change it until it has scores. With two or more, each game gets its own leaderboard and the
           High Overall adds up the ones you count. Every station gets its own QR sign (Squads &amp; printing tab), except 5-Stand with one scorer, which
           has one sign for the whole line. Station numbers run across all games.
         </p>
@@ -150,6 +166,25 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
         const stations = setup.stations.filter((s) => s.gameId === g.id);
         const targets = stations.reduce((n, s) => n + s.targetCount, 0);
         const custom = g.gameType === null;
+        // A new event starts with an empty game: pick what it is first.
+        if (changing === g.id || (custom && stations.length === 0 && byHand !== g.id)) {
+          const fresh = changing !== g.id;
+          return (
+            <section className="stack" key={g.id} aria-label={g.name}>
+              <RoundBuilder
+                heading={fresh ? 'Pick your game' : `Change ${g.name}`}
+                action={(n) => `Use ${n}`}
+                initial={g.gameType ?? 'sporting'}
+                onAdd={(layout) => changeGame(g, layout)}
+                onCancel={() => (fresh ? setByHand(g.id) : setChanging(null))}
+                cancelLabel={fresh ? 'Set up my own stations' : 'Cancel'}
+              />
+              {!fresh && !custom && (
+                <button className="btn btn-line btn-sm" onClick={() => void changeGame(g, null)}>Keep these stations and edit them one by one</button>
+              )}
+            </section>
+          );
+        }
         return (
           <section className="card stack game" key={g.id} aria-label={g.name}>
             <div className="divhead">
@@ -175,7 +210,7 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
                       <StationRow
                         key={`${s.id}-${s.number}-${s.targetCount}-${s.name}-${s.presentation}`}
                         station={toInput(s)}
-                        onSave={(v) => save(v, `Station ${v.number} saved.`)}
+                        onSave={(v) => save(g.id, v, `Station ${v.number} saved.`)}
                         onDelete={() =>
                           confirm(`Remove station ${s.number}? Any scores already recorded there are deleted too.`)
                             ? run(() => api.deleteStation(s.id), `Station ${s.number} removed.`).then(() => {})
@@ -186,7 +221,7 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
                     <StationRow
                       key={`new-${nextNumber}`}
                       station={{ number: nextNumber, name: '', targetCount: 10, presentation: 'report_pair' }}
-                      onSave={(v) => save(v, `Station ${v.number} added.`)}
+                      onSave={(v) => save(g.id, v, `Station ${v.number} added.`)}
                     />
                   </tbody>
                 </table>
@@ -209,8 +244,9 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
                   stands={stations.map((s) => ({ id: s.id, name: s.name, targetCount: s.targetCount, turns: [] }))} />
               </details>
             )}
+            <div className="row-form">
+              <button className="btn btn-line btn-sm" onClick={() => setChanging(g.id)}>{custom && stations.length === 0 ? 'Pick a game instead' : 'Change the game'}</button>
             {setup.games.length > 1 && (
-              <div>
                 <button
                   className="btn btn-line btn-sm"
                   onClick={() =>
@@ -220,8 +256,8 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
                 >
                   Remove {g.name}
                 </button>
-              </div>
             )}
+            </div>
           </section>
         );
       })}
@@ -234,9 +270,9 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
           </label>
           <RoundBuilder heading="Add a game" action={(n) => `Add ${n}`} onAdd={addGame} onCancel={() => setAdding(false)} />
         </div>
-      ) : (
+      ) : setup.stations.length > 0 ? (
         <button className="btn btn-clay" onClick={() => setAdding(true)}>+ Add a game</button>
-      )}
+      ) : null}
     </div>
   );
 }

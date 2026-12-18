@@ -1,5 +1,5 @@
 import { createSupabaseLineApi } from '../lib/lineApi.ts';
-import { normalizeBranding, type GameType } from '@slayin/core';
+import { normalizeBranding, type GameType, type RoundLayout } from '@slayin/core';
 import { summarizeKinds } from './games.ts';
 import { getStaffClient } from '../lib/staffClient.ts';
 import { rememberSignInReturn } from '../lib/signInReturn.ts';
@@ -17,6 +17,11 @@ import {
 } from './adminApi.ts';
 
 type Row = Record<string, any>; // eslint-ish: rows come straight from PostgREST
+
+const rawLayout = (layout: RoundLayout) => ({
+  turn_order: layout.turnOrder,
+  stations: layout.stations.map((st) => ({ name: st.name, presentations: st.presentations, targets: st.targets })),
+});
 
 export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
   // Separate session from the volunteer app, so a phone can be both.
@@ -264,8 +269,11 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         p_event: eventId,
         p_name: name,
         p_game_type: layout.gameType,
-        p_layout: { turn_order: layout.turnOrder, stations: layout.stations.map((st) => ({ name: st.name, presentations: st.presentations, targets: st.targets })) },
+        p_layout: rawLayout(layout),
       }));
+    },
+    async setGame(gameId, name, layout) {
+      must(await db.rpc('set_event_game', { p_course: gameId, p_name: name, p_game_type: layout?.gameType ?? null, p_layout: layout && rawLayout(layout) }));
     },
     async renameGame(gameId, name) {
       must(await db.rpc('rename_event_game', { p_course: gameId, p_name: name }));
