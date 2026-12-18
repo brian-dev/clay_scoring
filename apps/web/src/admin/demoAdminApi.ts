@@ -93,7 +93,7 @@ function seed(): DemoState {
     event: {
       id: 'demo-event', name: DEMO_EVENT_NAME, eventDate: '2027-04-10', venue: 'Cedar Creek Sporting Grounds',
       joinCode: DEMO_JOIN_CODE, status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time', branding: demoBranding(), publicSlug: 'cedar-creek-classic',
-      archivedAt: null, deletedAt: null, squadSize: 4, cardsPrintedAt: null, teamMode: 'separate',
+      archivedAt: null, deletedAt: null, squadSize: 4, cardsPrintedAt: null, teamMode: 'separate', publishResults: false,
     },
     games: [{ id: 'demo-course', name: 'Sporting clays', gameType: null, turnOrder: 'one-at-a-time', sortOrder: 0 }],
     stations,
@@ -131,6 +131,7 @@ export function createDemoAdminApi(): AdminApi {
     state.event.squadSize ??= 4;
     state.event.cardsPrintedAt ??= null;
     state.event.teamMode ??= 'separate';
+    state.event.publishResults ??= false;
   } catch {
     state = seed();
   }

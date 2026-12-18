@@ -207,7 +207,54 @@ export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; on
         )}
       </form>
       <TeamModeCard setup={setup} onChange={onChange} />
+      <WebsiteResultsCard setup={setup} onChange={onChange} />
       <LifecycleCard kind="event" item={setup.event} actions={actions} />
+    </div>
+  );
+}
+
+/** Whether this event's winners go in the club's results feed, which its own website shows. */
+function WebsiteResultsCard({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
+  const notify = useNotify();
+  const [busy, setBusy] = useState(false);
+  const { id, publishResults: on, status, archivedAt, eventDate } = setup.event;
+  const locked = status === 'locked';
+  const change = async (next: boolean) => {
+    setBusy(true);
+    try {
+      await getAdminApi().updateEvent(id, { publishResults: next });
+      await onChange();
+      notify({
+        ok: true,
+        text: !next ? 'Winners are off your website. It can take a minute to catch up.'
+          : locked ? 'Winners will show on your website within a minute or two.'
+          : 'Winners will show on your website once the status is Locked (results final).',
+      });
+    } catch (e) {
+      notify({ ok: false, text: errText(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card stack" role="region" aria-label="Results on your website">
+      <span className="eyebrow">Results on your website</span>
+      <label className="check">
+        <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void change(e.target.checked)} />
+        <span><b>Show winners on our website</b></span>
+      </label>
+      <p className="muted small" style={{ margin: 0 }}>
+        Shows High Overall, each division’s winner and the top team by name, under-18s included, with a link to the full leaderboard.
+        Leave it off for tests and practice runs.
+      </p>
+      {on && (
+        <p className="small" style={{ margin: 0 }}>
+          {locked ? <>This event’s results are final, so its winners are in your club’s results feed.</>
+            : <>Nothing shows yet. Winners appear when you set the status to <b>Locked (results final)</b>.</>}
+          {!eventDate && <> Add the event’s date so it lands in the right order.</>}
+        </p>
+      )}
+      {archivedAt && <p className="muted small" style={{ margin: 0 }}>Restore this event from the archive to change this.</p>}
     </div>
   );
 }

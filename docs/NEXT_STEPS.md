@@ -27,7 +27,7 @@ Work paused here so Brian could change direction. Pick up from this list.
    - `http://localhost:8000/**`
    - `https://app.birdlinescoring.com/**` (the hosted scoring app, for coach sign-in)
 2. Sign-in email: built-in mailer only sends to Supabase org team members, a few per hour. For a first test, invite brian@pothshootingsports.org to the org team. Before parents: custom SMTP (e.g. Resend free tier on the club domain).
-3. Authentication → Sign In / Providers: turn on **anonymous sign-ins** (needed by station scorers).
+3. ~~Authentication → Sign In / Providers: turn on anonymous sign-ins~~ On since 2026-12-18, with manual linking (for Connect Google).
 4. Test: open the preview → Members → request link → expect the (empty) board view.
 5. Later: Google sign-in (Google Cloud OAuth client + Supabase provider), then set `google: true` in `SITE.members`.
 6. Done 2026-12-16: scoring app hosted at https://app.birdlinescoring.com (demo at demo., landing page at the apex). `scoringAppUrl` set on team-site branch `members-live`.
@@ -52,11 +52,13 @@ Each event has a public address (`events.public_slug`, set on the Event tab): `/
    - whether a checkbox is enough to confirm account holders are 18 or older
 3. ~~Phase 3: per-organization practices, roster and parents.~~ Built 2026-12-18 (branch `clubs-per-org`); see `docs/DEVELOPMENT.md` → Clubs.
 4. ~~Removed organizers keep the events they created.~~ Fixed 2026-12-18 (decided by Brian): control ends when they leave or are no longer an owner or organizer.
+5. **Offline scoring: confirm the app opens with no signal** (found 2026-12-18; check before the next event). In the Claude desktop app's built-in browser the service worker didn't register ("unknown error… fetching the script"), though `/sw.js` and its workbox file load fine. Not tried in other browsers. On an iPhone and an Android phone: open /score, turn on airplane mode, close and reopen it. If it doesn't open, look at the PWA setup in `apps/web/vite.config.ts`.
+6. **Captcha for anonymous sign-ins** before promoting Birdline widely (Supabase recommends one; the app needs a change first). Anonymous sign-ins have been on since 2026-12-18.
 
 ## Remaining plan (do step 2 before 3–6)
 
 2. ~~Teams (multi-tenant)~~ Built 2026-12-18 as organizations with their own practices, roster, look and `/t/<slug>` address.
-3. **Results feed.** Published, versioned JSON per team (e.g. `standings/<team>/results.json`) built by `build-standings` when an event is finalized; team site Results section reads it instead of hard-coded `SITE.results`.
+3. ~~Results feed~~ Built 2026-12-18; see `docs/DEVELOPMENT.md` → Results feed.
 4. **Live-shoot banner.** Small `live.json` per team (event name, status, link to leaderboard); team site shows a banner while a shoot is live.
 5. **Team season stats.** Aggregate, name-level season stats feed for public display (no contact info).
 6. **Feed docs + embeddable widget.** Document the feed format (versioned) and a drop-in script/iframe so other teams' sites can use it.
