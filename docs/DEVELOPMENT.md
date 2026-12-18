@@ -214,3 +214,15 @@ Migration `20261219000000_clubs.sql`. Tests: `supabase/tests/two_clubs_test.sql`
 - **Scoping.** `club_members.org_id` is required, practices must have an organization, and parents and notes follow their roster member. Row rules use `my_coach_orgs()`. Triggers stop a roster member or event moving to another organization, an event turning into a practice (or back), and a shooter or note pointing at another club's roster member.
 - **Running an event or practice comes only from the organization.** Whoever creates an event, and a coach the first time they score a practice, gets an admin `staff` row so scores carry their name. `has_role` ignores those rows for anything that belongs to an organization, so removing or demoting someone takes effect at once. Scorer and referee rows (event code and PIN) work as before.
 - **Removed:** `club_staff`, `club_invites`, `club_settings`, `is_coach()`, `is_board()`, `set_club_invite()` and `organizations.legacy_club`. The migration moves their contents first.
+
+## Results feed (Dec 18, 2026)
+
+A club's finished events as one small public file, for the club's own website. Migration `20261219010000_results_feed.sql`; format and rules in `packages/core/src/resultsFeed.ts`.
+
+- **Address:** `<supabase url>/storage/v1/object/public/standings/clubs/<slug>/results.json` (readable from any site, cached 60 seconds). It exists once the club first publishes an event.
+- **What's in it:** per event, newest first, at most 20: name, date, venue, targets, number of shooters, leaderboard link, High Overall, each division's winner, and the top team. First place only; `names` has more than one when it's tied. Names follow the event's name format. Never contact details or ages.
+- **When an event is in it:** `events.publish_results` is on ("Show winners on our website", Event tab, off by default; decided by Brian), the event is locked (archiving locks too), and it isn't in Trash. Practices never are.
+- **How it's written:** a trigger on `events` asks `build-standings` to build the event, which then rewrites the feed; when an event leaves the feed, only the feed is rewritten (`{org_id}`). The build function links to `APP_URL` (default https://app.birdlinescoring.com).
+- **Ties:** with the shoot-off tie-break, Birdline doesn't record who won a shoot-off, so a tie for first stays a tie in the feed.
+- **Changing the format:** adding fields is fine. Changing or removing one needs a new `version`; the Poth site ignores versions it doesn't know.
+- **Tests:** `packages/core/test/resultsFeed.test.ts`, `supabase/tests/results_feed_test.sql`, `apps/web/e2e/website-results.spec.ts`.

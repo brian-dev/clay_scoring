@@ -39,6 +39,8 @@ export interface EventSettings extends EventSummary {
   cardsPrintedAt: string | null;
   /** How teams work: each squad is a team, teams separate from squads, or no team scoring. */
   teamMode: TeamMode;
+  /** Winners go in the club's results feed (for its website) once the event is locked. */
+  publishResults: boolean;
 }
 
 export interface AdminStation {

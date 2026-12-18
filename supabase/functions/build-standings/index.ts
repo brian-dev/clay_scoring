@@ -5,16 +5,34 @@
 // Writes to the public `standings` Storage bucket:
 //   <event_id>/standings.json            overall, divisions, teams, Lewis Class
 //   <event_id>/squads/<qr_token>.json    one per squad (personal scorecards)
+//   clubs/<slug>/results.json            a club's finished events, for its own website: events with
+//                                        publish_results on that are locked (see core/resultsFeed.ts)
+//
+// Body: {event_id} builds one event (then its club's results feed, when the event is in it);
+// {event_id, purge: true} removes a deleted event's files; {org_id} rewrites one club's feed.
 //
 // Debounce: at most one build per event runs at a time, and builds run at most once
 // every 10 seconds. Requests that arrive during a build are picked up before it exits.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { buildSideGames, buildStandings, normalizeBranding, type ScoreRecord, type SideGameRaw } from '../_shared/core/index.ts';
+import {
+  buildResultsFeed,
+  buildSideGames,
+  buildStandings,
+  normalizeBranding,
+  resultsEvent,
+  RESULTS_FEED_MAX,
+  type ResultsEvent,
+  type ScoreRecord,
+  type SideGameRaw,
+  type StandingsFile,
+} from '../_shared/core/index.ts';
 
 const MIN_INTERVAL_MS = 10_000;
 const MAX_ROUNDS = 6;
 const PAGE = 1000;
+/** Where the leaderboards the feed links to live. */
+const APP_URL = (Deno.env.get('APP_URL') ?? 'https://app.birdlinescoring.com').replace(/\/+$/, '');
 
 type Row = Record<string, unknown>;
 
@@ -41,10 +59,11 @@ async function selectAll(
   }
 }
 
-async function buildOnce(client: SupabaseClient, eventId: string) {
+/** Writes one event's files. Returns its standings, and its club when it's in that club's results feed. */
+async function buildOnce(client: SupabaseClient, eventId: string): Promise<{ standings: StandingsFile; feedOrg: string | null }> {
   const { data: ev, error: evErr } = await client
     .from('events')
-    .select('id, name, tie_break, lewis_groups, team_best_n, adult_name_format, branding, team_mode')
+    .select('id, name, tie_break, lewis_groups, team_best_n, adult_name_format, branding, team_mode, org_id, kind, status, publish_results')
     .eq('id', eventId)
     .single();
   if (evErr || !ev) throw new Error(`event: ${evErr?.message ?? 'not found'}`);
@@ -174,6 +193,63 @@ async function buildOnce(client: SupabaseClient, eventId: string) {
   await Promise.all(
     [...output.squads.entries()].map(([squadId, file]) => put(`${eventId}/squads/${tokenOf.get(squadId)}.json`, file)),
   );
+  const inFeed = ev.org_id && ev.kind === 'event' && ev.status === 'locked' && ev.publish_results;
+  return { standings: output.standings, feedOrg: inFeed ? (ev.org_id as string) : null };
+}
+
+/**
+ * Rewrites a club's results feed from its events' standings files. `fresh` is a file just written,
+ * used instead of reading it back (storage may still serve the one before it for a few seconds).
+ */
+async function buildFeed(client: SupabaseClient, orgId: string, fresh?: StandingsFile) {
+  const { data: org, error: orgErr } = await client.from('organizations').select('name, slug').eq('id', orgId).maybeSingle();
+  if (orgErr) throw new Error(`organization: ${orgErr.message}`);
+  if (!org) return;
+  const bucket = client.storage.from('standings');
+  const list = async (): Promise<Row[]> => {
+    const { data, error } = await client
+      .from('events')
+      .select('id, name, event_date, venue, public_slug')
+      .eq('org_id', orgId)
+      .eq('kind', 'event')
+      .eq('status', 'locked')
+      .eq('publish_results', true)
+      .is('deleted_at', null)
+      .order('event_date', { ascending: false, nullsFirst: false })
+      .limit(RESULTS_FEED_MAX);
+    if (error) throw new Error(`feed events: ${error.message}`);
+    return (data ?? []) as Row[];
+  };
+
+  let events = await list();
+  // Two events finishing together each write the feed: check that nothing changed while writing.
+  for (let tries = 0; tries < 3; tries++) {
+    const entries: ResultsEvent[] = [];
+    for (const e of events) {
+      const id = e.id as string;
+      let standings = fresh?.eventId === id ? fresh : null;
+      if (!standings) {
+        const { data } = await bucket.download(`${id}/standings.json`);
+        if (data) standings = JSON.parse(await data.text()) as StandingsFile;
+      }
+      const entry = standings && resultsEvent(
+        { id, name: e.name as string, date: e.event_date as string | null, venue: e.venue as string | null, slug: e.public_slug as string | null },
+        standings,
+        APP_URL,
+      );
+      if (entry) entries.push(entry);
+    }
+    const body = JSON.stringify(buildResultsFeed({ name: org.name as string, slug: org.slug as string }, entries));
+    const { error } = await bucket.upload(`clubs/${org.slug}/results.json`, new Blob([body], { type: 'application/json' }), {
+      upsert: true,
+      cacheControl: '60',
+      contentType: 'application/json',
+    });
+    if (error) throw new Error(`upload feed: ${error.message}`);
+    const now = await list();
+    if (JSON.stringify(now) === JSON.stringify(events)) return;
+    events = now;
+  }
 }
 
 /**
@@ -234,7 +310,16 @@ Deno.serve(async (req) => {
   if (!(await callerAllowed(client, req.headers.get('x-standings-secret') ?? ''))) {
     return new Response('forbidden', { status: 403 });
   }
-  const { event_id: eventId, purge } = (await req.json().catch(() => ({}))) as { event_id?: string; purge?: boolean };
+  const { event_id: eventId, purge, org_id: orgId } = (await req.json().catch(() => ({}))) as { event_id?: string; purge?: boolean; org_id?: string };
+  if (orgId && !eventId) {
+    if (!/^[0-9a-f-]{36}$/i.test(orgId)) return new Response('bad org_id', { status: 400 });
+    try {
+      await buildFeed(client, orgId);
+      return new Response('feed ok', { status: 200 });
+    } catch (err) {
+      return new Response(String(err instanceof Error ? err.message : err), { status: 500 });
+    }
+  }
   if (!eventId) return new Response('event_id required', { status: 400 });
   const cleaned = await cleanUpIfDeleted(client, eventId, purge === true);
   if (cleaned) return cleaned;
@@ -259,7 +344,8 @@ Deno.serve(async (req) => {
     const buildStart = new Date();
 
     try {
-      await buildOnce(client, eventId);
+      const { standings, feedOrg } = await buildOnce(client, eventId);
+      if (feedOrg) await buildFeed(client, feedOrg, standings);
     } catch (err) {
       await client.from('standings_builds').update({ building_since: null }).eq('event_id', eventId);
       return new Response(String(err instanceof Error ? err.message : err), { status: 500 });

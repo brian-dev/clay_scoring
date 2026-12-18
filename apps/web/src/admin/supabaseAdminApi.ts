@@ -76,7 +76,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
 
     async loadSetup(eventId): Promise<EventSetup> {
       const [ev, courses, stations, presentations, divisions, teams, shooters, squads, flags] = await Promise.all([
-        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug, archived_at, deleted_at, squad_size, cards_printed_at, team_mode').eq('id', eventId).single(),
+        db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug, archived_at, deleted_at, squad_size, cards_printed_at, team_mode, publish_results').eq('id', eventId).single(),
         db.from('courses').select('id, name, game_type, turn_order, sort_order').eq('event_id', eventId).order('sort_order').order('id'),
         db.from('stations').select('id, number, name, target_count, qr_token, course_id').eq('event_id', eventId).order('number'),
         db.from('presentations').select('station_id, kind').order('ord'),
@@ -163,6 +163,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
         squadSize: (e.squad_size as number | null) ?? 4,
         cardsPrintedAt: (e.cards_printed_at as string | null) ?? null,
         teamMode: ((e.team_mode as TeamMode | null) ?? 'separate'),
+        publishResults: e.publish_results === true,
       };
       return {
         event,
@@ -206,6 +207,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       if (patch.branding !== undefined) row.branding = patch.branding;
       if (patch.publicSlug !== undefined) row.public_slug = patch.publicSlug || null;
       if (patch.squadSize !== undefined) row.squad_size = patch.squadSize;
+      if (patch.publishResults !== undefined) row.publish_results = patch.publishResults;
       const res = await db.from('events').update(row).eq('id', eventId);
       if (res.error?.message.includes('events_public_slug_key')) throw new AdminError('Another event already uses that public address. Pick a different one.');
       if (res.error?.message.includes('events_public_slug_shape')) throw new AdminError('Public address: 3 to 40 lowercase letters, numbers and single dashes, like slayin-2027.');
