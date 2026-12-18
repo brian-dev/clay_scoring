@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNotify } from '../lib/toast.tsx';
 import { errText } from '../admin/AdminApp.tsx';
 import { getPracticeApi } from '../lib/env.ts';
+import { useClub } from './clubScope.tsx';
 import { isEmail, type MemberInput, type RosterMember } from './practiceApi.ts';
 
 const blank: MemberInput = { firstName: '', lastName: '', isMinor: true, division: '', active: true };
 
 function MemberRow({ member, onSaved }: { member: RosterMember | null; onSaved: (msg: string) => Promise<void> }) {
   const api = getPracticeApi();
+  const { club } = useClub();
   const [m, setM] = useState<MemberInput>(member ?? blank);
   const [parents, setParents] = useState((member?.guardians ?? []).join(', '));
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +21,7 @@ function MemberRow({ member, onSaved }: { member: RosterMember | null; onSaved: 
     if (!m.firstName.trim()) return setError('First name is required.');
     if (bad) return setError(`"${bad}" is not an email address.`);
     try {
-      const id = await api.saveMember(m);
+      const id = await api.saveMember(club.id, m);
       await api.setGuardians(id, emails);
       if (!member) {
         setM(blank);
@@ -49,15 +51,16 @@ function MemberRow({ member, onSaved }: { member: RosterMember | null; onSaved: 
 
 export function RosterPanel() {
   const api = getPracticeApi();
+  const { club } = useClub();
   const [roster, setRoster] = useState<RosterMember[] | null>(null);
   const setMsg = useNotify();
   const load = useCallback(async () => {
     try {
-      setRoster(await api.listRoster());
+      setRoster(await api.listRoster(club.id));
     } catch (e) {
       setMsg({ ok: false, text: errText(e) });
     }
-  }, [api]);
+  }, [api, club.id]);
   useEffect(() => void load(), [load]);
 
   return (

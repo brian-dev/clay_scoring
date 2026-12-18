@@ -82,7 +82,16 @@ export function OrgPage() {
                 </form>
               ) : <h2 style={{ margin: 0 }}>{org.name}</h2>}
               <p className="muted small" style={{ margin: 0 }}>{org.events} {org.events === 1 ? 'event' : 'events'} · {org.members.length} {org.members.length === 1 ? 'person' : 'people'}</p>
-              {manager && <div><Link className="btn btn-line btn-sm" to="/admin">Go to events</Link></div>}
+              {org.my_role && !org.suspended && (
+                <div className="lifecycle-btns">
+                  {manager && <Link className="btn btn-line btn-sm" to="/admin">Go to events</Link>}
+                  <Link className="btn btn-line btn-sm" to={`/t/${org.slug}/coach`}>Go to practices</Link>
+                  {owner && <Link className="btn btn-line btn-sm" to={`/t/${org.slug}/coach/look`}>Club look</Link>}
+                </div>
+              )}
+              {org.my_role && !org.suspended && (
+                <p className="muted small" style={{ margin: 0 }}>Your coaches’ address: <span className="mono">{location.host}/t/{org.slug}</span></p>
+              )}
             </div>
 
             <div className="card stack" role="region" aria-label="People">

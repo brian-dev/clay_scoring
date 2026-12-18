@@ -2,18 +2,30 @@ import type { Branding, GameType, RoundLayout, TargetMeta } from '@slayin/core';
 import type { MissTag, Result } from '../lib/outbox.ts';
 import type { Transport } from '../lib/sync.ts';
 import type { Lifecycle, LifecycleApi } from '../lib/lifecycle.ts';
+import type { OrgRole } from '../account/accountApi.ts';
 import type { Presentation, RosterShooter, TurnOrder } from '../scorer/stationScoring.ts';
 
-/** Team practices: roster, practices, rounds and coach access. Implemented for Supabase and demo mode. */
+/** Team practices: each club's roster, practices and rounds. Implemented for Supabase and demo mode. */
 
-export type ClubRole = 'coach' | 'board';
+/** A club (organization) whose practices this person runs. */
+export interface Club {
+  id: string;
+  name: string;
+  /** Its short name in addresses: /t/<slug>. */
+  slug: string;
+  role: OrgRole;
+  branding: Branding;
+}
 
 export interface ClubAccess {
   /** False until the account confirms it's 18 or older; nothing is linked before that. */
   adult?: boolean;
   email: string | null;
-  roles: ClubRole[];
+  clubs: Club[];
 }
+
+/** What a club's address shows before anyone signs in. */
+export type ClubLook = Pick<Club, 'name' | 'slug' | 'branding'>;
 
 export interface RosterMember {
   id: string;
@@ -72,6 +84,8 @@ export type ScoreMap = Map<string, { result: Result; tag: MissTag | null; record
 
 export interface PracticeDetail extends Lifecycle {
   id: string;
+  /** The club it belongs to. */
+  orgId: string;
   /** Locked: scores can't change (archiving locks a practice). */
   locked: boolean;
   date: string;
@@ -87,26 +101,24 @@ export interface PracticeDetail extends Lifecycle {
 
 export interface PracticeApi {
   readonly mode: 'supabase' | 'demo';
-  /** Claims any coach/board invite for the signed-in email, and says what this person can do. */
+  /** The clubs this person coaches, with their role in each. */
   access(): Promise<ClubAccess>;
-  /** The club's own look for the practice tracker (public; shown on the sign-in page too). */
-  clubBranding(): Promise<Branding>;
+  /** A club's name and look by its address (public; null when there's no such club). */
+  clubLook(slug: string): Promise<ClubLook | null>;
+  /** Owners only: the look of the club's pages. */
+  saveClubLook(clubId: string, branding: Branding): Promise<void>;
 
-  listRoster(): Promise<RosterMember[]>;
-  saveMember(m: MemberInput): Promise<string>;
+  listRoster(clubId: string): Promise<RosterMember[]>;
+  saveMember(clubId: string, m: MemberInput): Promise<string>;
   setGuardians(memberId: string, emails: string[]): Promise<void>;
 
-  /** Board only: who has coach and board access. */
-  listInvites(): Promise<{ email: string; role: ClubRole }[]>;
-  setInvite(email: string, role: ClubRole, on: boolean): Promise<void>;
-
-  /** Every practice, including archived ones and those in Trash. */
-  listPractices(): Promise<PracticeSummary[]>;
+  /** Every practice of the club, including archived ones and those in Trash. */
+  listPractices(clubId: string): Promise<PracticeSummary[]>;
   /** Archive, Trash, restore and delete forever. */
   readonly lifecycle: LifecycleApi;
   /** Reopens a locked practice so scores can change again. */
   unlock(practiceId: string): Promise<void>;
-  createPractice(input: { date: string; name: string; venue: string; memberIds: string[]; groupSize: number }): Promise<string>;
+  createPractice(input: { clubId: string; date: string; name: string; venue: string; memberIds: string[]; groupSize: number }): Promise<string>;
   loadPractice(id: string): Promise<PracticeDetail>;
   addShooters(practiceId: string, memberIds: string[], groupSize: number): Promise<number>;
   addRound(practiceId: string, layout: RoundLayout): Promise<string>;

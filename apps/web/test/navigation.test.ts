@@ -16,6 +16,7 @@ describe('menu', () => {
     const here = (path: string) => items.filter((i) => i.match(path)).map((i) => i.label);
     expect(here('/admin/abc/stations')).toEqual(['Organizer console']);
     expect(here('/coach/p/123')).toEqual(['Team practices']);
+    expect(here('/t/poth/coach/roster')).toEqual(['Team practices']);
     expect(here('/e/x/me/tok')).toEqual(['Leaderboard']);
     expect(here('/tv')).toEqual(['Clubhouse TV']);
     expect(here('/score')).toEqual(['Score a station']);

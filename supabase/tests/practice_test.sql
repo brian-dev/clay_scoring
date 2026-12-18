@@ -43,19 +43,20 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('dddddddd-0000-4000-8000-0000000000e1', 'stranger@example.test', now()),
   ('dddddddd-0000-4000-8000-0000000000f1', 'coach2@example.test', null);
 insert into public.adult_confirmations (user_id) select id from auth.users where not coalesce(is_anonymous, false) on conflict do nothing;
--- The first board member is added by hand in the SQL editor (see docs). Start from just this one
--- (the local sample data adds its own).
-delete from public.club_invites where role = 'board';
-insert into public.club_invites (email, role) values ('board@example.test', 'board');
+-- The club, with its owner ("board"). Everyone else comes in by invite.
+insert into public.organizations (id, name, slug) values ('0c000000-0000-4000-8000-000000000001', 'Practice Club', 'practice-club');
+insert into public.org_members (org_id, user_id, role, email) values
+  ('0c000000-0000-4000-8000-000000000001', 'dddddddd-0000-4000-8000-0000000000b1', 'owner', 'board@example.test');
 
 \echo '--- club access'
 select tests.login('dddddddd-0000-4000-8000-0000000000e1');
 set role authenticated;
-select tests.assert(public.claim_club_access() -> 'roles' = '[]'::jsonb, 'someone with no invite gets no roles');
+select tests.assert(public.claim_club_access() -> 'clubs' = '[]'::jsonb, 'someone with no club gets no roles');
 select tests.assert(public.members_practice_data() ->> 'role' is null, 'and sees no members data');
-select tests.expect_error($$select public.set_club_invite('x@example.test', 'coach', true)$$, 'Only board members');
-select tests.expect_error($$select public.create_practice(current_date, 'Practice', null, '{}')$$, 'Only coaches');
-select tests.expect_error($$insert into public.club_members (first_name) values ('Sneaky')$$, 'row-level security');
+select tests.assert(public.members_practice_data('practice-club') ->> 'role' is null, 'not even by naming the club');
+select tests.expect_error($$select public.create_practice(current_date, 'Practice', null, '{}')$$, 'Only the club''s coaches');
+select tests.expect_error($$select public.create_practice(current_date, 'Practice', null, '{}', 5, '0c000000-0000-4000-8000-000000000001')$$, 'Only the club''s coaches');
+select tests.expect_error($$insert into public.club_members (org_id, first_name) values ('0c000000-0000-4000-8000-000000000001', 'Sneaky')$$, 'row-level security');
 select tests.assert((select count(*) from public.club_members) = 0, 'the roster is hidden from non-coaches');
 reset role;
 
@@ -64,31 +65,32 @@ set role authenticated;
 select tests.assert(public.claim_club_access() ->> 'email' is null, 'anonymous volunteers have no email to claim with');
 reset role;
 
+create temp table invs (k text primary key, v uuid);
+grant all on invs to authenticated;
 select tests.login('dddddddd-0000-4000-8000-0000000000b1');
 set role authenticated;
-select tests.assert(public.claim_club_access() -> 'roles' = '["board"]'::jsonb, 'board invite is claimed with a verified email, any case');
-select tests.assert(public.is_coach(), 'board members count as coaches');
-select public.set_club_invite(' Coach@Example.test ', 'coach', true);
-select public.set_club_invite('coach2@example.test', 'coach', true);
-select tests.expect_error($$select public.set_club_invite('not-an-email', 'coach', true)$$, 'valid email');
-select tests.expect_error($$select public.set_club_invite('board@example.test', 'board', false)$$, 'at least one board member');
-select tests.expect_error($$insert into public.club_staff (user_id, role) values (auth.uid(), 'coach')$$, 'permission denied');
+select tests.assert(public.claim_club_access() -> 'clubs' -> 0 ->> 'role' = 'owner' and public.claim_club_access() -> 'clubs' -> 0 ->> 'slug' = 'practice-club',
+  'an owner sees their club');
+insert into invs values ('coach', public.create_invite('0c000000-0000-4000-8000-000000000001', ' Coach@Example.test ', 'coach')),
+                        ('coach2', public.create_invite('0c000000-0000-4000-8000-000000000001', 'coach2@example.test', 'coach'));
 reset role;
 
 select tests.login('dddddddd-0000-4000-8000-0000000000f1');
 set role authenticated;
-select tests.assert(public.claim_club_access() -> 'roles' = '[]'::jsonb, 'an unverified email cannot claim an invite');
+select tests.expect_error(format('select public.accept_invite(%L)', (select v from invs where k = 'coach2')), 'different email');
+select tests.assert(public.claim_club_access() -> 'clubs' = '[]'::jsonb, 'an unverified email gets no access');
 reset role;
 
 \echo '--- coach sets up the roster and parents'
 select tests.login('dddddddd-0000-4000-8000-0000000000c1');
 set role authenticated;
-select tests.assert(public.claim_club_access() -> 'roles' = '["coach"]'::jsonb, 'coach invite is claimed');
-insert into public.club_members (id, first_name, last_name, is_minor, division) values
-  ('eeeeeeee-0000-4000-8000-000000000001', 'Kaylee', 'Sanders', true, 'Intermediate'),
-  ('eeeeeeee-0000-4000-8000-000000000002', 'Mason', 'Bauer', true, 'Junior'),
-  ('eeeeeeee-0000-4000-8000-000000000003', 'Riley', 'Garza', false, 'Collegiate'),
-  ('eeeeeeee-0000-4000-8000-000000000004', 'Wyatt', 'Hale', true, 'Junior');
+select public.accept_invite((select v from invs where k = 'coach'));
+select tests.assert(public.claim_club_access() -> 'roles' = '["coach"]'::jsonb, 'the coach is in');
+insert into public.club_members (org_id, id, first_name, last_name, is_minor, division) values
+  ('0c000000-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000001', 'Kaylee', 'Sanders', true, 'Intermediate'),
+  ('0c000000-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000002', 'Mason', 'Bauer', true, 'Junior'),
+  ('0c000000-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000003', 'Riley', 'Garza', false, 'Collegiate'),
+  ('0c000000-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-000000000004', 'Wyatt', 'Hale', true, 'Junior');
 insert into public.guardians (member_id, email) values
   ('eeeeeeee-0000-4000-8000-000000000001', 'parent.a@example.test'),
   ('eeeeeeee-0000-4000-8000-000000000004', 'parent.a@example.test'),
@@ -96,7 +98,7 @@ insert into public.guardians (member_id, email) values
 select tests.expect_error(
   $$insert into public.guardians (member_id, email, user_id) values ('eeeeeeee-0000-4000-8000-000000000003', 'x@example.test', auth.uid())$$,
   'row-level security');
-select tests.expect_error($$select public.set_club_invite('x@example.test', 'coach', true)$$, 'Only board members');
+select tests.expect_error($$select public.create_invite('0c000000-0000-4000-8000-000000000001', 'x@example.test', 'coach')$$, 'only owners and organizers');
 
 \echo '--- practices and rounds'
 create temp table ids (k text primary key, v uuid);
@@ -271,11 +273,13 @@ reset role;
 
 select tests.login('dddddddd-0000-4000-8000-0000000000b1');
 set role authenticated;
-select public.set_club_invite('coach@example.test', 'coach', false);
+select public.remove_org_member('0c000000-0000-4000-8000-000000000001', 'dddddddd-0000-4000-8000-0000000000c1');
 reset role;
 select tests.login('dddddddd-0000-4000-8000-0000000000c1');
 set role authenticated;
-select tests.assert(not public.is_coach(), 'removing a coach''s invite removes their access');
+select tests.assert(not public.is_admin((select v from ids where k = 'ev')) and not public.is_staff((select v from ids where k = 'ev')),
+  'a coach removed from the club loses the practices they scored, too');
+select tests.assert((select count(*) from public.club_members) = 0 and (select count(*) from public.score_events) = 0, 'and the roster and scores');
 select tests.assert(public.claim_club_access() -> 'roles' = '[]'::jsonb, 'and signing in again does not bring it back');
 select tests.assert(public.members_practice_data() ->> 'role' is null, 'and they no longer see members data');
 reset role;
@@ -297,21 +301,24 @@ end $$;
 reset role;
 
 \echo '--- club look'
-set role anon;
-select tests.assert((select branding from public.club_settings) is not null, 'anyone can read the club''s look (sign-in page)');
-reset role;
 select tests.login('dddddddd-0000-4000-8000-0000000000e1');
 set role authenticated;
-update public.club_settings set branding = '{"theme":"timber"}';
-select tests.assert((select branding from public.club_settings) = '{}'::jsonb, 'people without board access cannot change it');
+select tests.expect_error($$select public.set_org_look('0c000000-0000-4000-8000-000000000001', '{"theme":"timber"}')$$, 'Only owners');
 reset role;
 select tests.login('dddddddd-0000-4000-8000-0000000000b1');
 set role authenticated;
-update public.club_settings set branding = '{"theme":"varsity","title":"Example Club"}';
-select tests.assert((select branding ->> 'theme' from public.club_settings) = 'varsity', 'board members set the club''s look');
-select tests.expect_error($$update public.club_settings set branding = '"varsity"'$$, 'check constraint');
+select public.set_org_look('0c000000-0000-4000-8000-000000000001', '{"theme":"varsity","title":"Example Club"}');
+select tests.expect_error($$select public.set_org_look('0c000000-0000-4000-8000-000000000001', '"varsity"')$$, 'couldn''t be saved');
+select tests.assert(public.is_branding_folder_admin('0c000000-0000-4000-8000-000000000001/logo.png'), 'owners upload their club''s logo');
+select tests.assert(not public.is_branding_folder_admin('0a000000-0000-4000-8000-000000000001/logo.png'), 'but not another organization''s');
 reset role;
-
+select set_config('request.jwt.claims', '', false);
+set role anon;
+select tests.assert(public.team_look(' Practice-Club ') = '{"name": "Practice Club", "slug": "practice-club", "branding": {"theme": "varsity", "title": "Example Club"}}'::jsonb,
+  'anyone can see a club''s name and look by its address, and nothing else');
+select tests.assert(public.team_look('no-such-club') is null, 'an unknown address shows nothing');
+select tests.assert((select count(*) from public.organizations) = 0, 'the list of organizations itself stays private');
+reset role;
 
 \echo '--- archive, trash and delete'
 select tests.login('dddddddd-0000-4000-8000-0000000000e1');

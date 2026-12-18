@@ -113,8 +113,8 @@ export function demoSideBoard(eventId: string): SideGameRaw[] {
 export function createDemoSideApi(opts: {
   organizer: () => boolean;
   roster: (eventId: string) => Promise<DemoRosterShooter[]>;
-  /** All practices' rosters, for season stats. */
-  practiceRosters?: () => Promise<DemoRosterShooter[]>;
+  /** All of a club's practice rosters, for season stats. */
+  practiceRosters?: (club: string) => Promise<DemoRosterShooter[]>;
 }): SideGamesApi {
   const id = (s: DemoStore, p: string) => `${p}-${++s.seq}`;
   const tx = <T>(fn: (s: DemoStore) => T): T => {
@@ -345,8 +345,8 @@ export function createDemoSideApi(opts: {
       });
     },
 
-    async memberStats() {
-      const rosters = (await opts.practiceRosters?.()) ?? [];
+    async memberStats(club) {
+      const rosters = (await opts.practiceRosters?.(club)) ?? [];
       const out: MemberSideStat[] = [];
       for (const g of load().games) {
         for (const r of g.rounds) {

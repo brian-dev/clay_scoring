@@ -34,9 +34,10 @@ const members = [
   { first: 'Wyatt', last: 'Hargrove', div: 'Intermediate', base: 0.70, gain: 0.008 },
 ].map((m) => ({ ...m, id: uuid('5eed0001') }));
 
-out.push('insert into public.club_members (id, first_name, last_name, is_minor, division) values');
-out.push(members.map((m) => `  (${q(m.id)}, ${q(m.first)}, ${q(m.last)}, true, ${q(m.div)})`).join(',\n') + ';');
-out.push("insert into public.club_invites (email, role) values ('board@poth.test', 'board'), ('coach@poth.test', 'coach');");
+const POTH = "(select id from public.organizations where slug = 'poth')";
+out.push('insert into public.club_members (org_id, id, first_name, last_name, is_minor, division) values');
+out.push(members.map((m) => `  (${POTH}, ${q(m.id)}, ${q(m.first)}, ${q(m.last)}, true, ${q(m.div)})`).join(',\n') + ';');
+out.push(`insert into public.invites (org_id, email, role, expires_at) values (${POTH}, 'board@poth.test', 'owner', now() + interval '1 year'), (${POTH}, 'coach@poth.test', 'coach', now() + interval '1 year');`);
 out.push(`insert into public.guardians (member_id, email) values (${q(members[3]!.id)}, 'parent@poth.test'), (${q(members[2]!.id)}, 'parent@poth.test');`);
 out.push('');
 
@@ -73,7 +74,7 @@ plans.forEach((plan, i) => {
   const ev = uuid('5eed0002');
   const date = day.toISOString().slice(0, 10);
   day.setUTCDate(day.getUTCDate() + 7);
-  events.push(`  (${q(ev)}, 'Practice', ${q(date)}, 'Practice range', 'practice', 'live', 'SEEDP${String(i + 1).padStart(2, '0')}', 'x', 'x')`);
+  events.push(`  (${q(ev)}, ${POTH}, 'Practice', ${q(date)}, 'Practice range', 'practice', 'live', 'SEEDP${String(i + 1).padStart(2, '0')}', 'x', 'x')`);
 
   const here = members.filter(() => rnd() > 0.12);
   const shooterIds = new Map<string, string>();
@@ -127,7 +128,7 @@ const insert = (head: string, rows: string[]) => {
   if (rows.length === 0) return;
   for (let i = 0; i < rows.length; i += 500) out.push(`${head}\n${rows.slice(i, i + 500).join(',\n')};`);
 };
-insert('insert into public.events (id, name, event_date, venue, kind, status, join_code, scorer_pin_hash, referee_pin_hash) values', events);
+insert('insert into public.events (id, org_id, name, event_date, venue, kind, status, join_code, scorer_pin_hash, referee_pin_hash) values', events);
 insert('insert into public.courses (id, event_id, name, round_no, game_type, turn_order) values', courses);
 insert('insert into public.stations (id, event_id, course_id, number, name, target_count, target_meta, qr_token) values', stations);
 insert('insert into public.presentations (station_id, ord, kind, target_count) values', presentations);

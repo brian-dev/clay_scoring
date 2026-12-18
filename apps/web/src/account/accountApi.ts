@@ -3,9 +3,9 @@
 export type OrgRole = 'owner' | 'organizer' | 'coach';
 
 export const ORG_ROLES: { id: OrgRole; label: string; help: string }[] = [
-  { id: 'owner', label: 'Owner', help: 'Runs the organization: people, invites and settings, plus everything an organizer can do.' },
+  { id: 'owner', label: 'Owner', help: 'Runs the organization: people, invites and settings, plus everything an organizer can do. Sets the club’s look.' },
   { id: 'organizer', label: 'Organizer', help: 'Creates and manages all of the organization’s events and practices.' },
-  { id: 'coach', label: 'Coach', help: 'Runs the organization’s practices.' },
+  { id: 'coach', label: 'Coach', help: 'Runs the organization’s practices, and keeps its roster and parent emails.' },
 ];
 export const roleLabel = (r: OrgRole) => ORG_ROLES.find((x) => x.id === r)?.label ?? r;
 
@@ -35,7 +35,6 @@ export interface MyAccount {
   platform_admin: boolean;
   orgs: MyOrg[];
   invites: PendingInvite[];
-  club_roles: string[];
   staff_events: number;
 }
 
@@ -44,7 +43,7 @@ export const managedOrgs = (a: MyAccount | null) => (a?.orgs ?? []).filter((o) =
 
 /** Whether this account has any way into the organizer side (invite only). */
 export const hasAccess = (a: MyAccount | null) =>
-  !!a && (a.platform_admin || a.orgs.length > 0 || a.staff_events > 0 || a.club_roles.length > 0);
+  !!a && (a.platform_admin || a.orgs.length > 0 || a.staff_events > 0);
 
 export interface OrgMember {
   user_id: string;

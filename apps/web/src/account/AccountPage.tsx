@@ -50,7 +50,7 @@ export function AccountPage() {
               <span className="eyebrow">Go to</span>
               <div className="lifecycle-btns">
                 <Link className="btn btn-line btn-sm" to="/admin">Events</Link>
-                {(account.club_roles.length > 0 || account.orgs.some((o) => o.role === 'coach')) && <Link className="btn btn-line btn-sm" to="/coach">Coaches’ practices</Link>}
+                {account.orgs.some((o) => !o.suspended) && <Link className="btn btn-line btn-sm" to="/coach">Coaches’ practices</Link>}
                 {account.platform_admin && <Link className="btn btn-line btn-sm" to="/birdline-admin">Birdline admin</Link>}
               </div>
             </div>

@@ -50,15 +50,12 @@ Each event has a public address (`events.public_slug`, set on the Event tab): `/
    - Texas governing law
    - the 30-day promise to answer data requests
    - whether a checkbox is enough to confirm account holders are 18 or older
-3. **Phase 3: per-organization practices, roster and parents.** Organizations, invites and accounts are live (Dec 17); practices, club members and guardians are still single-club tables tied to Poth. Needed before a second club uses practices. This finishes step 2 of the remaining plan, including the `/t/poth` team link and per-club look.
+3. ~~Phase 3: per-organization practices, roster and parents.~~ Built 2026-12-18 (branch `clubs-per-org`); see `docs/DEVELOPMENT.md` → Clubs.
+4. **Removed organizers keep the events they created.** Creating an event adds an admin `staff` row that outlives their place in the organization. Decide whether removing someone should end that too.
 
 ## Remaining plan (do step 2 before 3–6)
 
-2. **Teams (multi-tenant).** Add a `teams` table (`slug`, name, `branding`); every club, event, roster and practice row gets `team_id`; RLS and RPCs check team membership; Poth is the first team (slug `poth`). This is also **how the team site and Birdline find each other and pick the right look**:
-   - The team site's `SITE.members` gets `team: "poth"`; its links become `https://app.birdlinescoring.com/t/poth/coach` (and feeds `standings/poth/...`).
-   - The app reads the slug from the address, shows that team's look before sign-in, and after sign-in uses the team the person belongs to (a coach on two teams picks one).
-   - Today (single club per database) `public.club_settings.branding` plays this role: Poth's look (Varsity, gold accent, club logo) is set there, and every event still has its own look.
-   - Board members get a Look tab in the coaches' app to edit the team's look (now set by SQL).
+2. ~~Teams (multi-tenant)~~ Built 2026-12-18 as organizations with their own practices, roster, look and `/t/<slug>` address.
 3. **Results feed.** Published, versioned JSON per team (e.g. `standings/<team>/results.json`) built by `build-standings` when an event is finalized; team site Results section reads it instead of hard-coded `SITE.results`.
 4. **Live-shoot banner.** Small `live.json` per team (event name, status, link to leaderboard); team site shows a banner while a shoot is live.
 5. **Team season stats.** Aggregate, name-level season stats feed for public display (no contact info).
@@ -68,7 +65,7 @@ Each event has a public address (`events.public_slug`, set on the Event tab): `/
 
 1. **Animated TV templates.** Offer a few animated TV board styles an event can choose, like the motion the clubhouse TV already has (rows sliding to new places, scores counting up, "new leader" banner, ticker, drifting sky on Frontier). Ideas: per-theme motion sets, a calmer "big numbers" style for large rooms, a rotating "division spotlight" style. Pick in Look & branding next to the theme; respect reduced-motion.
 2. **Speed up the end-to-end tests.** A normal run is about 50 seconds for 24 tests on one phone-size browser, and it grows with every feature. Options: run in parallel workers, share one demo build across specs, move logic checks down to unit tests, keep a short smoke set for every push and the full set nightly or before deploys. Gotcha: if a preview server is already running on port 4173 (e.g. a live-mode build), Playwright reuses it and most tests fail slowly; kill it first or set `reuseExistingServer: false`.
-3. **Birdline look until sign-in.** Right now the coaches' page (`/coach`) shows the club's look (Poth Shooting Sports) on its sign-in screen. It should show Birdline's own look until someone signs in, then switch to their club's look. (Same rule for any future team pages: the club look comes from who you are, or from a team link like `/t/poth`, not from the database default.) Fix in `practice/CoachApp.tsx`: call `useBranding(null)` while signed out, the club look once `access` has roles.
+3. ~~Birdline look until sign-in~~ Done 2026-12-18.
 
 ## Later: private (members-only) events (requested 2026-12-16)
 
