@@ -93,7 +93,7 @@ export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; on
           Clubhouse TV: <a href={tvUrl(location.origin, eventKey(setup.event))} target="_blank" rel="noopener" className="mono">{tvUrl(location.origin, eventKey(setup.event))}</a>
         </p>
         <p className="muted small">
-          Volunteers join at <b>/score</b> with event code <b className="mono">{setup.event.joinCode}</b>. Referees use the referee PIN, then open <b>/referee</b>.
+          Volunteers scan the <Link to={`/admin/${ev.id}/print/volunteers`}>sign-in sheet</Link>, or go to <b>/score</b> and type event code <b className="mono">{setup.event.joinCode}</b> and the scorer PIN. Referees type the referee PIN, then open <b>/referee</b>.
         </p>
       </div>
 
@@ -174,7 +174,7 @@ export function EventPanel({ setup, onChange, actions }: { setup: EventSetup; on
 
       <form className="card stack" onSubmit={savePins}>
         <span className="eyebrow">Volunteer PINs</span>
-        <p className="muted small">PINs are stored scrambled and can't be shown again. Set new ones here if needed.</p>
+        <p className="muted small">PINs are stored scrambled and can't be shown again. Set new ones here if needed. This doesn't change the sign-in sheet's QR code: replace that on the Squads &amp; printing tab.</p>
         <div className="two">
           <label className="field"><span>New scorer PIN</span><input className="text" value={pins.scorer} onChange={(e) => setPins({ ...pins, scorer: e.target.value })} inputMode="numeric" pattern="[0-9]{4,8}" required /></label>
           <label className="field"><span>New referee PIN</span><input className="text" value={pins.referee} onChange={(e) => setPins({ ...pins, referee: e.target.value })} inputMode="numeric" pattern="[0-9]{4,8}" required /></label>

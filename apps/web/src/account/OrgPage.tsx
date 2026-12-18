@@ -134,7 +134,7 @@ export function OrgPage() {
                 <span className="eyebrow">Invite someone</span>
                 <p className="muted small" style={{ margin: 0 }}>
                   Birdline is invite only. The invite works only for the email address you enter, and expires in 14 days.
-                  Volunteers who score don’t need an invite: they use the event code and PIN.
+                  Volunteers who score don’t need an invite: they scan the event’s sign-in code, or use the event code and PIN.
                 </p>
                 <div className="grid2">
                   <label className="field"><span>Email</span><input className="text" type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} required autoComplete="off" /></label>

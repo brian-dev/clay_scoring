@@ -24,7 +24,7 @@ export function menuSections(base: string, hasEvent: boolean): { title: string; 
     {
       title: 'Volunteers',
       items: [
-        { to: '/score', label: 'Score a station', hint: 'Event code and PIN', match: (p) => p === '/score' },
+        { to: '/score', label: 'Score a station', hint: 'Scan the sign-in code', match: (p) => p === '/score' },
         { to: '/score/side', label: 'Run a side game', hint: 'Flurry, long bird, knockout…', match: (p) => p.startsWith('/score/side') },
         { to: '/referee', label: 'Referee', hint: 'Settle disputed targets', match: (p) => p.startsWith('/referee') },
       ],

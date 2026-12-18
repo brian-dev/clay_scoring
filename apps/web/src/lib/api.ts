@@ -53,6 +53,10 @@ export interface TargetScore {
 export interface ScoringApi {
   readonly mode: 'supabase' | 'demo';
   join(joinCode: string, pin: string, displayName: string): Promise<StaffSession>;
+  /** The event a volunteer sign-in sheet is for; null when the code was replaced or is wrong. Needs no sign-in. */
+  eventForCode(code: string): Promise<{ id: string; name: string } | null>;
+  /** Signs in as a scorer with the code on the volunteer sign-in sheet. */
+  joinByCode(code: string, displayName: string): Promise<StaffSession>;
   /** The event's look (theme, title, logo) for the scorer and referee screens. */
   eventBranding(eventId: string): Promise<Branding>;
   startStation(stationToken: string, deviceId: string, appVersion: string): Promise<StationInfo>;

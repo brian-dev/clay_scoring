@@ -32,3 +32,24 @@ describe('front page event box', () => {
     expect(eventAddressFrom('')).toBeNull();
   });
 });
+
+import { otherCode, stationQrUrl, volunteerQrUrl } from '../src/lib/qr.ts';
+describe('volunteer sign-in code', () => {
+  const site = 'https://app.birdlinescoring.com';
+  it('reads the code back from the sheet\'s QR', () => {
+    expect(parseCode(volunteerQrUrl(site, 'aB3_-x'), 'join')).toBe('aB3_-x');
+  });
+  it('is only ever scanned: bare text and other codes are not sign-in codes', () => {
+    expect(parseCode('station-1', 'join')).toBeNull();
+    expect(parseCode(stationQrUrl(site, 'st1'), 'join')).toBeNull();
+    expect(parseCode(volunteerQrUrl(site, 'abc'), 'station')).toBeNull();
+    expect(parseCode(volunteerQrUrl(site, 'abc'), 'squad')).toBeNull();
+  });
+  it('says what a wrong code is', () => {
+    expect(otherCode(stationQrUrl(site, 'st1'), 'join')).toBe('station');
+    expect(otherCode(squadQrUrl(site, 'sq1', 'x'), 'join')).toBe('squad');
+    expect(otherCode(volunteerQrUrl(site, 'abc'), 'station')).toBe('join');
+    expect(otherCode('https://example.com/', 'join')).toBeNull();
+    expect(otherCode('station-1', 'squad')).toBeNull();
+  });
+});

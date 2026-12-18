@@ -96,7 +96,7 @@ export function InviteOnly({ account, onChange, onSignOut }: { account: MyAccoun
           {!account.email_verified && (
             <div className="note">Your email address isn’t confirmed yet. Use the confirmation email, or sign in with Google or an email link, so invites can find you.</div>
           )}
-          <p className="muted small" style={{ margin: 0 }}>Volunteers don’t need an account: they join an event with its code and PIN.</p>
+          <p className="muted small" style={{ margin: 0 }}>Volunteers don’t need an account: they scan the event’s sign-in code or type its event code and PIN.</p>
           <div><button type="button" className="btn btn-line btn-sm" onClick={onSignOut}>Sign out</button></div>
         </div>
       )}

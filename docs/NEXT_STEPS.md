@@ -75,7 +75,7 @@ An event setting: **Public** (today: anyone with the link sees the boards) or **
 - Private events' standings can't live in the public `standings` bucket: write them to a private bucket and serve them through a function that checks access (or short-lived signed links), so the "cached files, no live queries" free-tier design still holds.
 - Decide who counts as a member: club staff and coaches, parents linked to a shooter, shooters registered for the event, plus anyone the organizer invites.
 - The clubhouse TV needs a way in without a person signing in (e.g. a TV-only link that can be revoked).
-- Squad-card QR codes then open a sign-in first; volunteer scoring by event code and PIN stays as it is.
+- Squad-card QR codes then open a sign-in first; volunteer scoring by event code and PIN stays as it is. (The volunteer sign-in sheet's QR code works the same way: no account needed.)
 
 ## Other loose ends
 

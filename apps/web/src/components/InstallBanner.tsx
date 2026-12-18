@@ -37,7 +37,7 @@ export function InstallBanner() {
         <ol>
           <li>Tap the Share button in Safari.</li>
           <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
-          <li>Open Birdline from your Home Screen and sign in there.</li>
+          <li>Open Birdline from your Home Screen and scan the sign-in code there.</li>
         </ol>
       </div>
     );
