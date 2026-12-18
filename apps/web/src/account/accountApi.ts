@@ -30,6 +30,8 @@ export interface MyAccount {
   email: string;
   email_verified: boolean;
   name: string;
+  /** Has confirmed they're 18 or older (accounts are for adults only). */
+  adult: boolean;
   platform_admin: boolean;
   orgs: MyOrg[];
   invites: PendingInvite[];
@@ -114,6 +116,8 @@ export interface DeleteBlocker {
 
 export interface AccountApi {
   // Your own account
+  /** "I'm 18 or older" (needed once before an account can do anything). */
+  confirmAdult(): Promise<void>;
   updateName(name: string): Promise<void>;
   /** Sends a confirmation link to the new address; the change happens when it's opened. */
   changeEmail(email: string): Promise<void>;

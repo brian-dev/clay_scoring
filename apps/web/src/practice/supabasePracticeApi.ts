@@ -47,7 +47,7 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
 
     async access() {
       const r = must(await db.rpc('claim_club_access')) as Row;
-      return { email: r.email ?? null, roles: (r.roles ?? []) as ClubRole[] };
+      return { email: r.email ?? null, roles: (r.roles ?? []) as ClubRole[], adult: r.adult !== false };
     },
 
     async listRoster() {

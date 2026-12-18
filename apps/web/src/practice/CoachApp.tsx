@@ -7,6 +7,7 @@ import { AccessPanel } from './AccessPanel.tsx';
 import { PracticePage } from './PracticePage.tsx';
 import { PracticesPanel } from './PracticesPanel.tsx';
 import type { ClubAccess } from './practiceApi.ts';
+import { AdultPage } from '../account/parts.tsx';
 import { RosterPanel } from './RosterPanel.tsx';
 import { RoundScoring } from './RoundScoring.tsx';
 import { useBranding } from '../lib/branding.ts';
@@ -40,11 +41,13 @@ export function CoachApp() {
     admin.currentUser().then(setUser, () => setUser(null));
   }, [admin]);
   useEffect(refresh, [refresh]);
-  useEffect(() => {
+  const loadAccess = useCallback(() => {
     if (!user) return;
     api.access().then(setAccess, (e) => setError(errText(e)));
   }, [api, user]);
+  useEffect(loadAccess, [loadAccess]);
 
+  if (user && access?.adult === false) return <AdultPage label="Team practices" onConfirmed={loadAccess} />;
   const allowed = !!access && access.roles.length > 0;
   const board = !!access?.roles.includes('board');
 

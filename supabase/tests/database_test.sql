@@ -68,6 +68,7 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('aaaaaaaa-0000-4000-8000-0000000000ad', 'organizer@example.com', now()),
   ('aaaaaaaa-0000-4000-8000-0000000000ae', 'stranger@example.com', now())
 on conflict (id) do nothing;
+insert into public.adult_confirmations (user_id) select id from auth.users where not coalesce(is_anonymous, false) on conflict do nothing;
 select tests.login('aaaaaaaa-0000-4000-8000-0000000000ae', false);
 set role authenticated;
 select tests.expect_error($$select public.create_event('X', 'ABCE', '1111', '2222')$$, 'invite only');

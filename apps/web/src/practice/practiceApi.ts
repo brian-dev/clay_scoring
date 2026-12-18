@@ -9,6 +9,8 @@ import type { Presentation, RosterShooter, TurnOrder } from '../scorer/stationSc
 export type ClubRole = 'coach' | 'board';
 
 export interface ClubAccess {
+  /** False until the account confirms it's 18 or older; nothing is linked before that. */
+  adult?: boolean;
   email: string | null;
   roles: ClubRole[];
 }

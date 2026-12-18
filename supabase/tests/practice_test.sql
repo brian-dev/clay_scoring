@@ -42,6 +42,7 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('dddddddd-0000-4000-8000-0000000000a2', 'parent.b@example.test', now()),
   ('dddddddd-0000-4000-8000-0000000000e1', 'stranger@example.test', now()),
   ('dddddddd-0000-4000-8000-0000000000f1', 'coach2@example.test', null);
+insert into public.adult_confirmations (user_id) select id from auth.users where not coalesce(is_anonymous, false) on conflict do nothing;
 -- The first board member is added by hand in the SQL editor (see docs). Start from just this one
 -- (the local sample data adds its own).
 delete from public.club_invites where role = 'board';

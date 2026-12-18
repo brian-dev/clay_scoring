@@ -12,6 +12,7 @@ export function createSupabaseAccountApi(db: SupabaseClient): AccountApi {
     if (e) throw new AccountError(e.message);
   };
   return {
+    confirmAdult: () => call('confirm_adult'),
     async updateName(name) {
       const n = name.replace(/\s+/g, ' ').trim();
       if (n.length > 80) throw new AccountError('Names can be up to 80 characters.');

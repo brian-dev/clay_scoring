@@ -5,7 +5,7 @@ import { Band } from '../components/Brand.tsx';
 import { getAccountApi } from '../lib/env.ts';
 import { useNotify } from '../lib/toast.tsx';
 import { inviteLink, type AdminAccount, type AdminOverview } from './accountApi.ts';
-import { accountErr, CopyLink, useAccount } from './parts.tsx';
+import { accountErr, CopyLink, useAccount, AdultPage } from './parts.tsx';
 
 /** For the Birdline admin: invite new organizations and see them all. */
 export function BirdlineAdminPage() {
@@ -56,6 +56,7 @@ export function BirdlineAdminPage() {
     }
   };
 
+  if (account && !account.adult) return <AdultPage label="Birdline admin" onConfirmed={() => setTick((n) => n + 1)} />;
   return (
     <div className="admin">
       <Band label="Birdline admin" />

@@ -4,7 +4,7 @@ import { SignIn } from '../admin/AdminApp.tsx';
 import { Band } from '../components/Brand.tsx';
 import { getAdminApi } from '../lib/env.ts';
 import { hasAccess, roleLabel } from './accountApi.ts';
-import { InviteOnly, PendingInvites, useAccount } from './parts.tsx';
+import { InviteOnly, PendingInvites, useAccount, AdultPage } from './parts.tsx';
 import { DeleteAccount, NewPasswordForm, ProfileAndSignIn, ResetPasswordRequest } from './AccountSettings.tsx';
 import { useNavigate } from 'react-router-dom';
 
@@ -13,6 +13,7 @@ export function AccountPage() {
   const [tick, setTick] = useState(0);
   const { account, error, reload } = useAccount(tick);
   const signOut = () => void getAdminApi().signOut().then(() => setTick((n) => n + 1));
+  if (account && !account.adult) return <AdultPage label="Your account" onConfirmed={() => void reload()} />;
   return (
     <div className="admin">
       <Band label="Your account" right={account ? <button className="sync wait" style={{ border: 'none' }} onClick={signOut}>Sign out</button> : undefined} />

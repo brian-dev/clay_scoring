@@ -291,3 +291,5 @@ textarea.sponsors:focus { border-color: var(--clay); outline: none; }
 .btn.btn-clay.danger { background: var(--danger, #b3261e); color: #fff; }
 .row-form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .link-btn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+label.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; line-height: 1.45; }
+label.check input { width: 20px; height: 20px; margin-top: 2px; flex: none; }

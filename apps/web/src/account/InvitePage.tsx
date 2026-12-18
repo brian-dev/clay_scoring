@@ -5,7 +5,7 @@ import { Band } from '../components/Brand.tsx';
 import { getAccountApi, getAdminApi } from '../lib/env.ts';
 import { useNotify } from '../lib/toast.tsx';
 import { roleLabel, type InviteInfo } from './accountApi.ts';
-import { accountErr, useAccount } from './parts.tsx';
+import { accountErr, useAccount, AdultPage } from './parts.tsx';
 
 /** Where an invite link lands: sign in with the invited address, then accept. */
 export function InvitePage() {
@@ -22,6 +22,7 @@ export function InvitePage() {
 
   const what = info ? (info.new_org ? `start ${info.org_name} on Birdline as its owner` : `join ${info.org_name} as ${roleLabel(info.role).toLowerCase()}`) : '';
 
+  if (account && !account.adult) return <AdultPage label="Birdline invite" onConfirmed={() => setTick((n) => n + 1)} />;
   return (
     <div className="admin">
       <Band label="Birdline invite" />

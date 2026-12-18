@@ -5,7 +5,7 @@ import { Band } from '../components/Brand.tsx';
 import { getAccountApi } from '../lib/env.ts';
 import { useNotify } from '../lib/toast.tsx';
 import { inviteLink, ORG_ROLES, roleLabel, type OrgDetails, type OrgRole } from './accountApi.ts';
-import { accountErr, CopyLink, useAccount } from './parts.tsx';
+import { accountErr, CopyLink, useAccount, AdultPage } from './parts.tsx';
 
 /** An organization: its people, roles and invites. */
 export function OrgPage() {
@@ -59,6 +59,7 @@ export function OrgPage() {
     }
   };
 
+  if (account && !account.adult) return <AdultPage label="Organization" onConfirmed={() => { void reloadAccount(); setTick((n) => n + 1); }} />;
   return (
     <div className="admin">
       <Band label={org ? org.name : 'Organization'} />

@@ -132,3 +132,22 @@ test('Terms and Privacy pages are linked from sign-in and the home page', async 
   await page.getByRole('link', { name: 'Terms of Use' }).click();
   await expect(page.getByRole('heading', { name: 'Terms of Use', level: 1 })).toBeVisible();
 });
+
+test('a new account must confirm it is 18 or older; saying under 18 removes it', async ({ page }) => {
+  await page.goto('/account?adultCheck=1');
+  const gate = page.getByRole('form', { name: 'Confirm your age' });
+  await expect(gate.getByRole('heading', { name: 'Birdline accounts are for adults' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Your organizations' })).toHaveCount(0);
+  await expect(gate.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  await gate.getByRole('button', { name: 'I’m under 18' }).click();
+  await expect(page.getByRole('region', { name: 'Account removed' })).toContainText('Birdline accounts are for adults');
+
+  // An adult confirms and carries on; the organizer console asks too.
+  await page.goto('/admin?adultCheck=1');
+  const again = page.getByRole('form', { name: 'Confirm your age' });
+  await again.getByLabel(/I confirm I’m 18 or older/).check();
+  await again.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('form', { name: 'Confirm your age' })).toHaveCount(0);
+  await page.goto('/account');
+  await expect(page.getByRole('region', { name: 'Your organizations' })).toContainText('Cedar Creek Gun Club');
+});

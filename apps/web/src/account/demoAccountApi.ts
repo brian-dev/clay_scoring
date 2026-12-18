@@ -10,7 +10,7 @@ const ME = 'demo-user';
 interface DemoOrg { id: string; name: string; slug: string; suspended: boolean; created_at: string }
 interface DemoMember { org: string; user: string; email: string; name: string; role: OrgRole; since: string }
 interface DemoInvite { id: string; org: string | null; org_name: string | null; email: string; role: OrgRole; expires_at: string; accepted: boolean; revoked: boolean }
-interface Store { seq: number; orgs: DemoOrg[]; members: DemoMember[]; invites: DemoInvite[]; name?: string; google?: boolean; password?: boolean; suspended?: string[] }
+interface Store { seq: number; orgs: DemoOrg[]; members: DemoMember[]; invites: DemoInvite[]; name?: string; adult?: boolean; google?: boolean; password?: boolean; suspended?: string[] }
 
 const fresh = (): Store => ({
   seq: 0,
@@ -50,6 +50,9 @@ export function createDemoAccountApi(signedIn: () => Promise<boolean>): AccountA
   const live = (i: DemoInvite) => !i.accepted && !i.revoked && new Date(i.expires_at) > new Date();
 
   return {
+    async confirmAdult() {
+      tx((s) => void (s.adult = true));
+    },
     async updateName(name) {
       const n = clean(name);
       if (n.length > 80) throw new AccountError('Names can be up to 80 characters.');
@@ -82,6 +85,10 @@ export function createDemoAccountApi(signedIn: () => Promise<boolean>): AccountA
         .map((m) => ({ org_id: m.org, org_name: s.orgs.find((o) => o.id === m.org)!.name, people: s.members.filter((x) => x.org === m.org).length - 1, events: m.org === 'demo-org' ? 1 : 0 }));
     },
     async deleteAccount() {
+      if (!(load().adult ?? !demoAdultCheck())) {
+        try { localStorage.removeItem('cs.demo.adultCheck'); } catch { /* ignore */ }
+        return;
+      }
       throw new AccountError('The demo account can’t be deleted. On Birdline, this removes your sign-in and memberships; events and scores stay.');
     },
     async adminAccounts(): Promise<AdminAccount[]> {
@@ -113,7 +120,7 @@ export function createDemoAccountApi(signedIn: () => Promise<boolean>): AccountA
       if (!(await signedIn())) return null;
       const s = load();
       const acct: MyAccount = {
-        email: 'organizer@demo', email_verified: true, name: s.name ?? 'Demo Organizer', platform_admin: true,
+        email: 'organizer@demo', email_verified: true, name: s.name ?? 'Demo Organizer', adult: s.adult ?? !demoAdultCheck(), platform_admin: true,
         orgs: s.members.filter((m) => m.user === ME).map((m) => {
           const o = s.orgs.find((x) => x.id === m.org)!;
           return { id: o.id, name: o.name, slug: o.slug, role: m.role, suspended: o.suspended };
@@ -231,4 +238,14 @@ export function createDemoAccountApi(signedIn: () => Promise<boolean>): AccountA
       };
     },
   };
+}
+
+/** Demo only: ?adultCheck=1 (or localStorage cs.demo.adultCheck) shows the 18-or-older step as a new account would. */
+function demoAdultCheck(): boolean {
+  try {
+    if (new URLSearchParams(location.search).get('adultCheck') === '1') localStorage.setItem('cs.demo.adultCheck', '1');
+    return localStorage.getItem('cs.demo.adultCheck') === '1';
+  } catch {
+    return false;
+  }
 }

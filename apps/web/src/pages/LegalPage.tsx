@@ -34,7 +34,7 @@ function Terms() {
       <h2>What Birdline is</h2>
       <p>Birdline is a web app for scoring clay target shoots and practices and showing results. “We” means Birdline; “you” means anyone who uses it, whether you score, organize, coach, or just look at a results board.</p>
       <h2>Accounts</h2>
-      <p>Organizer, coach and parent accounts are by invitation. Keep your sign-in to yourself and tell us right away if you think someone else is using it. You’re responsible for what happens under your account. Volunteer scorers can score without a named account; their phone gets a temporary sign-in for that event.</p>
+      <p>Accounts are only for adults 18 or older; no one under 18 may open one, and an account opened by someone under 18 will be removed. Organizer, coach and parent accounts are by invitation. Keep your sign-in to yourself and tell us right away if you think someone else is using it. You’re responsible for what happens under your account. Young shooters and volunteer scorers don’t need an account: shooters are entered by their organization, and scorers use the event code, which gives their phone a temporary sign-in for that event.</p>
       <h2>Your organization’s content</h2>
       <p>Organizations own the events, shooter names, squads and scores they put into Birdline. You give us permission to store, process and display that content so the app works: scoring, standings, results boards and the practice tracker. Organizers are responsible for having the right to enter the people they add, and for getting a parent’s okay where a shooter is a minor and their organization requires it.</p>
       <h2>Fair use</h2>
@@ -67,7 +67,7 @@ function Privacy() {
       <h2>Who can see it</h2>
       <p>Results boards are public by design: they show shooter names, squads and scores for the events an organization publishes. Practice records are private: a parent sees only their own shooter, and coaches and board members see their own organization’s team. Account details are visible to the people in your organization and to the Birdline admin.</p>
       <h2>Kids</h2>
-      <p>Many shooters are minors. Their names and scores are entered by the organization running the event or practice, not collected from the children themselves. Birdline doesn’t show shooters’ contact details or ages. A parent can ask the organization, or us, to correct or remove their child’s information.</p>
+      <p>Accounts are only for adults 18 or older: when you open one, we ask you to confirm your age (we don’t ask for or keep a birth date), and if you tell us you’re under 18 the account is deleted right away. Many shooters are minors. Their names and scores are entered by the organization running the event or practice, not collected from the children themselves. Birdline doesn’t show shooters’ contact details or ages. A parent can ask the organization, or us, to correct or remove their child’s information.</p>
       <h2>Where it’s kept</h2>
       <p>Data is stored with Supabase (database and sign-in) and served through Cloudflare. If you sign in with Google, Google tells us your name and email address. Your phone also keeps some data in its own storage so scoring works offline; it’s cleared when the event is finished on that phone.</p>
       <h2>How long</h2>

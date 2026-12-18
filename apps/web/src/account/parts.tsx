@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { Band } from '../components/Brand.tsx';
 import { getAccountApi } from '../lib/env.ts';
 import { useNotify } from '../lib/toast.tsx';
 import { AccountError, roleLabel, type MyAccount, type PendingInvite } from './accountApi.ts';
@@ -99,6 +100,82 @@ export function InviteOnly({ account, onChange, onSignOut }: { account: MyAccoun
           <div><button type="button" className="btn btn-line btn-sm" onClick={onSignOut}>Sign out</button></div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Accounts are for adults. Shown once, before anything else, to an account that hasn't confirmed
+ * it's 18 or older. "I'm under 18" deletes the account on the spot. No birth date is asked or kept.
+ */
+export function AdultGate({ onConfirmed }: { onConfirmed: () => void }) {
+  const api = getAccountApi();
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (gone) {
+    return (
+      <div className="card stack" role="region" aria-label="Account removed">
+        <span className="eyebrow">Account removed</span>
+        <p style={{ margin: 0 }}>
+          Birdline accounts are for adults, so we’ve removed the account you just opened. You don’t need one to shoot or to see results:
+          your scores and the results boards work without it. Ask your coach or a parent if you need help.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <form className="card stack" aria-label="Confirm your age" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      setError(null);
+      try {
+        await api.confirmAdult();
+        onConfirmed();
+      } catch (err) {
+        setError(accountErr(err));
+      } finally {
+        setBusy(false);
+      }
+    }}>
+      <span className="eyebrow">Before you go on</span>
+      <h2 style={{ margin: 0 }}>Birdline accounts are for adults</h2>
+      <p style={{ margin: 0 }}>
+        Organizer, coach and parent accounts are only for people 18 or older. Young shooters don’t need an account: their coach or
+        organizer enters them, and volunteers score with the event code.
+      </p>
+      {error && <div className="error" role="alert">{error}</div>}
+      <label className="check">
+        <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+        <span>I confirm I’m 18 or older, and I agree to the <Link to="/terms">Terms of Use</Link> and <Link to="/privacy">Privacy Policy</Link>.</span>
+      </label>
+      <div className="lifecycle-btns">
+        <button className="btn btn-clay" disabled={!checked || busy}>Continue</button>
+        <button type="button" className="btn btn-line btn-sm" disabled={busy} onClick={async () => {
+          setBusy(true);
+          try {
+            await api.deleteAccount();
+            setGone(true);
+          } catch (err) {
+            setError(accountErr(err));
+          } finally {
+            setBusy(false);
+          }
+        }}>I’m under 18</button>
+      </div>
+    </form>
+  );
+}
+
+/** A whole page that only asks for the 18-or-older confirmation. */
+export function AdultPage({ label, onConfirmed }: { label: string; onConfirmed: () => void }) {
+  return (
+    <div className="admin">
+      <Band label={label} />
+      <main className="page stack">
+        <AdultGate onConfirmed={onConfirmed} />
+      </main>
     </div>
   );
 }

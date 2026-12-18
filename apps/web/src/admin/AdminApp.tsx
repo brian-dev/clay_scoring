@@ -15,7 +15,7 @@ import { SquadsPanel } from './SquadsPanel.tsx';
 import { StationsPanel } from './StationsPanel.tsx';
 import { SideGamesPanel } from '../side/SideGamesPanel.tsx';
 import { hasAccess, managedOrgs, type MyAccount } from '../account/accountApi.ts';
-import { InviteOnly, PendingInvites, useAccount } from '../account/parts.tsx';
+import { InviteOnly, PendingInvites, useAccount, AdultPage } from '../account/parts.tsx';
 import { ResetPasswordRequest } from '../account/AccountSettings.tsx';
 
 export const errText = (e: unknown) => (e instanceof AdminError || e instanceof Error ? e.message : 'Something went wrong.');
@@ -108,7 +108,7 @@ export function SignIn({ onDone, eyebrow = 'Organizers', intro }: { onDone: () =
 function SignInLegal() {
   return (
     <p className="muted small" style={{ margin: 0 }}>
-      Birdline is invite only. By signing in you agree to the <Link to="/terms">Terms of Use</Link> and <Link to="/privacy">Privacy Policy</Link>.
+      Birdline is invite only, and accounts are for adults 18 or older. By signing in you agree to the <Link to="/terms">Terms of Use</Link> and <Link to="/privacy">Privacy Policy</Link>.
     </p>
   );
 }
@@ -223,6 +223,7 @@ export function AdminApp() {
   const actions = useLifecycleActions('event', api.lifecycle, reload, () => navigate('/admin'));
   const closed = !!setup && lifecycleState(setup.event) !== 'active';
 
+  if (account && !account.adult) return <AdultPage label="Organizer console" onConfirmed={() => { void reloadAccount(); void reload(); }} />;
   return (
     <div className="admin">
       <Band

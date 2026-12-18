@@ -11,6 +11,7 @@ insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) value
   ('0b000000-0000-4000-8000-0000000000b2', 'org@club.test', now(), '{}'),
   ('0b000000-0000-4000-8000-0000000000b3', 'coach@club.test', now(), '{}'),
   ('0b000000-0000-4000-8000-0000000000b4', 'unverified@club.test', null, '{}');
+insert into public.adult_confirmations (user_id) select id from auth.users where not coalesce(is_anonymous, false) on conflict do nothing;
 insert into public.platform_admins (user_id) values ('0b000000-0000-4000-8000-0000000000a1');
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated, anon;
@@ -149,6 +150,7 @@ reset role;
 insert into auth.users (id, email, email_confirmed_at) values
   ('0b000000-0000-4000-8000-0000000000c1', 'solo@club.test', now()),
   ('0b000000-0000-4000-8000-0000000000c2', 'leaver@club.test', now());
+insert into public.adult_confirmations (user_id) select id from auth.users where not coalesce(is_anonymous, false) on conflict do nothing;
 select tests.login('0b000000-0000-4000-8000-0000000000a1', false);
 set role authenticated;
 do $$
@@ -217,5 +219,39 @@ select tests.login('0b000000-0000-4000-8000-0000000000b1', false);
 set role authenticated;
 select tests.expect_error($$select public.admin_accounts()$$, 'Only the Birdline admin');
 reset role;
+
+\echo '--- accounts are for adults (18 or older)'
+insert into auth.users (id, email, email_confirmed_at) values ('0b000000-0000-4000-8000-0000000000d1', 'newbie@club.test', now());
+-- Already an organizer of an organization and invited to the club board (as if set up before this rule).
+insert into public.org_members (org_id, user_id, role, email)
+  select org_id, '0b000000-0000-4000-8000-0000000000d1', 'organizer', 'newbie@club.test' from public.events where id = (select v from ids where k = 'event');
+insert into public.club_invites (email, role) values ('newbie@club.test', 'board') on conflict do nothing;
+select tests.login('0b000000-0000-4000-8000-0000000000d1', false);
+set role authenticated;
+do $$
+begin
+  perform tests.assert((public.my_account() ->> 'adult')::boolean = false, 'a new account has not confirmed it is an adult');
+  perform tests.assert(not public.has_role((select v from ids where k = 'event'), array['admin']::public.staff_role[]), 'an unconfirmed organizer has no event access');
+  perform tests.assert((public.claim_club_access() ->> 'adult')::boolean = false and jsonb_array_length(public.claim_club_access() -> 'roles') = 0, 'club access is not linked before the confirmation');
+  perform tests.expect_error($q$select public.accept_invite('00000000-0000-4000-8000-000000000000')$q$, '18 or older');
+  perform tests.expect_error($q$select public.create_event('Kid Shoot', 'KIDSHOOT', '1111', '2222', '', null)$q$, 'invite only');
+  perform public.confirm_adult();
+  perform public.confirm_adult();
+  perform tests.assert((public.my_account() ->> 'adult')::boolean, 'confirmed');
+  perform tests.assert(public.has_role((select v from ids where k = 'event'), array['admin']::public.staff_role[]), 'after confirming, the organizer role works');
+  perform tests.assert(public.claim_club_access() -> 'roles' ? 'board', 'after confirming, club roles link');
+end $$;
+reset role;
+select tests.login(null, true);
+set role authenticated;
+select tests.expect_error($$select public.confirm_adult()$$, 'Sign in first');
+reset role;
+-- Someone under 18 deletes the account.
+insert into auth.users (id, email, email_confirmed_at) values ('0b000000-0000-4000-8000-0000000000d2', 'teen@club.test', now());
+select tests.login('0b000000-0000-4000-8000-0000000000d2', false);
+set role authenticated;
+select public.delete_my_account();
+reset role;
+select tests.assert(not exists (select 1 from auth.users where id = '0b000000-0000-4000-8000-0000000000d2'), 'an unconfirmed account can delete itself');
 
 \echo 'ALL ORGANIZATION TESTS PASSED'
