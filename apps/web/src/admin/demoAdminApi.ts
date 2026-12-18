@@ -15,6 +15,7 @@ import { DIVISION_PRESET } from './registration.ts';
 import { createDemoLineApi, demoLineRounds } from '../lib/demoLine.ts';
 import { clearDemoScoring, DEMO_VOLUNTEER_CODE, demoScored } from '../lib/demoApi.ts';
 import { summarizeKinds } from './games.ts';
+import { demoReport } from '../report/demoReport.ts';
 import { localLifecycle } from '../lib/lifecycle.ts';
 import { nextSquadTeamName } from './teamNames.ts';
 import { demoBranding, DEMO_EVENT_NAME, DEMO_JOIN_CODE, saveDemoBranding } from '../lib/demoBranding.ts';
@@ -288,6 +289,10 @@ export function createDemoAdminApi(): AdminApi {
         r.onerror = () => reject(new AdminError('Could not read that file.'));
         r.readAsDataURL(file);
       });
+    },
+    async loadReport(eventId) {
+      const { getStaffSideApi } = await import('../lib/env.ts');
+      return demoReport(await this.loadSetup(eventId), await getStaffSideApi().state(eventId));
     },
     async setPins(_e, scorer, referee) {
       if (!/^\d{4,8}$/.test(scorer) || !/^\d{4,8}$/.test(referee)) throw new AdminError('PINs must be 4 to 8 digits.');

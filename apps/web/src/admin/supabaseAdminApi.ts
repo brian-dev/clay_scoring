@@ -1,5 +1,6 @@
 import { createSupabaseLineApi } from '../lib/lineApi.ts';
-import { normalizeBranding, type GameType, type RoundLayout } from '@slayin/core';
+import { normalizeBranding, type GameType, type RoundLayout, type StandingsFile } from '@slayin/core';
+import type { ReportRaw } from '../report/report.ts';
 import { summarizeKinds } from './games.ts';
 import { getStaffClient } from '../lib/staffClient.ts';
 import { rememberSignInReturn } from '../lib/signInReturn.ts';
@@ -235,6 +236,19 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
       return db.storage.from('branding').getPublicUrl(path).data.publicUrl;
     },
 
+    async loadReport(eventId) {
+      const raw = must(await db.rpc('event_report', { p_event: eventId })) as ReportRaw;
+      // Earlier shoots: their public standings files. One that's missing is left out of the averages.
+      const files = await Promise.all(raw.past.map(async (p) => {
+        try {
+          const res = await fetch(`${url}/storage/v1/object/public/standings/${p.id}/standings.json`);
+          return res.ok ? ([p.id, (await res.json()) as StandingsFile] as const) : null;
+        } catch {
+          return null;
+        }
+      }));
+      return { raw, pastStandings: new Map(files.filter((f) => f !== null)) };
+    },
     async setPins(eventId, scorerPin, refereePin) {
       must(await db.rpc('set_event_pins', { p_event: eventId, p_scorer_pin: scorerPin, p_referee_pin: refereePin }));
     },

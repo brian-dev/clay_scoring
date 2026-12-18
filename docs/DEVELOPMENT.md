@@ -248,3 +248,17 @@ A club's finished events as one small public file, for the club's own website. M
 - **Ties:** with the shoot-off tie-break, Birdline doesn't record who won a shoot-off, so a tie for first stays a tie in the feed.
 - **Changing the format:** adding fields is fine. Changing or removing one needs a new `version`; the Poth site ignores versions it doesn't know.
 - **Tests:** `packages/core/test/resultsFeed.test.ts`, `supabase/tests/results_feed_test.sql`, `apps/web/e2e/website-results.spec.ts`.
+
+## Shoot report (Dec 18, 2026)
+
+Organizer console → **Report** tab. A report on each event for its organizers (decided by Brian: organizers only, events only, in the app with print/PDF and spreadsheet downloads, no email). Before the event is locked it says "So far"; locking makes it final, and the Event tab then links to it.
+
+- **What's in it:** turnout (registered, shot, didn't finish, no-shows, withdrawn), winners, each game and division, every station's share of targets broken with its hardest target and time per squad, hardest and easiest targets, singles and pairs, first and last target, squad times, disputes, corrections, who scored how much, side games with winners and **money taken in**, and the club's last six locked events before it.
+- **Where the numbers come from:** `event_report(event)` (migration `20261223000000_event_report.sql`) returns the raw records to owners and organizers only: no contact details, ages or under-18 flag. `apps/web/src/report/report.ts` works out the numbers with the same core scoring code as the boards. If `build-standings` changes how it feeds `buildStandings`, change `toStandings()` there too. Nothing is stored: reopening and locking again refreshes it. `events.locked_at` records when.
+- **Earlier shoots** are read from their public `standings.json`; one without a file shows "—".
+- **Averages** count shooters who finished, on High Overall targets. Target percentages count everyone's scored targets except withdrawn shooters'; in a re-entry game, only the round that counts.
+- **Times** use the phones' clocks (never later than the server's), leave out corrections, and show in the reader's time zone.
+- **Money** is what was recorded with each side game. Prizes and costs aren't recorded.
+- **Downloads:** scores (a row per shooter, a column per game and station) and side game payments, as CSV. Names starting with `=`, `+`, `-` or `@` get an apostrophe so a spreadsheet doesn't run them.
+- **Demo:** shows a sample shoot until something is scored in that browser.
+- **Tests:** `apps/web/test/report.test.ts`, `supabase/tests/zz_event_report_test.sql`, `apps/web/e2e/report.spec.ts`.
