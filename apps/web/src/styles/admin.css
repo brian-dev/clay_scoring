@@ -268,3 +268,26 @@ textarea.sponsors:focus { border-color: var(--clay); outline: none; }
 .round-result .link-btn { margin-left: auto; }
 .organizer-only { border-style: dashed; }
 .organizer-only .link-btn + .link-btn { margin-left: 10px; }
+
+/* Accounts, organizations and invites */
+.band-links { display: inline-flex; gap: 8px; align-items: center; }
+.band-links a { text-decoration: none; }
+.invite-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-bottom: 1px dotted var(--line); padding: 6px 0; }
+.invite-row:last-child { border-bottom: none; }
+.copy-link { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: 100%; }
+.copy-link .text { min-width: 0; width: 22em; max-width: 100%; font-size: 0.8rem; padding: 6px 8px; }
+.row-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.org-tag { font-weight: 500; opacity: 0.75; }
+.invites-card { border-color: var(--clay); }
+
+/* Account settings, Terms and Privacy */
+.legal h1 { margin: 0; font-size: 1.8rem; }
+.legal h2 { margin: 12px 0 0; font-size: 1.1rem; }
+.legal p, .legal li { line-height: 1.55; max-width: 70ch; }
+.legal ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.legal-links { text-align: center; margin-top: 8px; }
+.danger-zone { border-color: color-mix(in srgb, var(--danger, #b3261e) 45%, transparent); }
+.btn.danger { color: var(--danger, #b3261e); }
+.btn.btn-clay.danger { background: var(--danger, #b3261e); color: #fff; }
+.row-form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.link-btn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }

@@ -190,3 +190,16 @@ Optional games beside an event or practice: flurry, long bird, knockout, chips a
 ## Clubhouse TV carousel (Dec 17, 2026)
 
 The TV keeps **High Overall · Top 10** fixed on the left. The right side rotates one panel at a time every 12 seconds (`TV_SLIDE_SECONDS`; `?tvSeconds=N` to change it), so nothing needs scrolling: division leaders (6 per page, top 3 each), results per game (multi-game events), team awards (8 per page), Lewis Class groups, and each side game. Dots at the bottom show the position and a progress bar. Refreshes keep the current panel; the timer restarts only when the panel changes. Panels are planned in `apps/web/src/board/tvSlides.ts` (unit-tested).
+
+## Accounts and organizations (Dec 17, 2026)
+
+Birdline is **invite only**. Nobody gets organizer access just by signing up.
+
+- **Organizations** own events. Roles: `owner` (everything, incl. people and roles), `organizer` (create and run events), `coach`. Every organization keeps at least one owner. The Poth club is the organization `poth` (`legacy_club`), so the existing club roles (board/coach) carry over.
+- **Invites** (`invites` table, 14-day expiry) are links: `/invite/<id>`. The person signs in with the invited email address (verified) to accept. An invite with no `org_id` creates a new organization and makes the person its owner; only the Birdline admin (`platform_admins`) can send those, from `/birdline-admin`.
+- **Sign-in**: Google, email link, or password. `/account` has name, email change, set/change password, connect Google, sign out everywhere, and delete account. Forgot password sends a link to `/account/password`.
+- **Delete account** (`delete_my_account`): removes sign-in and memberships; events and scores stay. Refused while you're the only owner of an organization that has other people or events, or the only Birdline admin.
+- **Suspend** (Birdline admin): an account (`banned_until = infinity`, sessions deleted; role checks refuse it) or a whole organization (`suspended_at`; its roles stop working, public boards stay).
+- **Terms** `/terms` and **Privacy** `/privacy` are plain-language drafts (effective Dec 17, 2026). Have a lawyer review before open sign-ups or charging.
+- Supabase's built-in mailer only delivers to the project team, so until custom SMTP is set up, share invite links by copying them; email links and password resets reach only team addresses.
+- Migrations: `20261218000000_organizations.sql`, `20261218010000_accounts.sql`. Tests: `supabase/tests/organizations_test.sql`, `e2e/accounts.spec.ts`.

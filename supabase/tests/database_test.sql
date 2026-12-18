@@ -63,12 +63,26 @@ set role authenticated;
 select tests.expect_error($$select public.create_event('X', 'ABCD', '1111', '2222')$$, 'organizer account');
 reset role;
 
+-- Birdline is invite only: a signed-in account with no organization can't create events.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('aaaaaaaa-0000-4000-8000-0000000000ad', 'organizer@example.com', now()),
+  ('aaaaaaaa-0000-4000-8000-0000000000ae', 'stranger@example.com', now())
+on conflict (id) do nothing;
+select tests.login('aaaaaaaa-0000-4000-8000-0000000000ae', false);
+set role authenticated;
+select tests.expect_error($$select public.create_event('X', 'ABCE', '1111', '2222')$$, 'invite only');
+reset role;
+insert into public.organizations (id, name, slug) values ('0a000000-0000-4000-8000-000000000001', 'Test Club', 'test-club');
+insert into public.org_members (org_id, user_id, role, email) values
+  ('0a000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-0000000000ad', 'organizer', 'organizer@example.com');
+
 select tests.login('aaaaaaaa-0000-4000-8000-0000000000ad', false);
 set role authenticated;
 do $$
 declare v uuid;
 begin
   v := public.create_event('Test Shoot', 'test01', '1111', '2222', 'Organizer');
+  perform tests.assert((select org_id from public.events where id = v) = '0a000000-0000-4000-8000-000000000001', 'the event belongs to the organizer''s organization');
   perform tests.assert(public.is_admin(v), 'event creator becomes its admin');
   perform tests.assert((select team_mode from public.events where id = v) = 'squads', 'new events treat each squad as a team');
   perform public.set_team_mode(v, 'separate');  -- the tests below use separate teams

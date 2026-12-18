@@ -17,6 +17,9 @@ export interface EventSummary extends Lifecycle {
   eventDate: string | null;
   joinCode: string;
   status: 'setup' | 'live' | 'locked';
+  /** The organization the event belongs to. */
+  orgId?: string | null;
+  orgName?: string | null;
 }
 
 export interface EventSettings extends EventSummary {
@@ -179,7 +182,7 @@ export interface AdminApi {
   listEvents(): Promise<EventSummary[]>;
   /** Archive, Trash, restore and delete forever. */
   readonly lifecycle: LifecycleApi;
-  createEvent(input: { name: string; joinCode: string; scorerPin: string; refereePin: string; displayName: string }): Promise<string>;
+  createEvent(input: { name: string; joinCode: string; scorerPin: string; refereePin: string; displayName: string; orgId?: string | null }): Promise<string>;
   loadSetup(eventId: string): Promise<EventSetup>;
   updateEvent(eventId: string, patch: Partial<Omit<EventSettings, 'id' | 'joinCode'>>): Promise<void>;
   setPins(eventId: string, scorerPin: string, refereePin: string): Promise<void>;

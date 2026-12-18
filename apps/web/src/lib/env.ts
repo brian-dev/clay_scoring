@@ -8,6 +8,9 @@ import type { PracticeApi } from '../practice/practiceApi.ts';
 import { createDemoPracticeApi } from '../practice/demoPracticeApi.ts';
 import { createSupabasePracticeApi } from '../practice/supabasePracticeApi.ts';
 import type { SideGamesApi } from '../side/sideApi.ts';
+import type { AccountApi } from '../account/accountApi.ts';
+import { createDemoAccountApi } from '../account/demoAccountApi.ts';
+import { createSupabaseAccountApi } from '../account/supabaseAccountApi.ts';
 import { createDemoSideApi, type DemoRosterShooter } from '../side/demoSideApi.ts';
 import { createSupabaseSideApi } from '../side/supabaseSideApi.ts';
 import { getStaffClient } from './staffClient.ts';
@@ -78,4 +81,13 @@ let scorerSide: SideGamesApi | null = null;
 export function getScorerSideApi(): SideGamesApi {
   scorerSide ??= isDemo ? createDemoSideApi({ organizer: () => false, roster: demoRoster }) : getApi().sideGames();
   return scorerSide;
+}
+
+let accountApi: AccountApi | null = null;
+/** Accounts, organizations and invites (organizers' and coaches' sign-in). */
+export function getAccountApi(): AccountApi {
+  accountApi ??= isDemo
+    ? createDemoAccountApi(async () => !!(await getAdminApi().currentUser()))
+    : createSupabaseAccountApi(getStaffClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+  return accountApi;
 }

@@ -60,17 +60,17 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
     async listEvents() {
       const { data: user } = await db.auth.getUser();
       if (!user.user) return [];
-      const staff = must(await db.from('staff').select('event_id').eq('user_id', user.user.id).eq('role', 'admin')) as Row[];
-      if (staff.length === 0) return [];
-      const events = must(
-        await db.from('events').select('id, name, event_date, join_code, status, archived_at, deleted_at').in('id', staff.map((s) => s.event_id)).order('created_at', { ascending: false }),
-      ) as Row[];
-      return events.map((e) => ({ id: e.id, name: e.name, eventDate: e.event_date, joinCode: e.join_code, status: e.status, archivedAt: e.archived_at ?? null, deletedAt: e.deleted_at ?? null }));
+      // Every event of the organizations I run, plus any I'm admin staff on.
+      const events = (must(await db.rpc('my_events')) as Row[] | null) ?? [];
+      return events.map((e) => ({
+        id: e.id, name: e.name, eventDate: e.event_date, joinCode: e.join_code, status: e.status,
+        archivedAt: e.archived_at ?? null, deletedAt: e.deleted_at ?? null, orgId: e.org_id ?? null, orgName: e.org_name ?? null,
+      }));
     },
 
-    async createEvent({ name, joinCode, scorerPin, refereePin, displayName }) {
+    async createEvent({ name, joinCode, scorerPin, refereePin, displayName, orgId }) {
       return must(
-        await db.rpc('create_event', { p_name: name, p_join_code: joinCode, p_scorer_pin: scorerPin, p_referee_pin: refereePin, p_display_name: displayName }),
+        await db.rpc('create_event', { p_name: name, p_join_code: joinCode, p_scorer_pin: scorerPin, p_referee_pin: refereePin, p_display_name: displayName, p_org: orgId ?? null }),
       ) as string;
     },
 
