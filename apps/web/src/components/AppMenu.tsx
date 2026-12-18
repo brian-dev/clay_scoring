@@ -33,7 +33,7 @@ export function menuSections(base: string, hasEvent: boolean): { title: string; 
       title: 'Organizers & coaches',
       items: [
         { to: '/admin', label: 'Organizer console', hint: 'Set up and run events', match: (p) => p.startsWith('/admin') },
-        { to: '/coach', label: 'Team practices', hint: 'Roster, practices and stats', match: (p) => p.startsWith('/coach') },
+        { to: '/coach', label: 'Team practices', hint: 'Roster, practices and stats', match: (p) => p.startsWith('/coach') || p.startsWith('/t/') },
         { to: '/account', label: 'Your account', hint: 'Organizations, people and invites', match: (p) => p.startsWith('/account') || p.startsWith('/org/') || p.startsWith('/invite/') || p.startsWith('/birdline-admin') },
       ],
     },

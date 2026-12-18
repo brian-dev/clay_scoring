@@ -136,14 +136,14 @@ select tests.expect_error($$select public.admin_overview()$$, 'Only the Birdline
 reset role;
 
 \echo '--- Poth Shooting Sports'
-select tests.assert((select count(*) from public.organizations where legacy_club and slug = 'poth') = 1, 'Poth is the club organization');
+select tests.assert((select count(*) from public.organizations where slug = 'poth') = 1, 'Poth is an organization like any other');
 -- A coach invited to Poth through the organization gets coach-app access.
 insert into public.org_members (org_id, user_id, role, email)
-select id, '0b000000-0000-4000-8000-0000000000b3', 'coach', 'coach@club.test' from public.organizations where legacy_club;
+select id, '0b000000-0000-4000-8000-0000000000b3', 'coach', 'coach@club.test' from public.organizations where slug = 'poth';
 select tests.login('0b000000-0000-4000-8000-0000000000b3', false);
 set role authenticated;
-select tests.assert(public.claim_club_access() -> 'roles' = '["coach"]', 'a Poth coach from the organization has coach access');
-select tests.assert(public.is_coach(), 'and counts as a coach');
+select tests.assert(exists (select 1 from jsonb_array_elements(public.claim_club_access() -> 'clubs') c where c ->> 'slug' = 'poth' and c ->> 'role' = 'coach'),
+  'a Poth coach from the organization has coach access');
 reset role;
 
 \echo '--- suspending and deleting accounts'
@@ -222,10 +222,9 @@ reset role;
 
 \echo '--- accounts are for adults (18 or older)'
 insert into auth.users (id, email, email_confirmed_at) values ('0b000000-0000-4000-8000-0000000000d1', 'newbie@club.test', now());
--- Already an organizer of an organization and invited to the club board (as if set up before this rule).
+-- Already an organizer of an organization (as if set up before this rule).
 insert into public.org_members (org_id, user_id, role, email)
   select org_id, '0b000000-0000-4000-8000-0000000000d1', 'organizer', 'newbie@club.test' from public.events where id = (select v from ids where k = 'event');
-insert into public.club_invites (email, role) values ('newbie@club.test', 'board') on conflict do nothing;
 select tests.login('0b000000-0000-4000-8000-0000000000d1', false);
 set role authenticated;
 do $$
@@ -239,7 +238,7 @@ begin
   perform public.confirm_adult();
   perform tests.assert((public.my_account() ->> 'adult')::boolean, 'confirmed');
   perform tests.assert(public.has_role((select v from ids where k = 'event'), array['admin']::public.staff_role[]), 'after confirming, the organizer role works');
-  perform tests.assert(public.claim_club_access() -> 'roles' ? 'board', 'after confirming, club roles link');
+  perform tests.assert(public.claim_club_access() -> 'roles' ? 'coach', 'after confirming, club roles work');
 end $$;
 reset role;
 select tests.login(null, true);

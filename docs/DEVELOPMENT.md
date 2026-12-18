@@ -49,7 +49,7 @@ pnpm db:seed:practice           # writes supabase/seed_practice.sql (git-ignored
 npx supabase db reset           # loads seed.sql and seed_*.sql
 ```
 
-Sign in at `/coach` with an email link as `board@poth.test` (board and coach), `coach@poth.test` or `parent@poth.test` (parent of Kaylee S. and Jaden T.). Links arrive in the local mail viewer at http://127.0.0.1:54324. To try the team site's members page against it, set `SITE.members` in `poth-shooting-sports/team-site/index.html` to the local API URL and anon key and serve the team site on http://localhost:8000 (already an allowed redirect).
+Sign in at `/coach` with an email link as `board@poth.test` (owner) or `coach@poth.test` (coach) and accept the invite shown there, or as `parent@poth.test` (parent of Kaylee S. and Jaden T.). Links arrive in the local mail viewer at http://127.0.0.1:54324. To try the team site's members page against it, set `SITE.members` in `poth-shooting-sports/team-site/index.html` to the local API URL and anon key and serve the team site on http://localhost:8000 (already an allowed redirect).
 
 Rebuild standings manually while developing (the database only calls the function when its URL is configured):
 
@@ -73,12 +73,12 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
 
 ## Team practices (coaches, board, parents)
 
-The coaches' pages (`/coach`) use the club's own look from `public.club_settings.branding` (same fields as an event's look; board members can update it, anyone can read it). For the Poth project it is Varsity + gold accent `#f2b81b` + the club logo from pothshootingsports.org. Sign-in links and Google that land on the app's front page are passed on to the page they started from (default `/coach`).
+Every roster member, parent link and practice belongs to one organization (a "club" here). See **Clubs** below.
 
-- **Who can do what.** Access follows email addresses. Board members invite coaches and other board members by email (`/coach/access`). Coaches keep the season roster and each shooter's parent emails (`/coach/roster`). On sign-in, `claim_club_access()` turns a verified email into coach/board access or links a parent to their shooters. Coaches count as organizers on every practice, so they can score any round.
+- **Who can do what.** Roles come from the organization's people (`/org/<id>`): owners, organizers and coaches all run practices and keep the roster and each shooter's parent emails; only owners change the club's look. Parents are linked by email on a shooter: on sign-in, `claim_club_access()` links a verified email to their shooters in every club, and returns the clubs the person coaches.
 - **One practice, many rounds.** A practice is an event with `kind = 'practice'`; each round is a course with a game type and its stations (`packages/core/src/practice.ts` has the standard layouts). Trap and 5-Stand are shot in turn down the line; trap posts come from each shooter's start post. Practice scores never feed event standings.
 - **Every target is kept.** Taps go through `record_taps` like events, with an optional miss tag. Malfunctions are recorded but left out of scores.
-- **The team site reads one function.** `members_practice_data()` returns roster, practices, rounds and per-target results the signed-in person may see: coaches and board see everyone, parents only their own shooters, anyone else nothing. Names are first and last.
+- **The team site reads one function.** `members_practice_data(p_team)` (the club's short name, e.g. `poth`; without it, the person's only club) returns roster, practices, rounds and per-target results the signed-in person may see: coaches and board see everyone, parents only their own shooters, anyone else nothing. Names are first and last.
 - **Unverified:** the doubles skeet station order (1–7, 6–1, 2–7, 6–1). Coaches can edit the layout when they add the round.
 
 ## How the pieces fit
@@ -105,8 +105,8 @@ The coaches' pages (`/coach`) use the club's own look from `public.club_settings
    - Keep **Confirm email** on: access is granted only to verified email addresses.
    - **Google:** create an OAuth client (Google Cloud console → Credentials → Web application) with the redirect URI `https://<project>.supabase.co/auth/v1/callback`, then paste its client ID and secret under Providers → Google.
    - **URL configuration:** set Site URL to the scoring app's address, and add redirect URLs for `https://<scoring app>/**` and the team site's address (e.g. `https://<team site>/**`).
-   - **First board member:** in the SQL editor run `insert into public.club_invites (email, role) values ('<their email>', 'board');`. After that, board members manage access in the app.
-   - On the team site, set `SITE.members` to the project URL, the anon key and the scoring app's address.
+   - **First owner of a club:** the Birdline admin invites them from `/birdline-admin`. After that, owners invite people from the organization's page.
+   - On the team site, set `SITE.members` to the project URL, the anon key, the scoring app's address and `team` (the club's short name).
 6. Host `apps/web/dist` on any static host with a single-page-app fallback to `index.html`, with the `VITE_*` variables set at build time. The club's copy runs on Cloudflare (see **Hosting** below).
 7. **Free tier:** projects pause after a week without activity. Resume the project a week before the pilot and the event.
 
@@ -143,7 +143,7 @@ Events and practices share one design (a practice is an event with `kind = 'prac
 - **Trash** (`trash_event`): sets `deleted_at`; returns the purge date (30 days). The standings function sees `deleted_at` and removes the event's public files; `event_by_slug` stops answering, but the address stays held; deleted practices drop out of `members_practice_data`. `restore_event` undoes it and rebuilds the board.
 - **Delete forever** (`purge_event(id, name)`): only from Trash, and the name must be typed (case and extra spaces ignored). Rows cascade; `request_event_file_cleanup` asks build-standings (`{event_id, purge: true}`) to remove `standings/<id>/` and `branding/<id>/`.
 - **Nightly cleanup**: pg_cron job `purge-trashed-events` runs `purge_expired_events()` at 09:17 UTC (3:17 am Central) and removes anything in Trash for 30 days.
-- Who: whoever can edit the event (`is_admin`): its organizers; for practices, any coach or board member.
+- Who: whoever can edit the event (`is_admin`): its organizers; for practices, the club's owners, organizers and coaches.
 - The demo keeps its one event: "Delete forever" is refused there; everything else works in the browser.
 
 ## Shooters and squads after the import
@@ -183,7 +183,7 @@ Optional games beside an event or practice: flurry, long bird, knockout, chips a
 - **Kinds** (`side_games.kind`): `count` (targets broken per try; best try counts; individuals, groups or either; optional targets per try), `distance` (long bird: yards of a break, null = lost; farthest break wins; `distance_rule` measured/step_back is a placeholder until the club settles how distance is decided), `elimination` (knockout, chips: rounds; scorer marks strikes, out at `strikes`; each round is its own result; undo via `side_game_rounds.log`).
 - **Players**: registered shooter (by id, or typed name matching a registered shooter), walk-up (first/last), or group (name + member names). One row per person/group per game; re-entries are more tries.
 - **Privacy**: tables have RLS on and no policies; everything goes through functions. `side_games_state(event)` is for event staff (volunteers, organizers; coaches at practice) and includes money (`side_game_payments`) and try counts only for organizers. `side_games_board(event)` (service role only) feeds `standings.json.sideGames` with no money and no tries.
-- **Practice stats**: `side_game_member_stats()` returns elimination rounds won/played per club member per practice (coaches/board: everyone; parents: their own). Shown on the coach's practice page ("This practice" / "Season").
+- **Practice stats**: `side_game_member_stats()` returns elimination rounds won/played per club member per practice of one club (`p_team`; its coaches: everyone; parents: their own). Shown on the coach's practice page ("This practice" / "Season").
 - **App**: `src/side/` (API, Supabase and demo implementations, `SideGamesPanel`). Organizer console tab "Side games", coach practice page, volunteers at `/score/side`, board tab "Side games", TV "Side games" leaders. Core ranking: `packages/core/src/sideGames.ts` (`buildSideGames`).
 - **Tests**: `supabase/tests/side_games_test.sql`, `packages/core/test/sideGames.test.ts`, `apps/web/test/sideGames.test.ts`, `apps/web/e2e/side-games.spec.ts`.
 
@@ -195,7 +195,7 @@ The TV keeps **High Overall · Top 10** fixed on the left. The right side rotate
 
 Birdline is **invite only**. Nobody gets organizer access just by signing up.
 
-- **Organizations** own events. Roles: `owner` (everything, incl. people and roles), `organizer` (create and run events), `coach`. Every organization keeps at least one owner. The Poth club is the organization `poth` (`legacy_club`), so the existing club roles (board/coach) carry over.
+- **Organizations** own events. Roles: `owner` (everything, incl. people and roles), `organizer` (create and run events), `coach`. Every organization keeps at least one owner. Poth Shooting Sports is the organization `poth`.
 - **Invites** (`invites` table, 14-day expiry) are links: `/invite/<id>`. The person signs in with the invited email address (verified) to accept. An invite with no `org_id` creates a new organization and makes the person its owner; only the Birdline admin (`platform_admins`) can send those, from `/birdline-admin`.
 - **Sign-in**: Google, email link, or password. `/account` has name, email change, set/change password, connect Google, sign out everywhere, and delete account. Forgot password sends a link to `/account/password`.
 - **Delete account** (`delete_my_account`): removes sign-in and memberships; events and scores stay. Refused while you're the only owner of an organization that has other people or events, or the only Birdline admin.
@@ -204,3 +204,13 @@ Birdline is **invite only**. Nobody gets organizer access just by signing up.
 - Supabase's built-in mailer only delivers to the project team, so until custom SMTP is set up, share invite links by copying them; email links and password resets reach only team addresses.
 - Migrations: `20261218000000_organizations.sql`, `20261218010000_accounts.sql`. Tests: `supabase/tests/organizations_test.sql`, `e2e/accounts.spec.ts`.
 - **Adults only (Dec 17, 2026):** no one under 18 may open an account. Every named account must confirm "I'm 18 or older" once (`confirm_adult`, stored in `adult_confirmations`; no birth date is asked or kept). Until then every role check refuses it (`account_blocked()`), `accept_invite` refuses, and `claim_club_access` links nothing (returns `adult: false`). "I'm under 18" deletes the account. Volunteer scorers use anonymous sign-ins and aren't affected. Demo: add `?adultCheck=1` to see the step. Migration `20261218020000_adults_only.sql`.
+
+## Clubs: practices, roster and look per organization (Dec 18, 2026)
+
+Migration `20261219000000_clubs.sql`. Tests: `supabase/tests/two_clubs_test.sql` (one club can't see or change another), `e2e/clubs.spec.ts`.
+
+- **Addresses.** A club's pages live under `/t/<slug>/coach` (`organizations.slug`); `/t/poth` goes there. `/coach` and older bookmarks (`/coach/roster`, `/coach/p/<id>`) move on to the person's club after sign-in, or ask which one when they coach several. Pages get the club from `useClub()` (`practice/clubScope.tsx`).
+- **Look.** `organizations.branding`, same fields as an event's look. Owners set it on the **Look** tab (`set_org_look`; logos go in the `branding` bucket under the organization's id). `team_look(slug)` is public and returns only name, slug and look, so `/t/<slug>` shows the club before sign-in. Plain `/coach` stays Birdline until sign-in.
+- **Scoping.** `club_members.org_id` is required, practices must have an organization, and parents and notes follow their roster member. Row rules use `my_coach_orgs()`. Triggers stop a roster member or event moving to another organization, an event turning into a practice (or back), and a shooter or note pointing at another club's roster member.
+- **Running an event or practice comes only from the organization.** Whoever creates an event, and a coach the first time they score a practice, gets an admin `staff` row so scores carry their name. `has_role` ignores those rows for anything that belongs to an organization, so removing or demoting someone takes effect at once. Scorer and referee rows (event code and PIN) work as before.
+- **Removed:** `club_staff`, `club_invites`, `club_settings`, `is_coach()`, `is_board()`, `set_club_invite()` and `organizations.legacy_club`. The migration moves their contents first.

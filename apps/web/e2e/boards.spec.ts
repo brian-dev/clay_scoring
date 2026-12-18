@@ -27,6 +27,9 @@ test('clubhouse TV view renders all panels', async ({ page }) => {
 
 test('TV rotates the right-hand panels so nothing needs scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
+  // The demo shoot runs on the clock in 150-second cycles, and adds Lewis Class panels near its end.
+  // Start 30 seconds into a cycle so the panels are the same on every run.
+  await page.clock.install({ time: Math.floor(Date.now() / 150_000) * 150_000 + 30_000 });
   await page.goto('/tv?tvSeconds=3');
   const panel = page.locator('.tv-carousel');
   await expect(panel.locator('h4')).toHaveText('Division leaders');

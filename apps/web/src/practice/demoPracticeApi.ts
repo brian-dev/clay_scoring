@@ -2,13 +2,13 @@ import type { RoundLayout } from '@slayin/core';
 import type { TapPayload } from '../lib/outbox.ts';
 import type { Transport } from '../lib/sync.ts';
 import { normalizeBranding } from '@slayin/core';
+import type { MyOrg } from '../account/accountApi.ts';
 import { localLifecycle } from '../lib/lifecycle.ts';
 import {
   PracticeError,
   isEmail,
   normalizeEmail,
   scoreKey,
-  type ClubRole,
   type PracticeApi,
   type PracticeDetail,
   type PracticeRound,
@@ -26,6 +26,7 @@ import {
 
 interface DemoPractice {
   id: string;
+  orgId: string;
   date: string;
   name: string;
   venue: string | null;
@@ -38,13 +39,15 @@ interface DemoPractice {
   deletedAt?: string | null;
 }
 interface DemoState {
-  members: RosterMember[];
-  invites: { email: string; role: ClubRole }[];
+  members: (RosterMember & { orgId: string })[];
+  /** Each club's saved look, by club id. */
+  looks: Record<string, unknown>;
   practices: DemoPractice[];
   seq: number;
 }
 
 const KEY = 'cs.demo.practice';
+const DEMO_CLUB = 'demo-org';
 const SCORING_KEY = 'cs.demo.scoring';
 
 function seed(): DemoState {
@@ -54,10 +57,10 @@ function seed(): DemoState {
   ];
   return {
     members: names.map(([firstName, lastName, division], i) => ({
-      id: `dm${i + 1}`, firstName, lastName, isMinor: true, division, active: true,
+      orgId: DEMO_CLUB, id: `dm${i + 1}`, firstName, lastName, isMinor: true, division, active: true,
       guardians: i === 3 ? ['parent@demo.test'] : [],
     })),
-    invites: [{ email: 'coach@demo', role: 'board' }],
+    looks: {},
     practices: [],
     seq: 100,
   };
@@ -83,14 +86,25 @@ export function demoScoreMap(taps: (TapPayload & { serverTs: string })[]): Score
   return out;
 }
 
-export function createDemoPracticeApi(transport: Transport): PracticeApi {
+export interface DemoClubs {
+  /** The organizations the demo person belongs to. */
+  mine: () => Promise<MyOrg[]>;
+  /** Every organization in this browser's demo. */
+  all: () => Promise<{ id: string; name: string; slug: string; suspended: boolean }[]>;
+}
+
+export function createDemoPracticeApi(transport: Transport, clubs: DemoClubs): PracticeApi {
   let state: DemoState;
   try {
     state = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? seed();
   } catch {
     state = seed();
   }
+  // Saved before clubs: everything belonged to the demo club.
+  state.looks ??= {};
+  for (const m of state.members) m.orgId ??= DEMO_CLUB;
   for (const p of state.practices) {
+    p.orgId ??= DEMO_CLUB;
     p.status ??= 'live';
     p.archivedAt ??= null;
     p.deletedAt ??= null;
@@ -113,7 +127,7 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
     const size = Math.max(1, Math.min(groupSize || 5, 12));
     let added = 0;
     for (const mid of memberIds) {
-      const m = state.members.find((x) => x.id === mid);
+      const m = state.members.find((x) => x.id === mid && x.orgId === p.orgId);
       if (!m || p.squads.some((q) => q.shooters.some((s) => s.memberId === mid))) continue;
       let squad = [...p.squads].reverse().find((q) => q.shooters.length < size);
       if (!squad) p.squads.push((squad = { id: id('psq'), number: p.squads.length + 1, shooters: [] }));
@@ -140,18 +154,25 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
     ),
     transport,
 
-    async clubBranding() {
-      return normalizeBranding({ theme: 'birdline', title: 'Cedar Creek Shooting Club' }, 'Practices');
+    async clubLook(slug) {
+      const o = (await clubs.all()).find((x) => x.slug === slug.toLowerCase() && !x.suspended);
+      return o ? { name: o.name, slug: o.slug, branding: normalizeBranding(state.looks[o.id], o.name) } : null;
+    },
+    async saveClubLook(clubId, branding) {
+      if ((await clubs.mine()).find((o) => o.id === clubId)?.role !== 'owner') throw new PracticeError("Only owners can change the club's look.");
+      state.looks[clubId] = branding;
+      save();
     },
 
     async access() {
-      return { email: 'coach@demo', roles: ['board'] };
+      const mine = (await clubs.mine()).filter((o) => !o.suspended);
+      return { email: 'organizer@demo', clubs: mine.map((o) => ({ id: o.id, name: o.name, slug: o.slug, role: o.role, branding: normalizeBranding(state.looks[o.id], o.name) })) };
     },
 
-    async listRoster() {
-      return structuredClone([...state.members].sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)));
+    async listRoster(clubId) {
+      return structuredClone(state.members.filter((m) => m.orgId === clubId).sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)));
     },
-    async saveMember(m) {
+    async saveMember(clubId, m) {
       if (!m.firstName.trim()) throw new PracticeError('First name is required.');
       const row = { firstName: m.firstName.trim(), lastName: m.lastName.trim(), isMinor: m.isMinor, division: m.division?.trim() || null, active: m.active };
       if (m.id) {
@@ -160,7 +181,7 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
         return m.id;
       }
       const nid = id('dm');
-      state.members.push({ id: nid, ...row, guardians: [] });
+      state.members.push({ orgId: clubId, id: nid, ...row, guardians: [] });
       save();
       return nid;
     },
@@ -172,34 +193,20 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
       save();
     },
 
-    async listInvites() {
-      return structuredClone(state.invites);
-    },
-    async setInvite(email, role, on) {
-      const e = normalizeEmail(email);
-      if (!isEmail(e)) throw new PracticeError('Enter a valid email address.');
-      if (on) {
-        if (!state.invites.some((i) => i.email === e && i.role === role)) state.invites.push({ email: e, role });
-      } else {
-        if (role === 'board' && state.invites.filter((i) => i.role === 'board').length <= 1) throw new PracticeError('Keep at least one board member.');
-        state.invites = state.invites.filter((i) => !(i.email === e && i.role === role));
-      }
-      save();
-    },
-
     async unlock(pid) {
       practice(pid).status = 'live';
       save();
     },
 
-    async listPractices() {
-      return [...state.practices]
+    async listPractices(clubId) {
+      return state.practices
+        .filter((p) => p.orgId === clubId)
         .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
         .map((p) => ({ id: p.id, date: p.date, name: p.name, venue: p.venue, rounds: p.rounds.length, shooters: p.squads.reduce((n, q) => n + q.shooters.length, 0), archivedAt: p.archivedAt ?? null, deletedAt: p.deletedAt ?? null }));
     },
-    async createPractice({ date, name, venue, memberIds, groupSize }) {
+    async createPractice({ clubId, date, name, venue, memberIds, groupSize }) {
       if (!date) throw new PracticeError('Pick the practice date.');
-      const p: DemoPractice = { id: id('prac'), date, name: name.trim() || 'Practice', venue: venue.trim() || null, squads: [], rounds: [], entries: [], notes: {}, status: 'live', archivedAt: null, deletedAt: null };
+      const p: DemoPractice = { id: id('prac'), orgId: clubId, date, name: name.trim() || 'Practice', venue: venue.trim() || null, squads: [], rounds: [], entries: [], notes: {}, status: 'live', archivedAt: null, deletedAt: null };
       addShooters(p, memberIds, groupSize);
       state.practices.push(p);
       save();
@@ -246,7 +253,11 @@ export function createDemoPracticeApi(transport: Transport): PracticeApi {
       save();
     },
     async deleteRound(courseId) {
-      for (const p of state.practices) {
+      // Saved before clubs: everything belonged to the demo club.
+  state.looks ??= {};
+  for (const m of state.members) m.orgId ??= DEMO_CLUB;
+  for (const p of state.practices) {
+    p.orgId ??= DEMO_CLUB;
         p.rounds = p.rounds.filter((r) => r.id !== courseId);
         p.entries = p.entries.filter((e) => e.courseId !== courseId);
       }

@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { summarizeMemberStats, type MemberSideStat, type SideGamesApi } from './sideApi.ts';
 
 /** Knockout and chips rounds won per shooter: this practice and the season so far. */
-export function PracticeSideStats({ api, practiceId, refreshKey }: { api: SideGamesApi; practiceId: string; refreshKey?: unknown }) {
+export function PracticeSideStats({ api, club, practiceId, refreshKey }: { api: SideGamesApi; club: string; practiceId: string; refreshKey?: unknown }) {
   const [stats, setStats] = useState<MemberSideStat[] | null>(null);
   const [scope, setScope] = useState<'practice' | 'season'>('practice');
   useEffect(() => {
-    api.memberStats().then(setStats, () => setStats([]));
-  }, [api, refreshKey]);
+    api.memberStats(club).then(setStats, () => setStats([]));
+  }, [api, club, refreshKey]);
   if (!stats || stats.length === 0) return null;
   const rows = summarizeMemberStats(stats, scope === 'practice' ? practiceId : undefined);
   return (

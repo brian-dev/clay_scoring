@@ -31,15 +31,40 @@ const MARK_LABEL: Record<Mark, string> = { clay: 'Clay target', sabers: 'Crossed
 
 /** Organizer console: pick a theme for the event and make it the club's own. Previews live on this page. */
 export function LookPanel({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
+  return (
+    <LookForm
+      logoFolder={setup.event.id}
+      name={setup.event.name}
+      initial={setup.event.branding}
+      onSave={async (look) => {
+        await getAdminApi().updateEvent(setup.event.id, { branding: look });
+        await onChange();
+      }}
+      savedText="Look saved. Scorer phones, leaderboards and the TV switch over within a minute."
+      tv
+    />
+  );
+}
+
+/** Theme, title, colour, mark and logo, for an event or a club. `tv` adds what only the clubhouse TV shows. */
+export function LookForm({ logoFolder, name, initial, onSave, savedText, tv = false }: {
+  /** The event's or club's id; its logos are stored under it. */
+  logoFolder: string;
+  name: string;
+  initial: Branding;
+  onSave: (look: Branding) => Promise<void>;
+  savedText: string;
+  tv?: boolean;
+}) {
   const api = getAdminApi();
-  const [b, setB] = useState<Branding>(setup.event.branding);
-  const [sponsorText, setSponsorText] = useState(setup.event.branding.sponsors.join('\n'));
+  const [b, setB] = useState<Branding>(initial);
+  const [sponsorText, setSponsorText] = useState(initial.sponsors.join('\n'));
   const setMsg = useNotify();
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const draft = normalizeBranding({ ...b, sponsors: sponsorText.split('\n') }, setup.event.name);
-  useBranding(draft); // the whole console previews the look while editing
+  const draft = normalizeBranding({ ...b, sponsors: sponsorText.split('\n') }, name);
+  useBranding(draft); // the whole page previews the look while editing
 
   const pickTheme = (id: ThemeId) => {
     // Switching themes also switches to that theme's mark, unless a logo is in use.
@@ -51,7 +76,7 @@ export function LookPanel({ setup, onChange }: { setup: EventSetup; onChange: ()
     setUploading(true);
     setMsg(null);
     try {
-      const url = await api.uploadLogo(setup.event.id, file);
+      const url = await api.uploadLogo(logoFolder, file);
       setB((cur) => ({ ...cur, logoUrl: url }));
     } catch (err) {
       setMsg({ ok: false, text: errText(err) });
@@ -64,9 +89,8 @@ export function LookPanel({ setup, onChange }: { setup: EventSetup; onChange: ()
   const save = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      await api.updateEvent(setup.event.id, { branding: draft });
-      await onChange();
-      setMsg({ ok: true, text: 'Look saved. Scorer phones, leaderboards and the TV switch over within a minute.' });
+      await onSave(draft);
+      setMsg({ ok: true, text: savedText });
     } catch (err) {
       setMsg({ ok: false, text: errText(err) });
     }
@@ -102,12 +126,12 @@ export function LookPanel({ setup, onChange }: { setup: EventSetup; onChange: ()
         <span className="eyebrow">Name and words</span>
         <label className="field">
           <span>Title in the header</span>
-          <input className="text" value={b.title} maxLength={TITLE_MAX} placeholder={setup.event.name} onChange={(e) => setB({ ...b, title: e.target.value })} />
+          <input className="text" value={b.title} maxLength={TITLE_MAX} placeholder={name} onChange={(e) => setB({ ...b, title: e.target.value })} />
         </label>
-        <label className="field">
+        {tv && <label className="field">
           <span>Tagline (TV ticker)</span>
           <input className="text" value={b.tagline ?? ''} maxLength={TAGLINE_MAX} placeholder="Benefiting our youth shooting team" onChange={(e) => setB({ ...b, tagline: e.target.value || null })} />
-        </label>
+        </label>}
       </div>
 
       <div className="card stack">
@@ -150,14 +174,14 @@ export function LookPanel({ setup, onChange }: { setup: EventSetup; onChange: ()
         <p className="muted small" style={{ margin: 0 }}>PNG, JPEG or WebP up to 512 KB. A logo with a transparent background looks best on the dark header. It replaces the mark.</p>
       </div>
 
-      <div className="card stack">
+      {tv && <div className="card stack">
         <span className="eyebrow">Sponsors</span>
         <label className="field">
           <span>Sponsor names for the TV, one per line (up to {SPONSOR_MAX})</span>
           <textarea className="text sponsors" rows={5} value={sponsorText} onChange={(e) => setSponsorText(e.target.value)} placeholder={'Title sponsor\nCountry Feed & Supply'} />
         </label>
         <p className="muted small" style={{ margin: 0 }}>Leave it empty to hide the sponsor rail.</p>
-      </div>
+      </div>}
 
       <button className="btn btn-clay">Save look</button>
     </form>

@@ -44,7 +44,12 @@ export function getAdminApi(): AdminApi {
 
 let practiceApi: PracticeApi | null = null;
 export function getPracticeApi(): PracticeApi {
-  practiceApi ??= isDemo ? createDemoPracticeApi(getApi().transport) : createSupabasePracticeApi(SUPABASE_URL, SUPABASE_ANON_KEY);
+  practiceApi ??= isDemo
+    ? createDemoPracticeApi(getApi().transport, {
+        mine: async () => (await getAccountApi().myAccount())?.orgs ?? [],
+        all: async () => (await getAccountApi().adminOverview()).orgs,
+      })
+    : createSupabasePracticeApi(SUPABASE_URL, SUPABASE_ANON_KEY);
   return practiceApi;
 }
 
@@ -61,8 +66,9 @@ async function demoRoster(eventId: string): Promise<DemoRosterShooter[]> {
     id: s.id, name: `${s.firstName} ${s.lastName}`.trim(), memberId: s.memberId, practice: { id: p.id, date: p.date },
   }));
 }
-async function demoPracticeRosters(): Promise<DemoRosterShooter[]> {
-  const list = await getPracticeApi().listPractices();
+async function demoPracticeRosters(club: string): Promise<DemoRosterShooter[]> {
+  const org = (await getPracticeApi().access()).clubs.find((c) => c.slug === club);
+  const list = org ? await getPracticeApi().listPractices(org.id) : [];
   const all = await Promise.all(list.filter((p) => !p.deletedAt).map((p) => demoRoster(p.id).catch(() => [])));
   return all.flat();
 }

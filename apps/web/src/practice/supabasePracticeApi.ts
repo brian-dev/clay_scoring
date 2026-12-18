@@ -7,7 +7,6 @@ import {
   PracticeError,
   normalizeEmail,
   scoreKey,
-  type ClubRole,
   type PracticeApi,
   type PracticeDetail,
   type ScoreMap,
@@ -40,20 +39,27 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
     lifecycle: supabaseLifecycle((fn, args) => db.rpc(fn, args), (m) => new PracticeError(m)),
     transport,
 
-    async clubBranding() {
-      const { data } = await db.from('club_settings').select('branding').maybeSingle();
-      return normalizeBranding((data as Row | null)?.branding, 'Practices');
+    async clubLook(slug) {
+      const r = must(await db.rpc('team_look', { p_team: slug })) as Row | null;
+      return r && { name: r.name, slug: r.slug, branding: normalizeBranding(r.branding, r.name) };
+    },
+    async saveClubLook(clubId, branding) {
+      must(await db.rpc('set_org_look', { p_org: clubId, p_branding: branding }));
     },
 
     async access() {
       const r = must(await db.rpc('claim_club_access')) as Row;
-      return { email: r.email ?? null, roles: (r.roles ?? []) as ClubRole[], adult: r.adult !== false };
+      return {
+        email: r.email ?? null,
+        adult: r.adult !== false,
+        clubs: ((r.clubs ?? []) as Row[]).map((c) => ({ id: c.id, name: c.name, slug: c.slug, role: c.role, branding: normalizeBranding(c.branding, c.name) })),
+      };
     },
 
-    async listRoster() {
+    async listRoster(clubId) {
       const [members, guardians] = await Promise.all([
-        db.from('club_members').select('id, first_name, last_name, is_minor, division, active').order('first_name').order('last_name'),
-        db.from('guardians').select('member_id, email').order('email'),
+        db.from('club_members').select('id, first_name, last_name, is_minor, division, active').eq('org_id', clubId).order('first_name').order('last_name'),
+        db.from('guardians').select('member_id, email, club_members!inner(org_id)').eq('club_members.org_id', clubId).order('email'),
       ]);
       const g = must(guardians) as Row[];
       return (must(members) as Row[]).map((m) => ({
@@ -67,11 +73,11 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
       }));
     },
 
-    async saveMember(m) {
+    async saveMember(clubId, m) {
       const row = { first_name: m.firstName.trim(), last_name: m.lastName.trim(), is_minor: m.isMinor, division: m.division?.trim() || null, active: m.active };
       const saved = m.id
         ? (must(await db.from('club_members').update(row).eq('id', m.id).select('id').single()) as Row)
-        : (must(await db.from('club_members').insert(row).select('id').single()) as Row);
+        : (must(await db.from('club_members').insert({ ...row, org_id: clubId }).select('id').single()) as Row);
       return saved.id as string;
     },
 
@@ -84,20 +90,13 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
       if (added.length) must(await db.from('guardians').insert(added.map((email) => ({ member_id: memberId, email }))));
     },
 
-    async listInvites() {
-      return (must(await db.from('club_invites').select('email, role').order('role').order('email')) as Row[]).map((r) => ({ email: r.email, role: r.role }));
-    },
-    async setInvite(email, role, on) {
-      must(await db.rpc('set_club_invite', { p_email: email, p_role: role, p_on: on }));
-    },
-
     async unlock(practiceId) {
       must(await db.from('events').update({ status: 'live' }).eq('id', practiceId).eq('kind', 'practice'));
     },
 
-    async listPractices() {
+    async listPractices(clubId) {
       const rows = must(
-        await db.from('events').select('id, name, event_date, venue, archived_at, deleted_at, courses(count), shooters(count)').eq('kind', 'practice').order('event_date', { ascending: false }).limit(200),
+        await db.from('events').select('id, name, event_date, venue, archived_at, deleted_at, courses(count), shooters(count)').eq('kind', 'practice').eq('org_id', clubId).order('event_date', { ascending: false }).limit(200),
       ) as Row[];
       return rows.map((e) => ({
         id: e.id,
@@ -111,15 +110,15 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
       }));
     },
 
-    async createPractice({ date, name, venue, memberIds, groupSize }) {
+    async createPractice({ clubId, date, name, venue, memberIds, groupSize }) {
       return must(
-        await db.rpc('create_practice', { p_date: date, p_name: name, p_venue: venue, p_member_ids: memberIds, p_group_size: groupSize }),
+        await db.rpc('create_practice', { p_date: date, p_name: name, p_venue: venue, p_member_ids: memberIds, p_group_size: groupSize, p_org: clubId }),
       ) as string;
     },
 
     async loadPractice(id): Promise<PracticeDetail> {
       const [ev, courses, stations, presentations, shooters, squads, entries, notes, scores] = await Promise.all([
-        db.from('events').select('id, name, event_date, venue, status, archived_at, deleted_at').eq('id', id).single(),
+        db.from('events').select('id, org_id, name, event_date, venue, status, archived_at, deleted_at').eq('id', id).single(),
         db.from('courses').select('id, round_no, game_type, turn_order').eq('event_id', id).not('round_no', 'is', null).order('round_no'),
         db.from('stations').select('id, course_id, number, name, target_count, target_meta').eq('event_id', id).order('number'),
         db.from('presentations').select('station_id, ord, kind, target_count, stations!inner(event_id)').eq('stations.event_id', id).order('ord'),
@@ -138,6 +137,7 @@ export function createSupabasePracticeApi(url: string, anonKey: string): Practic
 
       return {
         id: e.id,
+        orgId: e.org_id,
         date: e.event_date,
         name: e.name,
         venue: e.venue,

@@ -24,6 +24,6 @@ export function createSupabaseSideApi(db: SupabaseClient, ready: () => Promise<v
     deleteTry: (tryId) => call('delete_side_try', { p_try: tryId }),
     deletePayment: (paymentId) => call('delete_side_payment', { p_payment: paymentId }),
     deletePlayer: (playerId) => call('delete_side_player', { p_player: playerId }),
-    memberStats: () => call<MemberSideStat[]>('side_game_member_stats', {}),
+    memberStats: (club) => call<MemberSideStat[]>('side_game_member_stats', { p_team: club }),
   };
 }

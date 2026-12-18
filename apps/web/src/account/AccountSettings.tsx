@@ -99,7 +99,7 @@ export function DeleteAccount({ account }: { account: MyAccount }) {
         <>
           <p style={{ margin: 0 }}>
             This removes your sign-in and your place in every organization. Events, scores and organizations you were part of stay.
-            An organization where you’re the only person and that has no events is deleted with you. This can’t be undone.
+            An organization where you’re the only person and that has no events or practices is deleted with you, along with its roster. This can’t be undone.
           </p>
           {blockers === null && <p className="muted">Checking…</p>}
           {blockers && blockers.length > 0 && (

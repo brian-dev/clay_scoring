@@ -10,6 +10,7 @@ import { Syncer, type SyncStatus } from '../lib/sync.ts';
 import { RejectedList } from '../scorer/RejectedList.tsx';
 import { ScoringScreen } from '../scorer/ScoringScreen.tsx';
 import type { StationInfo } from '../scorer/stationScoring.ts';
+import { useClub } from './clubScope.tsx';
 import type { PracticeDetail } from './practiceApi.ts';
 import { groupProgress, marksFor, practiceTargetLabel, scoringTitle } from './practiceLabels.ts';
 
@@ -25,6 +26,7 @@ function coachSync() {
 
 export function RoundScoring({ practiceId, roundId, squadId }: { practiceId: string; roundId: string; squadId: string }) {
   const api = getPracticeApi();
+  const { club, base } = useClub();
   const navigate = useNavigate();
   const { outbox, syncer } = coachSync();
   const [detail, setDetail] = useState<PracticeDetail | null>(null);
@@ -38,8 +40,11 @@ export function RoundScoring({ practiceId, roundId, squadId }: { practiceId: str
     return syncer.onStatus(setStatus);
   }, [syncer]);
   useEffect(() => {
-    api.loadPractice(practiceId).then(setDetail, (e) => setError(errText(e)));
-  }, [api, practiceId]);
+    api.loadPractice(practiceId).then(
+      (d) => (d.orgId === club.id ? setDetail(d) : setError(`That practice isn't one of ${club.name}'s.`)),
+      (e) => setError(errText(e)),
+    );
+  }, [api, club, practiceId]);
 
   const round = detail?.rounds.find((r) => r.id === roundId);
   const squad = detail?.squads.find((q) => q.id === squadId);
@@ -64,7 +69,7 @@ export function RoundScoring({ practiceId, roundId, squadId }: { practiceId: str
     return (
       <div className="stack">
         <div className="note">This practice is {detail.deletedAt ? 'in Trash' : detail.archivedAt ? 'archived' : 'locked'}, so its scores can't change.</div>
-        <Link className="btn btn-line btn-sm" to={`/coach/p/${practiceId}`}>← Practice</Link>
+        <Link className="btn btn-line btn-sm" to={`${base}/p/${practiceId}`}>← Practice</Link>
       </div>
     );
   }
@@ -73,7 +78,7 @@ export function RoundScoring({ practiceId, roundId, squadId }: { practiceId: str
   const station: StationInfo = { id: st.id, number: st.number, name: st.name, targetCount: st.targetCount, presentations: st.presentations, turnOrder: round.turnOrder };
   const startPost = (shooterId: string) => detail.entries.find((e) => e.courseId === round.id && e.shooterId === shooterId)?.startPost ?? null;
   const last = index === round.stations.length - 1;
-  const back = `/coach/p/${practiceId}`;
+  const back = `${base}/p/${practiceId}`;
   const ids = squad.shooters.map((s) => s.id);
 
   return (

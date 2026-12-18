@@ -59,10 +59,16 @@ export function App() {
       <Route path="/org/:orgId" element={<OrgPage />} />
       <Route path="/invite/:inviteId" element={<InvitePage />} />
       <Route path="/birdline-admin" element={<BirdlineAdminPage />} />
-      <Route path="/coach" element={<CoachApp />} />
-      <Route path="/coach/p/:practiceId" element={<CoachApp />} />
-      <Route path="/coach/p/:practiceId/score/:roundId/:squadId" element={<CoachApp />} />
-      <Route path="/coach/:tab" element={<CoachApp />} />
+      {/* A club's own pages (/t/poth/coach); plain /coach finds your club. */}
+      <Route path="/t/:team" element={<Navigate to="coach" replace />} />
+      {['/coach', '/t/:team/coach'].map((base) => (
+        <Route key={base} path={base}>
+          <Route index element={<CoachApp />} />
+          <Route path="p/:practiceId" element={<CoachApp />} />
+          <Route path="p/:practiceId/score/:roundId/:squadId" element={<CoachApp />} />
+          <Route path=":tab" element={<CoachApp />} />
+        </Route>
+      ))}
       <Route path="/admin/:eventId/print/:kind" element={<PrintPage />} />
       <Route path="/admin/:eventId/:tab?" element={<AdminApp />} />
       <Route path="*" element={<Navigate to="/" replace />} />

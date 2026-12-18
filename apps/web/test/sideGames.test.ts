@@ -72,7 +72,7 @@ describe('side games (demo rules)', () => {
     const [board] = buildSideGames(st.games);
     expect(board!.rounds[0]!.results.map((x) => [x.name, x.place])).toEqual([['Ray Delgado', 1], ['Nora Ortiz', 2], ['Visiting Dad', 3]]);
 
-    const stats = await api.memberStats();
+    const stats = await api.memberStats('cedar-creek');
     expect(summarizeMemberStats(stats).map((s) => [s.name, s.won, s.played])).toEqual([['Ray Delgado', 1, 1], ['Nora Ortiz', 0, 1]]);
     expect(summarizeMemberStats(stats, 'other-practice')).toEqual([]);
   });

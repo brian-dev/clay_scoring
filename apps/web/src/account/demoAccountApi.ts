@@ -125,7 +125,7 @@ export function createDemoAccountApi(signedIn: () => Promise<boolean>): AccountA
           const o = s.orgs.find((x) => x.id === m.org)!;
           return { id: o.id, name: o.name, slug: o.slug, role: m.role, suspended: o.suspended };
         }),
-        invites: [], club_roles: [], staff_events: 1,
+        invites: [], staff_events: 1,
       };
       return acct;
     },

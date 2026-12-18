@@ -86,7 +86,8 @@ export interface SideGamesApi {
   deletePayment(paymentId: string): Promise<void>;
   deletePlayer(playerId: string): Promise<void>;
   /** Practice: elimination rounds won and played per club member (coaches: everyone; parents: their own). */
-  memberStats(): Promise<MemberSideStat[]>;
+  /** For one club, by its short name (organizations.slug). */
+  memberStats(club: string): Promise<MemberSideStat[]>;
 }
 
 export class SideError extends Error {

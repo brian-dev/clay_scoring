@@ -8,6 +8,7 @@ import { getPracticeApi, getStaffSideApi } from '../lib/env.ts';
 import { SideGamesPanel } from '../side/SideGamesPanel.tsx';
 import { PracticeSideStats } from '../side/PracticeSideStats.tsx';
 import { useNotify } from '../lib/toast.tsx';
+import { useClub } from './clubScope.tsx';
 import { roundTally, type PracticeDetail, type PracticeRound, type RosterMember } from './practiceApi.ts';
 import { groupProgress } from './practiceLabels.ts';
 import { AttendancePicker, fmtDate } from './PracticesPanel.tsx';
@@ -73,6 +74,7 @@ function TrapEntries({ detail, round, onSaved }: { detail: PracticeDetail; round
 
 export function PracticePage({ practiceId }: { practiceId: string }) {
   const api = getPracticeApi();
+  const { club, base } = useClub();
   const [detail, setDetail] = useState<PracticeDetail | null>(null);
   const [roster, setRoster] = useState<RosterMember[]>([]);
   const setMsg = useNotify();
@@ -84,16 +86,17 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
 
   const load = useCallback(async () => {
     try {
-      const [d, r] = await Promise.all([api.loadPractice(practiceId), api.listRoster()]);
+      const [d, r] = await Promise.all([api.loadPractice(practiceId), api.listRoster(club.id)]);
+      if (d.orgId !== club.id) throw new Error(`That practice isn't one of ${club.name}'s.`);
       setDetail(d);
       setRoster(r);
       setLoadError(null);
     } catch (e) {
       setLoadError(errText(e));
     }
-  }, [api, practiceId]);
+  }, [api, club, practiceId]);
   useEffect(() => void load(), [load]);
-  const actions = useLifecycleActions('practice', api.lifecycle, load, () => navigate('/coach'));
+  const actions = useLifecycleActions('practice', api.lifecycle, load, () => navigate(base));
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
@@ -120,7 +123,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
           <span className="eyebrow">{fmtDate(detail.date)}</span>
           <h2 style={{ margin: 0 }}>{detail.name}{detail.venue ? ` · ${detail.venue}` : ''}</h2>
         </div>
-        <Link className="btn btn-line btn-sm" to="/coach">All practices</Link>
+        <Link className="btn btn-line btn-sm" to={base}>All practices</Link>
       </div>
       <LifecycleBanner kind="practice" item={item} actions={actions} />
       {!closed && detail.locked && (
@@ -163,7 +166,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
                     </span>
                     <div className="progress"><b>{p.scored}</b> of {p.total} targets scored</div>
                   </div>
-                  <Link className="btn btn-ink btn-sm" to={`/coach/p/${detail.id}/score/${r.id}/${q.id}`}>
+                  <Link className="btn btn-ink btn-sm" to={`${base}/p/${detail.id}/score/${r.id}/${q.id}`}>
                     {p.scored === 0 ? 'Score' : p.scored < p.total ? 'Keep scoring' : 'Review'}
                   </Link>
                 </div>
@@ -239,7 +242,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       </div>
       </fieldset>
       <SideGamesPanel api={getStaffSideApi()} eventId={detail.id} readOnly={closed} onChange={() => setSideTick((n) => n + 1)} />
-      <PracticeSideStats api={getStaffSideApi()} practiceId={detail.id} refreshKey={sideTick} />
+      <PracticeSideStats api={getStaffSideApi()} club={club.slug} practiceId={detail.id} refreshKey={sideTick} />
       <LifecycleCard kind="practice" item={item} actions={actions} />
     </div>
   );

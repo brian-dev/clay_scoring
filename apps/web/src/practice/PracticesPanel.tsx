@@ -6,6 +6,7 @@ import { useNotify } from '../lib/toast.tsx';
 import { ArchivedAndTrash, useLifecycleActions } from '../components/Lifecycle.tsx';
 import { splitByLifecycle } from '../lib/lifecycle.ts';
 import { getPracticeApi } from '../lib/env.ts';
+import { useClub } from './clubScope.tsx';
 import type { PracticeSummary, RosterMember } from './practiceApi.ts';
 
 export const todayIso = () => {
@@ -50,6 +51,7 @@ export function AttendancePicker({ members, chosen, onChange }: { members: Roste
 
 export function PracticesPanel() {
   const api = getPracticeApi();
+  const { club, base } = useClub();
   const navigate = useNavigate();
   const [practices, setPractices] = useState<PracticeSummary[] | null>(null);
   const [roster, setRoster] = useState<RosterMember[]>([]);
@@ -59,22 +61,22 @@ export function PracticesPanel() {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
-  const loadPractices = useCallback(() => api.listPractices().then(setPractices, (e) => setError(errText(e))), [api]);
+  const loadPractices = useCallback(() => api.listPractices(club.id).then(setPractices, (e) => setError(errText(e))), [api, club.id]);
   const actions = useLifecycleActions('practice', api.lifecycle, loadPractices);
   const groups = splitByLifecycle(practices ?? []);
   useEffect(() => {
     void loadPractices();
-    api.listRoster().then((r) => setRoster(r.filter((m) => m.active)), (e) => setError(errText(e)));
-  }, [api, loadPractices]);
+    api.listRoster(club.id).then((r) => setRoster(r.filter((m) => m.active)), (e) => setError(errText(e)));
+  }, [api, club.id, loadPractices]);
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
     notify(null);
     setBusy(true);
     try {
-      const id = await api.createPractice({ ...form, memberIds: [...chosen] });
+      const id = await api.createPractice({ clubId: club.id, ...form, memberIds: [...chosen] });
       notify({ ok: true, text: 'Practice started.' });
-      navigate(`/coach/p/${id}`);
+      navigate(`${base}/p/${id}`);
     } catch (err) {
       notify({ ok: false, text: errText(err) });
     } finally {
@@ -115,7 +117,7 @@ export function PracticesPanel() {
               <b>{fmtDate(p.date)}</b> · {p.name}
               <div className="progress">{p.shooters} shooters · {p.rounds} {p.rounds === 1 ? 'round' : 'rounds'}{p.venue ? ` · ${p.venue}` : ''}</div>
             </div>
-            <Link className="btn btn-ink btn-sm" to={`/coach/p/${p.id}`}>Open</Link>
+            <Link className="btn btn-ink btn-sm" to={`${base}/p/${p.id}`}>Open</Link>
           </div>
         ))}
       </div>
@@ -124,7 +126,7 @@ export function PracticesPanel() {
         trash={groups.trash}
         actions={actions}
         describe={(p) => fmtDate(p.date)}
-        open={(p) => <Link className="btn btn-ink btn-sm" to={`/coach/p/${p.id}`}>Open</Link>}
+        open={(p) => <Link className="btn btn-ink btn-sm" to={`${base}/p/${p.id}`}>Open</Link>}
       />
     </div>
   );
