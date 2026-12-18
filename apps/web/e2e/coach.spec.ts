@@ -71,3 +71,27 @@ test('coach removes a group from a practice', async ({ page }) => {
   await expect(page.getByText('Group 2', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Group 1', { exact: true })).toBeVisible();
 });
+
+test('doubles trap in a practice: one tap per pair, and each miss can be tagged', async ({ page }) => {
+  await page.goto('/coach');
+  await page.getByRole('button', { name: 'Everyone' }).click();
+  await page.getByRole('button', { name: 'Start practice with 8' }).click();
+  await page.getByRole('button', { name: '+ Add a round' }).click();
+  await page.getByLabel('Game').selectOption('trap_doubles');
+  await page.getByRole('button', { name: 'Add Trap doubles round' }).click();
+  await page.getByRole('link', { name: 'Score' }).first().click();
+  await expect(page.locator('.target-label')).toHaveText('Post 1 · Pair 1 · both targets');
+  const first = (await page.locator('.shooter-name').textContent())!;
+  await page.getByRole('button', { name: 'Missed both' }).click();
+  await expect(page.locator('.shooter-name')).not.toHaveText(first);
+  const tags = page.getByRole('group', { name: new RegExp(`Why did ${first} miss`) });
+  await expect(tags).toHaveCount(2);
+  await tags.first().getByRole('button', { name: 'Behind' }).click();
+  await tags.last().getByRole('button', { name: 'Over' }).click();
+  await expect(tags.first().getByRole('button', { name: 'Behind' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tags.last().getByRole('button', { name: 'Over' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '1st only' }).click();
+  await expect(tags).toHaveCount(0);
+  await expect(page.getByRole('group', { name: /Why did/ })).toHaveCount(1);
+  await expect(page.getByText('All sent')).toBeVisible({ timeout: 10_000 });
+});

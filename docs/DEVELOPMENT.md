@@ -72,6 +72,27 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
 7. **Squads & printing:** assign start stations, add the practice squad, then print squad cards (4 per page), station signs (1 per page) and the **volunteer sign-in sheet** with the browser's Print → Save as PDF.
 8. **Volunteer sign-in sheet:** its QR code opens `/score?join=<code>` and signs people in as **scorers**; they type only their name. The app's sign-in screen also has **Scan the sign-in code**, because an iPhone's Home Screen app keeps its own sign-in, separate from Safari. Keep the sheet at the volunteer table: anyone who scans it can enter scores. **Make a new sign-in code** (Squads & printing tab) stops old sheets; people already signed in stay signed in. Referees still type the referee PIN, and the event code and scorer PIN keep working. The code lives in `events.volunteer_code`, which clients can't read directly: only organizers get it, through `volunteer_code(event)`. In the demo it's `/score?join=volunteer-demo`.
 
+## 5-Stand with one scorer
+
+5-Stand and Compak are scored as whole rounds by one person (on by default for new games; **Games & stations** has the settings). A volunteer signs in, taps **Run 5-Stand** (or scans its one sign), puts up to five shooters on the line and scores turn by turn. The app walks down the line, shows when everyone moves one stand to the right (stand 5 goes back to 1), and after five rotations shows the totals to confirm.
+
+- **Settings on each game** (`courses`): `one_scorer`; `line_pick` (any registered shooters, or event squads only); `line_order` (down the line by turn, or one shooter's whole stand at a time; the scorer can switch at the start of a round); `reentry` (shoot again, best round counts; otherwise the first confirmed round does); and, for any game, `counts_overall` (off = its own results on the Games tab, left out of High Overall, divisions, teams and the website's winners).
+- **The leader shoots first in every rotation**, so the shooting order never changes. Pairs take one tap: hit both, 1st only, 2nd only, missed both.
+- **Rounds are saved whole** (`line_rounds`, `line_round_shooters`) through `save_line_round()`, after each rotation and when confirmed, with an id and revision number made on the phone: sending one twice or late is harmless. `line_round_log` keeps every version. After confirming, only a referee (on the 5-Stand screen) or an organizer (Games & stations → Rounds shot so far) can correct or remove it.
+- **Boards:** `packages/core/src/lineRounds.ts` picks the round that counts and turns it into ordinary score records (`mergeLineRounds`), so every ranking works the same. Someone who isn't in a squad is listed in that game's results only.
+- Practices still score 5-Stand stand by stand.
+
+## Pairs take one tap
+
+Wherever a pair is thrown (report, true or following), in every event game and in team practices, the scorer gets four buttons: hit both, 1st only, 2nd only, missed both. Singles keep HIT and MISS. Each target is still stored as its own record, so nothing else changes (`tapPair`, `isPairTurn` in `apps/web/src/scorer/stationScoring.ts`). Undo brings back the whole pair; tapping a numbered dot re-scores that one target. In practices, missing both offers a reason for each miss. Stations whose presentations don't add up to their targets stay one at a time.
+
+## Scoring with no signal
+
+- **The app opens offline** (service worker), scores are saved on the phone first (`outbox.ts`) and go out when there's signal.
+- **The event is kept on the phone** (`lib/eventPack.ts`, from `event_pack()`): stations, squads, shooters and 5-Stand games, loaded at sign-in and refreshed every 2 minutes, when signal returns and when the app comes back to the front. Scanning asks the server first and uses this copy when there's no signal or no answer in 3 seconds. The scan screens say "Ready for no signal" once it's there.
+- Needs signal once: signing in, and squads or stations added since the last refresh.
+- Scanning another station's sign at the squad-card step switches stations.
+
 ## Team practices (coaches, board, parents)
 
 Every roster member, parent link and practice belongs to one organization (a "club" here). See **Clubs** below.

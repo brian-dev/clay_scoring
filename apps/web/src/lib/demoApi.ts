@@ -1,4 +1,9 @@
-import { UserFacingError, type DisputeView, type ScoringApi, type SquadInfo, type TargetScore } from './api.ts';
+import { standardLayout, type GameType } from '@slayin/core';
+import { clearDemoLines, createDemoLineApi, demoLineRounds, saveDemoLine } from './demoLine.ts';
+import type { EventPack } from './eventPack.ts';
+import type { LineRoundPayload } from './lineApi.ts';
+import { loadSession } from './session.ts';
+import { NoSignalError, toStand, UserFacingError, type DisputeView, type ScoringApi, type SquadInfo, type TargetScore } from './api.ts';
 import type { ConfirmPayload, DisputePayload, TapPayload } from './outbox.ts';
 import { TransportError, type TapResult, type Transport } from './sync.ts';
 import type { StationInfo, TurnOrder } from '../scorer/stationScoring.ts';
@@ -61,7 +66,16 @@ interface DemoStore {
 const STORE_KEY = 'cs.demo.scoring';
 
 /** Settings from the demo admin screen in this browser. */
-function demoAdmin(): { event?: { turnOrder?: TurnOrder }; scoreRound?: number; volunteerCode?: string } | null {
+interface DemoAdminState {
+  event?: { turnOrder?: TurnOrder };
+  scoreRound?: number;
+  volunteerCode?: string;
+  games?: { id: string; name: string; gameType: GameType | null; turnOrder?: string; oneScorer?: boolean; linePick?: 'any' | 'squads'; lineOrder?: 'turns' | 'stand'; reentry?: boolean }[];
+  stations?: { id: string; number: number; name: string; targetCount: number; qrToken: string; gameId?: string }[];
+  shooters?: { id: string; firstName: string; lastName: string; isMinor: boolean; withdrawn?: boolean }[];
+  squads?: { id: string; number: number; isPractice: boolean; qrToken: string; members: { shooterId: string; shootOrder: number }[] }[];
+}
+function demoAdmin(): DemoAdminState | null {
   try {
     return JSON.parse(localStorage.getItem('cs.demo.admin') ?? 'null');
   } catch {
@@ -99,8 +113,69 @@ export function clearDemoScoring() {
   } catch {
     /* nothing stored */
   }
+  clearDemoLines();
   return { scores: s.taps.length, confirmations: s.confirmed.length, disputes: s.disputes.length };
 }
+
+/** The demo event as a phone would load it: the sample data, or what the demo organizer screens changed. */
+function demoPack(): EventPack {
+  const admin = demoAdmin();
+  const games = admin?.games ?? [];
+  const named = games.filter((g) => (admin?.stations ?? []).some((s) => s.gameId === g.id)).length > 1;
+  const stationList: EventPack['stations'] = admin?.stations
+    ? admin.stations.map((s) => {
+        const g = games.find((x) => x.id === s.gameId);
+        const own = admin.stations!.filter((x) => x.gameId === s.gameId).sort((a, b) => a.number - b.number);
+        const layout = g?.gameType ? standardLayout(g.gameType).stations[own.indexOf(s)] : undefined;
+        const base = stations[s.qrToken];
+        const info: StationInfo = {
+          id: s.id, number: s.number, name: s.name, targetCount: s.targetCount,
+          presentations: layout?.presentations ?? (base?.targetCount === s.targetCount ? base.presentations : []),
+          turnOrder: demoTurnOrder(),
+          ...(g?.turnOrder === 'squad-rotation' ? { turnOrder: 'squad-rotation' as const, squadRotation: true } : {}),
+          ...(named && g ? { gameName: g.name } : {}),
+          ...(g?.oneScorer ? { lineGameId: g.id } : {}),
+        };
+        return { token: s.qrToken, info };
+      })
+    : Object.entries(stations).map(([token, info]) => ({ token, info: { ...info, turnOrder: demoTurnOrder() } }));
+  const extras = { turnOrder: demoTurnOrder(), scoreRound: demoScoreRound() };
+  const squadList: EventPack['squads'] = admin?.squads && admin.shooters
+    ? admin.squads.map((q) => ({
+        token: q.qrToken,
+        info: {
+          id: q.id, number: q.number, isPractice: q.isPractice, ...extras,
+          shooters: [...q.members].sort((a, b) => a.shootOrder - b.shootOrder).flatMap((m) => {
+            const s = admin.shooters!.find((x) => x.id === m.shooterId);
+            return s && !s.withdrawn ? [sh(s.id, s.firstName, s.lastName, s.isMinor)] : [];
+          }),
+        },
+      }))
+    : Object.entries(squads).map(([token, info]) => ({ token, info: { ...info, ...extras } }));
+  const real = squadList.filter((q) => !q.info.isPractice);
+  const practiceIds = new Set(squadList.filter((q) => q.info.isPractice).flatMap((q) => q.info.shooters.map((s) => s.id)));
+  const everyone = admin?.shooters?.filter((s) => !s.withdrawn && !practiceIds.has(s.id)).map((s) => sh(s.id, s.firstName, s.lastName, s.isMinor)) ?? real.flatMap((q) => q.info.shooters);
+  return {
+    eventId: 'demo-event', scoreRound: demoScoreRound(), savedAt: Date.now(), stations: stationList, squads: squadList,
+    shooters: everyone
+      .map((s) => ({ ...s, squadNumber: real.find((q) => q.info.shooters.some((x) => x.id === s.id))?.info.number ?? null }))
+      .sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName)),
+    lineGames: games.filter((g) => g.oneScorer).map((g) => {
+      const shot: Record<string, number> = {};
+      for (const r of demoLineRounds(g.id)) for (const s of r.shooters) shot[s.id] = (shot[s.id] ?? 0) + 1;
+      return {
+        id: g.id, name: g.name, pick: g.linePick ?? 'any', order: g.lineOrder ?? 'turns', reentry: g.reentry ?? false, shot,
+        stands: stationList.filter((s) => s.info.lineGameId === g.id).map((s) => s.info).sort((a, b) => a.number - b.number).map(toStand),
+      };
+    }),
+  };
+}
+
+const lineOptions = () => {
+  const session = loadSession();
+  return { canFix: session?.role !== 'scorer', scoreRound: demoScoreRound(), scorer: session?.displayName ?? null };
+};
+const isOffline = () => typeof window !== 'undefined' && (window as unknown as { __demoOffline?: boolean }).__demoOffline === true;
 
 /** Demo "server": keeps taps, confirmations and disputes in localStorage so the referee page can see them. */
 class DemoServer implements Transport {
@@ -119,7 +194,7 @@ class DemoServer implements Transport {
   }
   /** Flip from the dev console to rehearse "no signal": window.__demoOffline = true */
   private get offline() {
-    return typeof window !== 'undefined' && (window as unknown as { __demoOffline?: boolean }).__demoOffline === true;
+    return isOffline();
   }
   private async latency() {
     await new Promise((r) => setTimeout(r, 150));
@@ -166,6 +241,14 @@ class DemoServer implements Transport {
     });
     this.save();
   }
+  async saveLineRound(p: LineRoundPayload) {
+    await this.latency();
+    try {
+      saveDemoLine(p, lineOptions());
+    } catch (e) {
+      throw new TransportError((e as Error).message, false);
+    }
+  }
   scores(shooterId: string, stationId: string): TargetScore[] {
     const mine = this.load().store.taps.filter((t) => t.shooter_id === shooterId && t.station_id === stationId && t.kind === 'official');
     const superseded = new Set(mine.map((t) => t.supersedes_id).filter(Boolean));
@@ -208,15 +291,22 @@ export function createDemoApi(): ScoringApi {
       return demoBranding();
     },
     async startStation(token) {
-      const st = stations[token];
+      if (isOffline()) throw new NoSignalError();
+      const st = demoPack().stations.find((s) => s.token === token)?.info;
       if (!st) throw new UserFacingError('Unknown station code.');
-      return { ...st, turnOrder: demoTurnOrder() };
+      return st;
     },
     async squadByToken(token) {
-      const sq = squads[token];
+      if (isOffline()) throw new NoSignalError();
+      const sq = demoPack().squads.find((s) => s.token === token)?.info;
       if (!sq) throw new UserFacingError('Unknown squad card.');
-      return { ...sq, turnOrder: demoTurnOrder(), scoreRound: demoScoreRound() };
+      return sq;
     },
+    async eventPack() {
+      if (isOffline()) throw new NoSignalError();
+      return demoPack();
+    },
+    lineRounds: createDemoLineApi(lineOptions),
     async listDisputes(): Promise<DisputeView[]> {
       return server.load().store.disputes
         .filter((d) => !d.resolved)

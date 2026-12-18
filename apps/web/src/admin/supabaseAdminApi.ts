@@ -1,3 +1,4 @@
+import { createSupabaseLineApi } from '../lib/lineApi.ts';
 import { normalizeBranding, type GameType } from '@slayin/core';
 import { summarizeKinds } from './games.ts';
 import { getStaffClient } from '../lib/staffClient.ts';
@@ -77,7 +78,7 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
     async loadSetup(eventId): Promise<EventSetup> {
       const [ev, courses, stations, presentations, divisions, teams, shooters, squads, flags] = await Promise.all([
         db.from('events').select('id, name, event_date, venue, join_code, tie_break, lewis_groups, team_best_n, adult_name_format, turn_order, status, branding, public_slug, archived_at, deleted_at, squad_size, cards_printed_at, team_mode, publish_results').eq('id', eventId).single(),
-        db.from('courses').select('id, name, game_type, turn_order, sort_order').eq('event_id', eventId).order('sort_order').order('id'),
+        db.from('courses').select('id, name, game_type, turn_order, sort_order, counts_overall, one_scorer, line_pick, line_order, reentry').eq('event_id', eventId).order('sort_order').order('id'),
         db.from('stations').select('id, number, name, target_count, qr_token, course_id').eq('event_id', eventId).order('number'),
         db.from('presentations').select('station_id, kind').order('ord'),
         db.from('divisions').select('id, name, sort_order, awards_depth').eq('event_id', eventId).order('sort_order'),
@@ -184,6 +185,11 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
           gameType: (c.game_type as GameType | null) ?? null,
           turnOrder: c.turn_order === 'squad-rotation' ? 'squad-rotation' : 'one-at-a-time',
           sortOrder: c.sort_order as number,
+          countsOverall: c.counts_overall !== false,
+          oneScorer: c.one_scorer === true,
+          linePick: c.line_pick === 'squads' ? 'squads' : 'any',
+          lineOrder: c.line_order === 'stand' ? 'stand' : 'turns',
+          reentry: c.reentry === true,
         })),
         divisions: divs.map((d) => ({ id: d.id, name: d.name, sortOrder: d.sort_order, awardsDepth: d.awards_depth })),
         teams: tms.map((t) => ({ id: t.id, name: t.name })),
@@ -264,6 +270,16 @@ export function createSupabaseAdminApi(url: string, anonKey: string): AdminApi {
     async renameGame(gameId, name) {
       must(await db.rpc('rename_event_game', { p_course: gameId, p_name: name }));
     },
+    async updateGame(gameId, patch) {
+      const row: Row = {};
+      if (patch.countsOverall !== undefined) row.counts_overall = patch.countsOverall;
+      if (patch.oneScorer !== undefined) row.one_scorer = patch.oneScorer;
+      if (patch.linePick !== undefined) row.line_pick = patch.linePick;
+      if (patch.lineOrder !== undefined) row.line_order = patch.lineOrder;
+      if (patch.reentry !== undefined) row.reentry = patch.reentry;
+      must(await db.from('courses').update(row).eq('id', gameId));
+    },
+    lineRounds: createSupabaseLineApi(db, (message) => new AdminError(message)),
     async deleteGame(gameId) {
       must(await db.rpc('delete_event_game', { p_course: gameId }));
     },

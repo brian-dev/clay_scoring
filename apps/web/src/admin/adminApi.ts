@@ -1,6 +1,7 @@
-import type { Branding, GameType, RoundLayout } from '@slayin/core';
+import type { Branding, GameType, LineOrder, LinePick, RoundLayout } from '@slayin/core';
 import type { Lifecycle, LifecycleApi } from '../lib/lifecycle.ts';
 import type { TeamMode } from './teamNames.ts';
+import type { LineRoundsApi } from '../lib/lineApi.ts';
 import type { ImportRow } from './registration.ts';
 
 /** Organizer-side operations. Implemented for Supabase and for demo mode. */
@@ -65,7 +66,19 @@ export interface AdminGame {
   gameType: GameType | null;
   turnOrder: 'one-at-a-time' | 'squad-rotation';
   sortOrder: number;
+  /** Its targets count toward High Overall, divisions and teams; otherwise it has its own results only. */
+  countsOverall: boolean;
+  /** 5-Stand and Compak: one person scores whole rounds, the line moving over after each rotation. */
+  oneScorer: boolean;
+  linePick: LinePick;
+  lineOrder: LineOrder;
+  /** Shooters may shoot it again; their best round counts. */
+  reentry: boolean;
 }
+
+export type GameSettings = Pick<AdminGame, 'countsOverall' | 'oneScorer' | 'linePick' | 'lineOrder' | 'reentry'>;
+/** Games one person can score for the whole line. */
+export const canRunLine = (g: Pick<AdminGame, 'gameType'>) => g.gameType === 'five_stand' || g.gameType === 'compak';
 
 export interface AdminDivision {
   id: string;
@@ -205,6 +218,9 @@ export interface AdminApi {
   /** Adds a game from a layout (a standard one, or edited); its stations get the next numbers. */
   addGame(eventId: string, name: string, layout: RoundLayout): Promise<void>;
   renameGame(gameId: string, name: string): Promise<void>;
+  updateGame(gameId: string, patch: Partial<GameSettings>): Promise<void>;
+  /** 5-Stand rounds: list them, or correct one. */
+  lineRounds: LineRoundsApi;
   /** Refused once the game has scores. */
   deleteGame(gameId: string): Promise<void>;
 

@@ -39,6 +39,10 @@ export const saveSession = (s: StaffSession | null) => write('cs.session', s);
 export const loadStation = () => read<StationInfo>('cs.station');
 export const saveStation = (s: StationInfo | null) => write('cs.station', s);
 
+/** The 5-Stand game this phone is running, if any. */
+export const loadLineGame = () => read<string>('cs.lineGame');
+export const saveLineGame = (id: string | null) => write('cs.lineGame', id);
+
 const scoringKey = (stationId: string, squadId: string) => `cs.scoring.${stationId}.${squadId}`;
 export const loadScoring = (stationId: string, squadId: string) => read<ScoringState>(scoringKey(stationId, squadId));
 export const saveScoring = (s: ScoringState) => write(scoringKey(s.stationId, s.squadId), s);

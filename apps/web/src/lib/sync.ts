@@ -1,3 +1,4 @@
+import type { LineRoundPayload } from './lineApi.ts';
 import type { ConfirmPayload, DisputePayload, Outbox, OutboxItem, TapPayload } from './outbox.ts';
 
 export type TapResult = { id: string; status: 'ok' | 'duplicate' | 'rejected'; reason?: string };
@@ -7,6 +8,8 @@ export interface Transport {
   recordTaps(taps: TapPayload[]): Promise<TapResult[]>;
   confirmStation(p: ConfirmPayload): Promise<void>;
   raiseDispute(p: DisputePayload): Promise<void>;
+  /** 5-Stand rounds; only the scorer app sends them. */
+  saveLineRound?(p: LineRoundPayload): Promise<void>;
 }
 
 /**
@@ -78,6 +81,7 @@ export async function syncOnce(outbox: Outbox, transport: Transport): Promise<Sy
         await outbox.mark(updates);
       } else {
         if (item.kind === 'confirm') await transport.confirmStation(item.payload);
+        else if (item.kind === 'line') await transport.saveLineRound!(item.payload);
         else await transport.raiseDispute(item.payload);
         await outbox.mark([{ seq: item.seq, status: 'sent' }]);
         sent++;
@@ -85,6 +89,11 @@ export async function syncOnce(outbox: Outbox, transport: Transport): Promise<Sy
       }
     } catch (err) {
       if (err instanceof TransportError && !err.retryable) {
+        if (item.kind === 'line' && isFromClearedRound(err.message)) {
+          await outbox.mark([{ seq: item.seq, status: 'discarded', reason: err.message }]);
+          i++;
+          continue;
+        }
         // Only single (non-tap) items reach here; a refused batch call is a server bug.
         await outbox.mark([{ seq: item.seq, status: 'rejected', reason: err.message }]);
         rejected++;

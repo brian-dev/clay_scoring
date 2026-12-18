@@ -9,6 +9,9 @@ import { activeMembers, describePlan, fullName, moved, needsReprint, overSize, p
 
 const list = (nums: number[]) => (nums.length === 1 ? `Squad ${nums[0]}` : `Squads ${nums.slice(0, -1).join(', ')} and ${nums.at(-1)}`);
 
+/** Stations squads walk to: not the stands of a game one person scores for the whole line. */
+const walkedStations = (setup: EventSetup) => setup.stations.filter((s) => !setup.games.some((g) => g.id === s.gameId && g.oneScorer));
+
 export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: () => Promise<void> }) {
   const api = getAdminApi();
   const notify = useNotify();
@@ -19,6 +22,8 @@ export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: 
   const reprint = needsReprint(setup);
   const tooBig = overSize(setup);
   const squadTeams = setup.event.teamMode === 'squads';
+  const lineGames = setup.games.filter((g) => g.oneScorer && setup.stations.some((s) => s.gameId === g.id));
+  const signCount = walkedStations(setup).length + lineGames.length;
   const [size, setSize] = useState(String(setup.event.squadSize));
 
   const run = async (fn: () => Promise<unknown>, ok: string | ((r: unknown) => string)) => {
@@ -37,7 +42,7 @@ export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: 
   /** Spread squads across stations (shotgun start): squad 1 → station 1, squad 2 → station 2, … wrapping. */
   const autoStart = () =>
     run(async () => {
-      const stations = [...setup.stations].sort((a, b) => a.number - b.number);
+      const stations = [...walkedStations(setup)].sort((a, b) => a.number - b.number);
       if (stations.length === 0) throw new Error('Add stations first.');
       await Promise.all(real.map((q, i) => api.setSquadStart(q.id, stations[i % stations.length]!.id)));
     }, 'Start stations assigned.');
@@ -82,7 +87,7 @@ export function SquadsPanel({ setup, onChange }: { setup: EventSetup; onChange: 
         )}
         <div className="row-form">
           <Link className="btn btn-clay" to={`/admin/${setup.event.id}/print/squads`}>Print squad cards ({real.length})</Link>
-          <Link className="btn btn-ink" to={`/admin/${setup.event.id}/print/stations`}>Print station signs ({setup.stations.length})</Link>
+          <Link className="btn btn-ink" to={`/admin/${setup.event.id}/print/stations`}>Print station signs ({signCount})</Link>
           <Link className="btn btn-ink" to={`/admin/${setup.event.id}/print/volunteers`}>Print volunteer sign-in sheet</Link>
         </div>
         <p className="muted small" style={{ margin: 0 }}>
@@ -208,7 +213,7 @@ function SquadCard({
       <select className="text tiny" value={setup.stations.find((s) => s.number === q.startStationNumber)?.id ?? ''} aria-label={`Squad ${q.number} start station`}
         onChange={(e) => void run(() => api.setSquadStart(q.id, e.target.value || null), `Squad ${q.number} start updated.`)}>
         <option value="">Start: —</option>
-        {setup.stations.map((s) => <option key={s.id} value={s.id}>Start: {s.number}</option>)}
+        {setup.stations.filter((s) => s.number === q.startStationNumber || walkedStations(setup).includes(s)).map((s) => <option key={s.id} value={s.id}>Start: {s.number}</option>)}
       </select>
       <ol className="sq-members">
         {q.members.map((m, i) => {

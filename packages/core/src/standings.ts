@@ -1,5 +1,6 @@
 import { normalizeBranding, type Branding } from './branding.ts';
 import type { SideGameBoard } from './sideGames.ts';
+import { mergeLineRounds, roundCounts, type LineRound } from './lineRounds.ts';
 import { displayName } from './names.ts';
 import { lewisClasses, rankEntries, type RankInput, type Ranked } from './rankings.ts';
 import { courseTargetCount, effectiveScores, shooterTotals, type ShooterTotal } from './scoring.ts';
@@ -36,6 +37,8 @@ export interface StandingsInput {
   disputes: Dispute[];
   /** The event's games; results per game are added when two or more have stations. */
   games?: Game[];
+  /** Whole rounds scored by one person (5-Stand). */
+  lineRounds?: LineRound[];
   /** Injected for deterministic tests. */
   now?: Date;
 }
@@ -81,6 +84,10 @@ export interface GameBoard {
   gameType: string | null;
   targets: number;
   rows: BoardRow[];
+  /** False when this game isn't part of High Overall (missing = it is). */
+  countsOverall?: false;
+  /** True when shooters may shoot it again and their best round counts. */
+  reentry?: true;
 }
 
 export interface LewisBoard {
@@ -125,6 +132,10 @@ export interface SquadShooterCard {
   stations: {
     number: number;
     name: string;
+    /** The game it belongs to, in events with several. */
+    game?: string;
+    /** False when its game isn't part of High Overall. */
+    countsOverall?: false;
     hits: number;
     targetCount: number;
     /** "H" broken, "M" lost, null not yet thrown */
@@ -154,6 +165,8 @@ const progressLabel = (t: ShooterTotal): string => (t.finished ? 'Final' : `thru
 interface ShooterRankInput extends RankInput {
   shooter: Shooter;
   totals: ShooterTotal;
+  /** Every station, games outside High Overall included. */
+  all: ShooterTotal;
   name: string;
 }
 
@@ -161,31 +174,44 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
   const { event } = input;
   const generatedAt = (input.now ?? new Date()).toISOString();
   const stationsAsc = [...input.stations].sort((a, b) => a.number - b.number);
-  const stationsDesc = [...stationsAsc].reverse();
   const divisionsById = new Map(input.divisions.map((d) => [d.id, d]));
 
-  const { results, conflicts } = effectiveScores(input.scores);
-  const totals = shooterTotals(input.shooters, stationsAsc, results);
+  // Games that make up High Overall, divisions and teams. (If none is left, all of them do.)
+  const games = input.games ?? [];
+  const gameById = new Map(games.map((g) => [g.id, g]));
+  const withStations = games.filter((g) => stationsAsc.some((s) => s.gameId === g.id));
+  const several = withStations.length > 1;
+  const countsStation = (s: Station) => gameById.get(s.gameId ?? '')?.countsOverall !== false;
+  const counted = several && stationsAsc.some(countsStation) ? stationsAsc.filter(countsStation) : stationsAsc;
+  const countedDesc = [...counted].reverse();
+  const separate = (g: Game) => counted.length < stationsAsc.length && g.countsOverall === false;
+
+  const lineRounds = input.lineRounds ?? [];
+  const { results, conflicts } = effectiveScores(lineRounds.length ? mergeLineRounds(input.scores, lineRounds, games, stationsAsc) : input.scores);
+  const allTotals = shooterTotals(input.shooters, stationsAsc, results);
+  const overallTotals = counted.length === stationsAsc.length ? allTotals : shooterTotals(input.shooters, counted, results);
   const openDisputeShooters = new Set(input.disputes.filter((d) => d.open).map((d) => d.shooterId));
 
   const allInputs: ShooterRankInput[] = input.shooters.map((shooter) => {
-    const t = totals.get(shooter.id)!;
+    const t = overallTotals.get(shooter.id)!;
     const name = displayName(shooter, event.adultNameFormat);
     return {
       id: shooter.id,
       total: t.total,
       finished: t.finished,
-      countback: stationsDesc.map((s) => t.stations.get(s.id)?.hits ?? 0),
+      countback: countedDesc.map((s) => t.stations.get(s.id)?.hits ?? 0),
       sortKey: name.toLowerCase(),
       shooter,
       totals: t,
+      all: allTotals.get(shooter.id)!,
       name,
     };
   });
+  const inOverall = (r: ShooterRankInput) => !several || !r.shooter.gameOnly;
   // Withdrawn shooters are listed (as WD, after everyone ranked) but never ranked.
-  const rankInputs = allInputs.filter((r) => !r.shooter.withdrawn);
+  const rankInputs = allInputs.filter((r) => !r.shooter.withdrawn && inOverall(r));
   const withdrawnInputs = allInputs
-    .filter((r) => r.shooter.withdrawn)
+    .filter((r) => r.shooter.withdrawn && inOverall(r))
     .sort((a, b) => b.total - a.total || a.sortKey.localeCompare(b.sortKey));
   const wdRows = (pick: (r: ShooterRankInput) => boolean, map: (r: ShooterRankInput) => ShooterRankInput = (r) => r): BoardRow[] =>
     withdrawnInputs.filter(pick).map(map).map((entry) => ({ ...toRow({ entry, rank: 0, tied: false, shootOff: false }), progress: 'WD', withdrawn: true }));
@@ -239,15 +265,26 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
     set.add(c.stationId);
     confirmedBySquad.set(c.squadId, set);
   }
+  // One-scorer games have no confirmations, so they don't hold a squad back.
+  const confirmable = new Set(stationsAsc.filter((s) => !gameById.get(s.gameId ?? '')?.oneScorer).map((s) => s.id));
   let squadsOnCourse = 0;
   let squadsFinished = 0;
   for (const squad of input.squads) {
-    const done = confirmedBySquad.get(squad.id)?.size ?? 0;
-    if (stationsAsc.length > 0 && done >= stationsAsc.length) squadsFinished++;
+    const done = [...(confirmedBySquad.get(squad.id) ?? [])].filter((id) => confirmable.has(id)).length;
+    if (confirmable.size > 0 && done >= confirmable.size) squadsFinished++;
     else if (done > 0) squadsOnCourse++;
   }
 
-  const games = buildGames(input.games ?? [], stationsAsc, rankInputs, withdrawnInputs, toRow, event);
+  const gameBoards = buildGames(
+    games,
+    stationsAsc,
+    allInputs.filter((r) => !r.shooter.withdrawn),
+    allInputs.filter((r) => r.shooter.withdrawn),
+    toRow,
+    event,
+    separate,
+    roundCounts(lineRounds),
+  );
 
   const branding = event.branding ?? normalizeBranding(undefined, event.name);
   const standings: StandingsFile = {
@@ -256,8 +293,8 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
     eventName: event.name,
     branding,
     generatedAt,
-    courseTargets: courseTargetCount(stationsAsc),
-    stationCount: stationsAsc.length,
+    courseTargets: courseTargetCount(counted),
+    stationCount: counted.length,
     squadsOnCourse,
     squadsFinished,
     final,
@@ -265,7 +302,7 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
     divisions,
     teams,
     lewis,
-    games,
+    games: gameBoards,
     conflictCount: conflicts.length,
   };
 
@@ -284,10 +321,13 @@ export function buildStandings(input: StandingsInput): StandingsOutput {
         divisionRank: divisionRankById.get(r.id) ?? null,
         progress: r.shooter.withdrawn ? 'WD' : progressLabel(r.totals),
         stations: stationsAsc.map((s) => {
-          const st = r.totals.stations.get(s.id)!;
+          const st = r.all.stations.get(s.id)!;
+          const g = several ? gameById.get(s.gameId ?? '') : undefined;
           return {
             number: s.number,
             name: s.name,
+            ...(g ? { game: g.name } : {}),
+            ...(g && separate(g) ? { countsOverall: false as const } : {}),
             hits: st.hits,
             targetCount: s.targetCount,
             targets: st.targets.map((t) => (t === 'hit' ? 'H' : t === 'miss' ? 'M' : null)),
@@ -308,6 +348,8 @@ function buildGames(
   withdrawn: ShooterRankInput[],
   toRow: (r: Ranked<ShooterRankInput>) => BoardRow,
   event: EventConfig,
+  separate: (g: Game) => boolean,
+  rounds: Map<string, number>,
 ): GameBoard[] | null {
   const withStations = [...games]
     .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -317,23 +359,32 @@ function buildGames(
   return withStations.map(({ game, stations }) => {
     const desc = [...stations].reverse();
     const forGame = (r: ShooterRankInput): ShooterRankInput => {
-      const per = stations.map((s) => r.totals.stations.get(s.id)!);
+      const per = stations.map((s) => r.all.stations.get(s.id)!);
       const total = per.reduce((n, s) => n + s.hits, 0);
       const done = per.filter((s) => s.complete).length;
       return {
         ...r,
         total,
         finished: done === stations.length,
-        countback: desc.map((s) => r.totals.stations.get(s.id)?.hits ?? 0),
-        totals: { ...r.totals, total, stationsComplete: done, stationCount: stations.length, finished: done === stations.length },
+        countback: desc.map((s) => r.all.stations.get(s.id)?.hits ?? 0),
+        totals: { ...r.all, total, stationsComplete: done, stationCount: stations.length, finished: done === stations.length },
       };
     };
-    const ranked = rankEntries(shooters.map(forGame), { tieBreak: event.tieBreak, awardsDepth: 1 });
+    // A game with its own results lists whoever shot it; a game in High Overall lists every squadded shooter.
+    const shot = (r: ShooterRankInput) => stations.some((s) => r.all.stations.get(s.id)!.scored > 0);
+    const listed = (r: ShooterRankInput) => shot(r) || !(separate(game) || r.shooter.gameOnly);
+    const best = (row: BoardRow): BoardRow => {
+      const n = game.reentry ? rounds.get(`${game.id}|${row.shooterId}`) ?? 0 : 0;
+      return n > 1 && row.finished ? { ...row, progress: `Best of ${n}` } : row;
+    };
+    const ranked = rankEntries(shooters.filter(listed).map(forGame), { tieBreak: event.tieBreak, awardsDepth: 1 });
     const wd = withdrawn
+      .filter(listed)
       .map(forGame)
       .sort((a, b) => b.total - a.total || a.sortKey.localeCompare(b.sortKey))
       .map((entry) => ({ ...toRow({ entry, rank: 0, tied: false, shootOff: false }), progress: 'WD', withdrawn: true }));
-    return { id: game.id, name: game.name, gameType: game.gameType, targets: courseTargetCount(stations), rows: [...ranked.map(toRow), ...wd] };
+    return { id: game.id, name: game.name, gameType: game.gameType, targets: courseTargetCount(stations), rows: [...ranked.map(toRow).map(best), ...wd],
+      ...(separate(game) ? { countsOverall: false as const } : {}), ...(game.reentry ? { reentry: true as const } : {}) };
   });
 }
 

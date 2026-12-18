@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   cells,
   initialState,
-  lastMiss,
+  isPairTurn,
+  lastMisses,
   malfunction,
   markFor,
   shooterGroups,
   tagMiss,
   tap,
+  tapPair,
   type RosterShooter,
   type StationInfo,
 } from '../src/scorer/stationScoring.ts';
@@ -53,12 +55,12 @@ describe('miss tags', () => {
   it('tags the last miss by replacing it, and clears the tag when tapped again', () => {
     let s = initialState('post', 'sq');
     s = tap(s, all, 'hit', ctx).state;
-    expect(lastMiss(s)).toBeNull();
+    expect(lastMisses(s)).toEqual([]);
     expect(tagMiss(s, 'behind', ctx)).toBeNull();
 
     const missed = tap(s, all, 'miss', ctx);
     s = missed.state;
-    expect(lastMiss(s)).toMatchObject({ shooterId: 'b', targetNo: 1 });
+    expect(lastMisses(s)).toMatchObject([{ shooterId: 'b', targetNo: 1 }]);
 
     const tagged = tagMiss(s, 'behind', ctx)!;
     expect(tagged.payload).toMatchObject({ shooter_id: 'b', target_no: 1, result: 'miss', miss_tag: 'behind', supersedes_id: missed.payload.id });
@@ -71,6 +73,20 @@ describe('miss tags', () => {
     const cleared = tagMiss(changed.state, 'over', ctx)!;
     expect(cleared.payload.miss_tag).toBeUndefined();
     expect(markFor(cleared.state, 'b', 1)?.tag).toBeUndefined();
+  });
+
+  it('after missing both of a pair, each miss can be tagged', () => {
+    const order = cells(roster, fiveStand, 'squad-rotation');
+    let s = { ...initialState('stand', 'sq', 'official', 'squad-rotation'), cursor: 3 }; // a's first pair
+    expect(isPairTurn(s, order, fiveStand)).toBe(true);
+    const out = tapPair(s, order, ['miss', 'miss'], ctx);
+    s = out.state as typeof s;
+    expect(lastMisses(s).map((m) => m.targetNo)).toEqual([2, 3]);
+    const first = tagMiss(s, 'behind', ctx, 2)!;
+    expect(first.payload).toMatchObject({ target_no: 2, miss_tag: 'behind', supersedes_id: out.payloads[0]!.id });
+    const second = tagMiss(first.state, 'over', ctx, 3)!;
+    expect([markFor(second.state, 'a', 2)?.tag, markFor(second.state, 'a', 3)?.tag]).toEqual(['behind', 'over']);
+    expect(tagMiss(s, 'over', ctx, 4)).toBeNull();
   });
 
   it('logs a gun or ammo problem without moving on or scoring the target', () => {

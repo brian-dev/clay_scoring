@@ -17,14 +17,14 @@ export function QrScan({
   kind,
   prompt,
   onCode,
-  onJoinCode,
+  onOther,
   busy,
 }: {
   kind: CodeKind;
   prompt: string;
   onCode: (token: string) => void;
-  /** The volunteer sign-in sheet was scanned instead (this phone may still be signed in to another event). */
-  onJoinCode?: (code: string) => void;
+  /** Another kind of code was scanned instead. Return true when it was dealt with. */
+  onOther?: (kind: CodeKind, code: string) => boolean;
   busy?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -52,10 +52,8 @@ export function QrScan({
               onCode(token);
             } else {
               const other = otherCode(res.data, kind);
-              if (other === 'join' && onJoinCode) {
-                handled.current = true;
-                onJoinCode(parseCode(res.data, 'join')!);
-              } else if (other) setWrong(`${WRONG[other]}${kind === 'join' ? ' Sign in first, with the code at the volunteer table.' : ''}`);
+              if (other && onOther?.(other, parseCode(res.data, other)!)) handled.current = true;
+              else if (other) setWrong(`${WRONG[other]}${kind === 'join' ? ' Sign in first, with the code at the volunteer table.' : ''}`);
             }
           },
           { preferredCamera: 'environment', highlightScanRegion: false, maxScansPerSecond: 8 },
@@ -70,7 +68,7 @@ export function QrScan({
       scanner?.stop();
       scanner?.destroy();
     };
-  }, [kind, onCode, onJoinCode]);
+  }, [kind, onCode, onOther]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

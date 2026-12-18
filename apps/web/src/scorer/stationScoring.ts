@@ -46,6 +46,8 @@ export interface StationInfo {
   targetLabels?: string[];
   /** The game this station belongs to, in events with several games. */
   gameName?: string;
+  /** Set when this is a stand of a game one person scores as whole rounds (5-Stand): that game's id. */
+  lineGameId?: string;
 }
 
 export interface Cell {
@@ -77,6 +79,10 @@ export interface ScoringState {
   cursor: number;
   /** Key of the most recent HIT/MISS, so a miss can be tagged right after it. */
   last?: string;
+  /** Keys scored by the most recent tap: two when it was a pair. */
+  recent?: string[];
+  /** Re-scoring on purpose: 'one' target (its dot was tapped) or the last 'turn' (undo). Ends with the next tap. */
+  fix?: 'one' | 'turn';
   /** Gun or ammo problems logged at this station (they don't count). */
   malfunctions?: number;
 }
@@ -164,6 +170,29 @@ export interface TapOutcome {
   payload: TapPayload;
 }
 
+/** The [first, second] target numbers of the pair a target is thrown in; null for singles (or when the station doesn't say). */
+export function pairAt(station: Layout, targetNo: number): [number, number] | null {
+  const ps = [...station.presentations].sort((a, b) => a.ord - b.ord);
+  if (ps.reduce((n, p) => n + p.target_count, 0) !== station.targetCount) return null;
+  let start = 1;
+  for (const p of ps) {
+    if (targetNo < start + p.target_count) return p.target_count === 2 && p.kind !== 'single' ? [start, start + 1] : null;
+    start += p.target_count;
+  }
+  return null;
+}
+
+/** True when the targets to score now are a whole pair, so one tap can score both. */
+export function isPairTurn(state: ScoringState, all: readonly Cell[], station: Layout): boolean {
+  const cell = all[state.cursor];
+  const second = all[state.cursor + 1];
+  if (!cell || !second || state.fix === 'one') return false;
+  const pair = pairAt(station, cell.targetNo);
+  if (!pair || cell.targetNo !== pair[0] || second.shooterId !== cell.shooterId || second.targetNo !== pair[1]) return false;
+  // Half a pair already scored: finish it one target at a time.
+  return !!markFor(state, cell.shooterId, cell.targetNo) === !!markFor(state, second.shooterId, second.targetNo);
+}
+
 /**
  * Record HIT or MISS at the cursor. Re-scoring a target supersedes its earlier tap,
  * so the server keeps the history and counts only the latest.
@@ -174,12 +203,52 @@ export function tap(
   result: Result,
   ctx: { deviceId: string; newId: () => string; now?: () => Date },
 ): TapOutcome {
-  const cell = all[state.cursor];
-  if (!cell) throw new Error('Nothing left to score at this station.');
-  const k = key(cell.shooterId, cell.targetNo);
-  const previous = state.marks[k];
-  const id = ctx.newId();
-  const payload: TapPayload = {
+  const out = record(state, all, [result], ctx);
+  return { state: out.state, payload: out.payloads[0]! };
+}
+
+/** Record both targets of the pair at the cursor with one tap. Each target still gets its own record. */
+export function tapPair(
+  state: ScoringState,
+  all: readonly Cell[],
+  results: [Result, Result],
+  ctx: { deviceId: string; newId: () => string; now?: () => Date },
+): { state: ScoringState; payloads: TapPayload[] } {
+  return record(state, all, results, ctx);
+}
+
+function record(
+  state: ScoringState,
+  all: readonly Cell[],
+  results: readonly Result[],
+  ctx: { deviceId: string; newId: () => string; now?: () => Date },
+): { state: ScoringState; payloads: TapPayload[] } {
+  const marks = { ...state.marks };
+  const keys: string[] = [];
+  const payloads = results.map((result, i) => {
+    const cell = all[state.cursor + i];
+    if (!cell) throw new Error('Nothing left to score at this station.');
+    const k = key(cell.shooterId, cell.targetNo);
+    const previous = marks[k];
+    const id = ctx.newId();
+    marks[k] = { tapId: id, result };
+    keys.push(k);
+    return payloadFor(state, cell, id, result, previous, ctx);
+  });
+  const { fix: _done, ...rest } = state;
+  const next: ScoringState = { ...rest, marks, last: keys.at(-1)!, recent: keys };
+  const after = nextUnscored(next, all, state.cursor + results.length);
+  return { state: { ...next, cursor: after === -1 ? state.cursor : after }, payloads };
+}
+
+const payloadFor = (
+  state: ScoringState,
+  cell: Cell,
+  id: string,
+  result: Result,
+  previous: Mark | undefined,
+  ctx: { deviceId: string; now?: () => Date },
+): TapPayload => ({
     id,
     shooter_id: cell.shooterId,
     station_id: state.stationId,
@@ -191,20 +260,21 @@ export function tap(
     device_ts: (ctx.now?.() ?? new Date()).toISOString(),
     ...(previous ? { supersedes_id: previous.tapId } : {}),
     ...(state.round ? { round: state.round } : {}),
-  };
-  const marks = { ...state.marks, [k]: { tapId: id, result } };
-  const next = { ...state, marks, last: k };
-  const after = nextUnscored(next, all, state.cursor + 1);
-  return { state: { ...next, cursor: after === -1 ? state.cursor : after }, payload };
+});
+
+export interface RecentMiss {
+  shooterId: string;
+  targetNo: number;
+  mark: Mark;
 }
 
-/** The most recent tap, if it was a miss: the one the tag buttons apply to. */
-export function lastMiss(state: ScoringState): { shooterId: string; targetNo: number; mark: Mark } | null {
-  if (!state.last) return null;
-  const mark = state.marks[state.last];
-  if (!mark || mark.result !== 'miss') return null;
-  const i = state.last.lastIndexOf(':');
-  return { shooterId: state.last.slice(0, i), targetNo: Number(state.last.slice(i + 1)), mark };
+/** The misses in the most recent tap (up to two for a pair): what the tag buttons apply to. */
+export function lastMisses(state: ScoringState): RecentMiss[] {
+  return (state.recent ?? (state.last ? [state.last] : [])).flatMap((k) => {
+    const mark = state.marks[k];
+    const i = k.lastIndexOf(':');
+    return mark?.result === 'miss' ? [{ shooterId: k.slice(0, i), targetNo: Number(k.slice(i + 1)), mark }] : [];
+  });
 }
 
 /**
@@ -215,8 +285,11 @@ export function tagMiss(
   state: ScoringState,
   tag: Exclude<MissTag, 'malfunction'>,
   ctx: { deviceId: string; newId: () => string; now?: () => Date },
+  /** Which target, when the last tap missed both of a pair (default: the last one). */
+  targetNo?: number,
 ): TapOutcome | null {
-  const miss = lastMiss(state);
+  const misses = lastMisses(state);
+  const miss = targetNo === undefined ? misses.at(-1) : misses.find((m) => m.targetNo === targetNo);
   if (!miss) return null;
   const id = ctx.newId();
   const clear = miss.mark.tag === tag;
@@ -235,7 +308,7 @@ export function tagMiss(
     ...(state.round ? { round: state.round } : {}),
   };
   const mark: Mark = clear ? { tapId: id, result: 'miss' } : { tapId: id, result: 'miss', tag };
-  return { state: { ...state, marks: { ...state.marks, [state.last!]: mark } }, payload };
+  return { state: { ...state, marks: { ...state.marks, [key(miss.shooterId, miss.targetNo)]: mark } }, payload };
 }
 
 /**
@@ -265,15 +338,24 @@ export function malfunction(
   return { state: { ...state, malfunctions: (state.malfunctions ?? 0) + 1 }, payload };
 }
 
-/** Step back to the previous target so the next tap re-scores it. */
-export function undo(state: ScoringState): ScoringState {
-  return { ...state, cursor: Math.max(0, state.cursor - 1) };
+/** Step back to the previous turn (a target, or a whole pair) so the next tap re-scores it. */
+export function undo(state: ScoringState, all: readonly Cell[], station: Layout): ScoringState {
+  // The first undo goes to what was scored last; undoing again keeps walking back.
+  const last = !state.fix && state.last ? all.findIndex((c) => key(c.shooterId, c.targetNo) === state.last) : -1;
+  let to = Math.max(0, last >= 0 ? last : state.cursor - 1);
+  const cell = all[to];
+  const before = all[to - 1];
+  if (cell && before && before.shooterId === cell.shooterId) {
+    const pair = pairAt(station, cell.targetNo);
+    if (pair && pair[1] === cell.targetNo && before.targetNo === pair[0]) to -= 1;
+  }
+  return { ...state, cursor: to, fix: 'turn' };
 }
 
 /** Jump to any target (e.g. the scorer taps a dot to fix it). */
 export function select(state: ScoringState, all: readonly Cell[], index: number): ScoringState {
   if (index < 0 || index >= all.length) return state;
-  return { ...state, cursor: index };
+  return { ...state, cursor: index, fix: 'one' };
 }
 
 export interface ShooterTally {
@@ -295,6 +377,12 @@ export function tallies(state: ScoringState, roster: readonly RosterShooter[], t
     }
     return { shooterId: s.id, hits, scored };
   });
+}
+
+/** "Report pair 2 · targets 3 and 4" for a pair scored with one tap. */
+export function pairLabel(station: Pick<StationInfo, 'presentations' | 'targetCount' | 'targetLabels'>, targetNo: number): string {
+  const one = targetLabel(station, targetNo);
+  return `${one.split(' · ').slice(0, station.targetLabels?.[targetNo - 1] ? -1 : 1).join(' · ').replace(/ · 1st$/, '')} · targets ${targetNo} and ${targetNo + 1}`;
 }
 
 /** "Report pair 2 · Target 1 of 2" for a target number, using the station's presentations. */

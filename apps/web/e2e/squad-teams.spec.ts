@@ -10,6 +10,7 @@ async function setMode(page: Page, label: string) {
   await page.goto('/admin/demo-event');
   page.once('dialog', (d) => void d.accept());
   await page.getByLabel('How teams work').selectOption({ label });
+  await page.getByRole('button', { name: 'Save event' }).click();
   await expect(toast(page)).toContainText(`Teams: ${label.toLowerCase()}.`);
 }
 

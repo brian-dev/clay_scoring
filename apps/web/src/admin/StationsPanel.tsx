@@ -3,7 +3,8 @@ import { useNotify } from '../lib/toast.tsx';
 import { useState } from 'react';
 import { RoundBuilder } from '../practice/RoundBuilder.tsx';
 import { getAdminApi } from '../lib/env.ts';
-import type { AdminGame, AdminStation, EventSetup, PresentationKind, StationInput } from './adminApi.ts';
+import { LineRoundsList } from '../line/LineRoundsList.tsx';
+import { canRunLine, type AdminGame, type AdminStation, type EventSetup, type GameSettings, type PresentationKind, type StationInput } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
 
 const KINDS: [PresentationKind, string][] = [
@@ -40,6 +41,55 @@ function GameName({ game, onRename }: { game: AdminGame; onRename: (name: string
     <div className="game-name">
       <input className="text" value={name} onChange={(e) => setName(e.target.value)} aria-label="Game name" maxLength={60} />
       {name.trim() !== game.name && <button className="btn btn-ink btn-sm" onClick={() => void onRename(name)}>Rename</button>}
+    </div>
+  );
+}
+
+const shooterNames = (setup: EventSetup) =>
+  new Map([...setup.squads.flatMap((q) => q.members), ...setup.unsquadded].map((s) => [s.shooterId, { firstName: s.firstName, lastName: s.lastName }]));
+
+/** How a game counts and, for 5-Stand and Compak, how it's run. Each change is saved right away. */
+function GameSettingsFields({ game: g, several, onChange }: { game: AdminGame; several: boolean; onChange: (patch: Partial<GameSettings>, ok: string) => void }) {
+  if (!several && !canRunLine(g)) return null;
+  return (
+    <div className="game-settings" role="group" aria-label={`${g.name} settings`}>
+      {several && (
+        <label className="check">
+          <input type="checkbox" checked={g.countsOverall} onChange={(e) => onChange({ countsOverall: e.target.checked }, e.target.checked ? `${g.name} counts toward High Overall.` : `${g.name} has its own results only.`)} />
+          <span><b>Counts toward High Overall</b><small>Off: it has its own results on the Games tab, and stays out of High Overall, divisions and teams.</small></span>
+        </label>
+      )}
+      {canRunLine(g) && (
+        <label className="check">
+          <input type="checkbox" checked={g.oneScorer} onChange={(e) => onChange({ oneScorer: e.target.checked }, e.target.checked ? `One scorer runs ${g.name}. Print its new sign.` : `${g.name} is scored stand by stand. Print its station signs.`)} />
+          <span><b>One scorer runs the whole line</b><small>Off: a scorer at each stand, scanning each squad card.</small></span>
+        </label>
+      )}
+      {canRunLine(g) && g.oneScorer && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={g.reentry} onChange={(e) => onChange({ reentry: e.target.checked }, e.target.checked ? `Shooters can shoot ${g.name} again; the best round counts.` : `One round of ${g.name} each.`)} />
+            <span><b>Shooters can shoot it again</b><small>Their best round counts. Off: one round each.</small></span>
+          </label>
+          <div className="two">
+            <label className="field">
+              <span>Who shoots</span>
+              <select className="text" value={g.linePick} onChange={(e) => onChange({ linePick: e.target.value as AdminGame['linePick'] }, 'Saved.')}>
+                <option value="any">Any registered shooters</option>
+                <option value="squads">Event squads only</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Usual shooting order</span>
+              <select className="text" value={g.lineOrder} onChange={(e) => onChange({ lineOrder: e.target.value as AdminGame['lineOrder'] }, 'Saved.')}>
+                <option value="turns">Down the line, by turn</option>
+                <option value="stand">One shooter at a time</option>
+              </select>
+            </label>
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>The scorer can switch the order when a round starts.</p>
+        </>
+      )}
     </div>
   );
 }
@@ -91,7 +141,8 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
         </div>
         <p className="muted small" style={{ margin: 0 }}>
           Run one game or several (trap, skeet, sporting, 5-Stand, Whizbang…). With two or more, each game gets its own leaderboard and the
-          High Overall adds them up. Every station gets its own QR sign (Squads &amp; printing tab); station numbers run across all games.
+          High Overall adds up the ones you count. Every station gets its own QR sign (Squads &amp; printing tab), except 5-Stand with one scorer, which
+          has one sign for the whole line. Station numbers run across all games.
         </p>
       </div>
 
@@ -108,7 +159,9 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
               </span>
             </div>
             <p className="muted small" style={{ margin: 0 }}>
-              {g.turnOrder === 'squad-rotation'
+              {g.oneScorer
+                ? 'One scorer runs the whole line: up to one shooter per stand, everyone moving over a stand after each rotation.'
+                : g.turnOrder === 'squad-rotation'
                 ? 'The squad takes turns down the line; the scorer follows the shooting order shot by shot.'
                 : 'Shooters take turns by the event’s turn order (Event tab).'}
             </p>
@@ -147,6 +200,14 @@ export function StationsPanel({ setup, onChange }: { setup: EventSetup; onChange
                   ))}
                 </tbody>
               </table>
+            )}
+            <GameSettingsFields game={g} several={withStations.length > 1} onChange={(patch, ok) => void run(() => api.updateGame(g.id, patch), ok)} />
+            {g.oneScorer && (
+              <details className="pick-list">
+                <summary>Rounds shot so far</summary>
+                <LineRoundsList api={api.lineRounds} gameId={g.id} canFix names={shooterNames(setup)}
+                  stands={stations.map((s) => ({ id: s.id, name: s.name, targetCount: s.targetCount, turns: [] }))} />
+              </details>
             )}
             {setup.games.length > 1 && (
               <div>

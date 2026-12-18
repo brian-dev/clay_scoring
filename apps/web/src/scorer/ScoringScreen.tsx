@@ -1,5 +1,6 @@
 import { displayName } from '@slayin/core';
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { PairButtons } from '../components/PairButtons.tsx';
 import type { SquadInfo } from '../lib/api.ts';
 import type { Outbox } from '../lib/outbox.ts';
 import { clearScoring, deviceId, loadScoring, markSquadDone, saveScoring } from '../lib/session.ts';
@@ -8,15 +9,18 @@ import {
   cells,
   initialState,
   isComplete,
-  lastMiss,
+  isPairTurn,
+  lastMisses,
   malfunction,
   markFor,
   nextUnscored,
+  pairLabel,
   select,
   shooterGroups,
   tagMiss,
   tallies,
   tap,
+  tapPair,
   targetLabel,
   undo,
   type Mark,
@@ -72,7 +76,8 @@ export function ScoringScreen({
       const first = nextUnscored(withServer, cells(squad.shooters, station, fresh));
       return first === -1 ? withServer : { ...withServer, cursor: first };
     }
-    const resumed = { ...saved, turnOrder: saved.turnOrder ?? fresh };
+    const { fix: _fix, ...kept } = saved;
+    const resumed: ScoringState = { ...kept, turnOrder: saved.turnOrder ?? fresh };
     // Resume at the first target still to score.
     const first = nextUnscored(resumed, cells(squad.shooters, station, resumed.turnOrder));
     return first === -1 ? resumed : { ...resumed, cursor: first };
@@ -89,7 +94,9 @@ export function ScoringScreen({
 
   useEffect(() => saveScoring(state), [state]);
 
-  const complete = isComplete(state, all);
+  // Everything is scored, and nobody is fixing anything.
+  const complete = isComplete(state, all) && !state.fix;
+  const pairTurn = isPairTurn(state, all, station);
   const current = all[state.cursor]!;
   const shooter = squad.shooters[current.shooterIndex]!;
   const group = groups[current.group]!;
@@ -113,8 +120,15 @@ export function ScoringScreen({
     onQueued();
     if (navigator.vibrate) navigator.vibrate(30);
   };
-  const tagLast = async (tag: (typeof MISS_TAGS)[number][0]) => {
-    const out = tagMiss(state, tag, ctx());
+  const recordPair = async (first: 'hit' | 'miss', second: 'hit' | 'miss') => {
+    const out = tapPair(state, all, [first, second], ctx());
+    setState(out.state);
+    for (const payload of out.payloads) await outbox.add({ kind: 'tap', payload });
+    onQueued();
+    if (navigator.vibrate) navigator.vibrate(30);
+  };
+  const tagLast = async (tag: (typeof MISS_TAGS)[number][0], targetNo: number) => {
+    const out = tagMiss(state, tag, ctx(), targetNo);
     if (!out) return;
     setState(out.state);
     await outbox.add({ kind: 'tap', payload: out.payload });
@@ -126,10 +140,12 @@ export function ScoringScreen({
     await outbox.add({ kind: 'tap', payload: out.payload });
     onQueued();
   };
-  const missed = practice ? lastMiss(state) : null;
-  const missedName = missed ? displayName(squad.shooters.find((x) => x.id === missed.shooterId)!) : '';
+  const missed = practice ? lastMisses(state) : [];
   const label = (shooterIndex: number, targetNo: number) =>
     practice ? practice.labelFor(shooterIndex, targetNo) : targetLabel(station, targetNo);
+  const nowLabel = !pairTurn ? label(current.shooterIndex, current.targetNo)
+    : practice ? `${practice.labelFor(current.shooterIndex, current.targetNo).replace(/ · 1st$/, '')} · both targets`
+    : pairLabel(station, current.targetNo);
 
   const finish = (message: string) => {
     if (!squad.isPractice) markSquadDone(station.id, squad.id);
@@ -246,12 +262,16 @@ export function ScoringScreen({
         ) : (
           <>
             <p className="shooter-name">{displayName(shooter)}</p>
-            <p className="target-label">{label(current.shooterIndex, current.targetNo)}</p>
+            <p className="target-label">{nowLabel}</p>
             {upNext && <p className="up-next">Next turn: {displayName(upNext)}</p>}
-            <div className="hm">
-              <button className="hit" onClick={() => void record('hit')}>HIT</button>
-              <button className="miss" onClick={() => void record('miss')}>MISS</button>
-            </div>
+            {pairTurn ? (
+              <PairButtons onScore={(a, b) => void recordPair(a, b)} />
+            ) : (
+              <div className="hm">
+                <button className="hit" onClick={() => void record('hit')}>HIT</button>
+                <button className="miss" onClick={() => void record('miss')}>MISS</button>
+              </div>
+            )}
             {practice && (
               <button className="btn btn-line btn-sm" onClick={() => void logMalfunction()}>
                 Gun or ammo problem · throw again{state.malfunctions ? ` (${state.malfunctions} logged)` : ''}
@@ -259,17 +279,21 @@ export function ScoringScreen({
             )}
           </>
         )}
-        {missed && (
-          <div className="miss-tags" role="group" aria-label={`Why did ${missedName} miss? (optional)`}>
-            <span className="lab muted">Why the miss? {missedName} · {label(squad.shooters.findIndex((x) => x.id === missed.shooterId), missed.targetNo)}</span>
+        {missed.map((m) => {
+          const who = displayName(squad.shooters.find((x) => x.id === m.shooterId)!);
+          const which = label(squad.shooters.findIndex((x) => x.id === m.shooterId), m.targetNo);
+          return (
+          <div key={`${m.shooterId}:${m.targetNo}`} className="miss-tags" role="group" aria-label={`Why did ${who} miss${missed.length > 1 ? ` ${which}` : ''}? (optional)`}>
+            <span className="lab muted">Why the miss? {who} · {which}</span>
             <div className="chips">
               {MISS_TAGS.map(([tag, text]) => (
-                <button key={tag} className="chip" aria-pressed={missed.mark.tag === tag} onClick={() => void tagLast(tag)}>{text}</button>
+                <button key={tag} className="chip" aria-pressed={m.mark.tag === tag} onClick={() => void tagLast(tag, m.targetNo)}>{text}</button>
               ))}
             </div>
           </div>
-        )}
-        <button className="btn btn-line btn-sm" onClick={() => setState(undo(state))} disabled={state.cursor === 0}>
+          );
+        })}
+        <button className="btn btn-line btn-sm" onClick={() => setState(undo(state, all, station))} disabled={Object.keys(state.marks).length === 0 || (state.fix === 'turn' && state.cursor === 0)}>
           ↶ Undo last tap
         </button>
       </div>

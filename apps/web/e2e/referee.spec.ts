@@ -18,12 +18,11 @@ test('a disputed score is corrected and settled by a referee', async ({ page }) 
   await join(page, '1234', 'Pat');
   await typeCode(page, 'station-2');
   await typeCode(page, 'squad-3');
-  const hit = page.getByRole('button', { name: 'HIT', exact: true });
-  const miss = page.getByRole('button', { name: 'MISS', exact: true });
-  for (let i = 0; i < 8; i++) await hit.click(); // Emma: 8
-  for (let i = 0; i < 2; i++) await hit.click();
-  await miss.click(); // Gus target 3 lost
-  for (let i = 0; i < 5; i++) await hit.click(); // Gus: 7
+  const both = page.getByRole('button', { name: 'Hit both' });
+  for (let i = 0; i < 4; i++) await both.click(); // Emma: 8
+  await both.click();
+  await page.getByRole('button', { name: '2nd only' }).click(); // Gus target 3 lost
+  for (let i = 0; i < 2; i++) await both.click(); // Gus: 7
   await page.getByRole('button', { name: 'Show totals to the squad' }).click();
   await page.getByRole('button', { name: 'Dispute a score' }).click();
   await page.getByLabel('Gus Holloway').check();

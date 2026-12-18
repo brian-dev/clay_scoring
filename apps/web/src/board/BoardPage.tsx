@@ -104,8 +104,10 @@ export function BoardPage() {
               <>
                 <div className="divhead">
                   <span className="lab">{games[game]!.name}</span>
-                  <span className="muted small">{games[game]!.targets} targets</span>
+                  <span className="muted small">{games[game]!.targets} targets{games[game]!.reentry ? ' · best round counts' : ''}</span>
                 </div>
+                {games[game]!.countsOverall === false && <p className="muted small" style={{ margin: 0 }}>Its own results: not part of High Overall.</p>}
+                {games[game]!.rows.length === 0 && <p className="muted">No scores yet.</p>}
                 <Rows rows={games[game]!.rows} />
               </>
             )}

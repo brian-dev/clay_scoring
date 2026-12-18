@@ -1,14 +1,17 @@
 import {
   AdminError,
+  canRunLine,
   type AdminApi,
   type AdminDivision,
   type AdminGame,
   type AdminStation,
   type EventSettings,
+  type GameSettings,
   type EventSetup,
   type ImportResult,
 } from './adminApi.ts';
 import { DIVISION_PRESET } from './registration.ts';
+import { createDemoLineApi, demoLineRounds } from '../lib/demoLine.ts';
 import { clearDemoScoring, DEMO_VOLUNTEER_CODE, demoScored } from '../lib/demoApi.ts';
 import { summarizeKinds } from './games.ts';
 import { localLifecycle } from '../lib/lifecycle.ts';
@@ -61,6 +64,7 @@ interface DemoState {
 }
 
 const KEY = 'cs.demo.admin';
+const GAME_DEFAULTS: GameSettings = { countsOverall: true, oneScorer: false, linePick: 'any', lineOrder: 'turns', reentry: false };
 
 function seed(): DemoState {
   const stations: AdminStation[] = ['Springing teal', 'Crossing pair', 'Rabbit', 'Incomer', 'Tower'].map((name, i) => ({
@@ -97,7 +101,7 @@ function seed(): DemoState {
       joinCode: DEMO_JOIN_CODE, status: 'live', tieBreak: 'countback', lewisGroups: 3, teamBestN: null, adultNameFormat: 'full', turnOrder: 'one-at-a-time', branding: demoBranding(), publicSlug: 'cedar-creek-classic',
       archivedAt: null, deletedAt: null, squadSize: 4, cardsPrintedAt: null, teamMode: 'separate', publishResults: false,
     },
-    games: [{ id: 'demo-course', name: 'Sporting clays', gameType: null, turnOrder: 'one-at-a-time', sortOrder: 0 }],
+    games: [{ id: 'demo-course', name: 'Sporting clays', gameType: null, turnOrder: 'one-at-a-time', sortOrder: 0, ...GAME_DEFAULTS }],
     stations,
     divisions,
     teams: [{ id: 'tm1', name: 'Sponsor Team A' }, { id: 'tm2', name: 'Alumni Squad' }],
@@ -119,7 +123,9 @@ export function createDemoAdminApi(): AdminApi {
     // Saved before turn order existed.
     state.event.turnOrder ??= 'one-at-a-time';
     // Saved before events could hold several games.
-    state.games ??= [{ id: 'demo-course', name: 'Sporting clays', gameType: null, turnOrder: 'one-at-a-time', sortOrder: 0 }];
+    state.games ??= [{ id: 'demo-course', name: 'Sporting clays', gameType: null, turnOrder: 'one-at-a-time', sortOrder: 0, ...GAME_DEFAULTS }];
+    // Saved before 5-Stand rounds and per-game settings.
+    state.games = state.games.map((g) => ({ ...GAME_DEFAULTS, ...g }));
     for (const st of state.stations) {
       st.gameId ??= 'demo-course';
       st.presentationSummary ??= '';
@@ -309,7 +315,7 @@ export function createDemoAdminApi(): AdminApi {
       if (!name.trim()) throw new AdminError('Give the game a name.');
       const gameId = id('game');
       const games = (state.games ??= []);
-      games.push({ id: gameId, name: name.trim(), gameType: layout.gameType, turnOrder: layout.turnOrder, sortOrder: Math.max(0, ...games.map((g) => g.sortOrder)) + 1 });
+      games.push({ id: gameId, name: name.trim(), gameType: layout.gameType, turnOrder: layout.turnOrder, sortOrder: Math.max(0, ...games.map((g) => g.sortOrder)) + 1, ...GAME_DEFAULTS, oneScorer: canRunLine(layout) });
       let next = Math.max(0, ...state.stations.map((x) => x.number)) + 1;
       for (const st of layout.stations) {
         const kinds = st.presentations.map((p) => p.kind);
@@ -325,7 +331,13 @@ export function createDemoAdminApi(): AdminApi {
       state.games = (state.games ?? []).map((g) => (g.id === gameId ? { ...g, name: name.trim() } : g));
       save();
     },
+    async updateGame(gameId, patch) {
+      state.games = (state.games ?? []).map((g) => (g.id === gameId ? { ...g, ...patch } : g));
+      save();
+    },
+    lineRounds: createDemoLineApi(() => ({ canFix: true, scoreRound: state.scoreRound ?? 1, scorer: null })),
     async deleteGame(gameId) {
+      if (demoLineRounds(gameId).length) throw new AdminError('This game already has scores. Clear the scores first (Event tab), then remove it.');
       if ((state.games ?? []).length <= 1) throw new AdminError('An event needs at least one game.');
       state.games = (state.games ?? []).filter((g) => g.id !== gameId);
       state.stations = state.stations.filter((s) => s.gameId !== gameId);

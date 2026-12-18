@@ -7,7 +7,7 @@ import { BrandTitle } from '../components/Brand.tsx';
 import { useBranding } from '../lib/branding.ts';
 import { getAdminApi } from '../lib/env.ts';
 import { eventKey, squadQrUrl, stationQrUrl, volunteerQrUrl } from '../lib/qr.ts';
-import type { AdminSquad, AdminStation, EventSetup } from './adminApi.ts';
+import type { AdminGame, AdminSquad, AdminStation, EventSetup } from './adminApi.ts';
 import { errText } from './AdminApp.tsx';
 
 function Qr({ url, label }: { url: string; label: string }) {
@@ -88,6 +88,30 @@ function StationSign({ station, setup, origin }: { station: AdminStation; setup:
   );
 }
 
+/** One sign for a whole 5-Stand game: one scorer runs the line. */
+function LineSign({ game, stations, setup, origin }: { game: AdminGame; stations: AdminStation[]; setup: EventSetup; origin: string }) {
+  return (
+    <section className="psign pvol">
+      <header className="pband">
+        <BrandTitle branding={setup.event.branding} />
+      </header>
+      <div className="psign-body">
+        <div className="lab clay">One scorer runs the line</div>
+        <div className="disp vtitle">{game.name}</div>
+        <div className="sname">{stations.length} stands · {stations.reduce((n, s) => n + s.targetCount, 0)} targets</div>
+        <Qr url={stationQrUrl(origin, stations[0]!.qrToken)} label={`QR code for ${game.name}`} />
+        <b className="cta">Volunteers: scan to score</b>
+        <ol className="vsteps">
+          <li>Put up to {stations.length} shooters on the line, one per stand.</li>
+          <li>Score each turn. The phone says who’s next and when everyone moves over a stand.</li>
+          <li>Show the totals, then confirm the round.</li>
+        </ol>
+        <span className="mono code">Code: {stations[0]!.qrToken} · Event {setup.event.joinCode}</span>
+      </div>
+    </section>
+  );
+}
+
 function VolunteerSheet({ code, setup, origin }: { code: string; setup: EventSetup; origin: string }) {
   return (
     <section className="psign pvol">
@@ -132,6 +156,8 @@ export function PrintPage() {
     if (kind === 'volunteers') getAdminApi().volunteerCode(eventId).then(setCode, (e) => setError(errText(e)));
   }, [eventId, kind]);
 
+  const lineGames = (setup?.games ?? []).filter((g) => g.oneScorer && setup!.stations.some((s) => s.gameId === g.id));
+  const signs = (setup?.stations ?? []).filter((s) => !lineGames.some((g) => g.id === s.gameId));
   const changed = setup && changedOnly ? new Set(needsReprint(setup).map((q) => q.id)) : null;
   const squads = setup
     ? [...setup.squads].filter((q) => !changed || changed.has(q.id)).sort((a, b) => Number(a.isPractice) - Number(b.isPractice) || a.number - b.number)
@@ -151,7 +177,7 @@ export function PrintPage() {
         <Link className="btn btn-line btn-sm" to={`/admin/${eventId}/squads`}>← Back</Link>
         <button className="btn btn-clay btn-sm" onClick={() => window.print()}>Print / Save as PDF</button>
         <span className="muted small">
-          {kind === 'squads' ? `${squads.length} ${changedOnly ? 'changed ' : ''}squad cards, 4 per page` : kind === 'volunteers' ? 'Volunteer sign-in sheet, 1 page. You can also show it on this screen.' : `${setup?.stations.length ?? 0} station signs, 1 per page`}
+          {kind === 'squads' ? `${squads.length} ${changedOnly ? 'changed ' : ''}squad cards, 4 per page` : kind === 'volunteers' ? 'Volunteer sign-in sheet, 1 page. You can also show it on this screen.' : `${signs.length + lineGames.length} station signs, 1 per page`}
         </span>
       </div>
       {error && <div className="error">{error}</div>}
@@ -162,7 +188,10 @@ export function PrintPage() {
       )}
       {setup && kind === 'squads' && <div className="pgrid">{squads.map((q) => <SquadCard key={q.id} squad={q} setup={setup} origin={origin} />)}</div>}
       {setup && kind === 'volunteers' && code && <VolunteerSheet code={code} setup={setup} origin={origin} />}
-      {setup && kind === 'stations' && setup.stations.map((s) => <StationSign key={s.id} station={s} setup={setup} origin={origin} />)}
+      {setup && kind === 'stations' && signs.map((s) => <StationSign key={s.id} station={s} setup={setup} origin={origin} />)}
+      {setup && kind === 'stations' && lineGames.map((g) => (
+        <LineSign key={g.id} game={g} setup={setup} origin={origin} stations={setup.stations.filter((s) => s.gameId === g.id).sort((a, b) => a.number - b.number)} />
+      ))}
     </div>
   );
 }

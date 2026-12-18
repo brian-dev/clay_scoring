@@ -1,3 +1,4 @@
+import type { LineRoundPayload } from './lineApi.ts';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 
 /**
@@ -50,7 +51,9 @@ export interface DisputePayload {
 export type OutboxItem =
   | { seq?: number; kind: 'tap'; payload: TapPayload; status: ItemStatus; reason?: string; createdAt: number }
   | { seq?: number; kind: 'confirm'; payload: ConfirmPayload; status: ItemStatus; reason?: string; createdAt: number }
-  | { seq?: number; kind: 'dispute'; payload: DisputePayload; status: ItemStatus; reason?: string; createdAt: number };
+  | { seq?: number; kind: 'dispute'; payload: DisputePayload; status: ItemStatus; reason?: string; createdAt: number }
+  /** A 5-Stand round, whole: sent after each rotation and when it's confirmed. */
+  | { seq?: number; kind: 'line'; payload: LineRoundPayload; status: ItemStatus; reason?: string; createdAt: number };
 
 /** pending: not yet accepted by the server. sent: stored. rejected: the server refused it (shown to the scorer). */
 /** "discarded": refused only because the organizer cleared the scores after it was tapped. */

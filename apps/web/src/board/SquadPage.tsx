@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Band } from '../components/Brand.tsx';
 import { useSquadCard } from './useStandings.ts';
@@ -56,8 +56,12 @@ export function SquadPage() {
                   </span>
                 </div>
                 <div className="list">
-                  {shooter.stations.map((st) => (
-                    <div className="strow" key={st.number}>
+                  {shooter.stations.map((st, i) => (
+                    <Fragment key={st.number}>
+                    {st.game && st.game !== shooter.stations[i - 1]?.game && (
+                      <div className="strow-game lab">{st.game}{st.countsOverall === false && <span className="muted"> · own results</span>}</div>
+                    )}
+                    <div className="strow">
                       <span className="mono num">{String(st.number).padStart(2, '0')}</span>
                       <span className="nm">{st.name}</span>
                       <span className="cdots" aria-label={`${st.hits} of ${st.targetCount}`}>
@@ -67,6 +71,7 @@ export function SquadPage() {
                       </span>
                       <span className="mono r">{st.targets.some((t) => t !== null) ? st.hits : '–'}</span>
                     </div>
+                    </Fragment>
                   ))}
                 </div>
                 <p className="muted small">
