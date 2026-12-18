@@ -167,7 +167,7 @@ test('a squad done at one station can be scored at the next: the new sign switch
   await join(page);
   await typeCode(page, 'station-1');
   await typeCode(page, 'squad-3');
-  for (let i = 0; i < 16; i++) await page.getByRole('button', { name: 'HIT', exact: true }).click();
+  for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Hit both' }).click();
   await page.getByRole('button', { name: 'Show totals to the squad' }).click();
   await page.getByRole('button', { name: 'Squad confirms' }).click();
   await typeCode(page, 'squad-3');

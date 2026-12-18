@@ -82,6 +82,10 @@ curl -X POST http://127.0.0.1:54321/functions/v1/build-standings \
 - **Boards:** `packages/core/src/lineRounds.ts` picks the round that counts and turns it into ordinary score records (`mergeLineRounds`), so every ranking works the same. Someone who isn't in a squad is listed in that game's results only.
 - Practices still score 5-Stand stand by stand.
 
+## Pairs take one tap
+
+Wherever a pair is thrown (report, true or following), in every event game and in team practices, the scorer gets four buttons: hit both, 1st only, 2nd only, missed both. Singles keep HIT and MISS. Each target is still stored as its own record, so nothing else changes (`tapPair`, `isPairTurn` in `apps/web/src/scorer/stationScoring.ts`). Undo brings back the whole pair; tapping a numbered dot re-scores that one target. In practices, missing both offers a reason for each miss. Stations whose presentations don't add up to their targets stay one at a time.
+
 ## Scoring with no signal
 
 - **The app opens offline** (service worker), scores are saved on the phone first (`outbox.ts`) and go out when there's signal.

@@ -3,6 +3,7 @@ import {
   type LineOrder, type LineShooter,
 } from '@slayin/core';
 import { useEffect, useMemo, useState } from 'react';
+import { PairButtons } from '../components/PairButtons.tsx';
 import type { EventPack, LineGame } from '../lib/eventPack.ts';
 import { payloadOf, type LineRoundsApi } from '../lib/lineApi.ts';
 import type { Outbox } from '../lib/outbox.ts';
@@ -363,12 +364,7 @@ export function LineScorer({
               <button className="miss" onClick={() => score('M')}>MISS</button>
             </div>
           ) : now.count === 2 ? (
-            <div className="pair4">
-              <button className="hit" onClick={() => score('HH')}>Hit both</button>
-              <button className="half" onClick={() => score('HM')}>1st only</button>
-              <button className="half" onClick={() => score('MH')}>2nd only</button>
-              <button className="miss" onClick={() => score('MM')}>Missed both</button>
-            </div>
+            <PairButtons onScore={(a, b) => score((a === 'hit' ? 'H' : 'M') + (b === 'hit' ? 'H' : 'M'))} />
           ) : null}
           <p className="muted small" style={{ margin: 0, textAlign: 'center' }}>No bird or gun trouble? Throw it again, then score it.</p>
           {undoButton}

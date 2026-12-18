@@ -30,22 +30,26 @@ test('a volunteer scores a squad at a station and the squad confirms', async ({ 
 
   await typeCode(page, 'squad-3'); // Emma Ruiz (minor) and Gus Holloway, 8 targets each
   await expect(page.locator('.shooter-name')).toHaveText('Emma Ruiz');
-  await expect(page.getByText('Report pair 1 · Target 1 of 2')).toBeVisible();
+  await expect(page.getByText('Report pair 1 · targets 1 and 2')).toBeVisible();
 
-  const hit = page.getByRole('button', { name: 'HIT', exact: true });
-  const miss = page.getByRole('button', { name: 'MISS', exact: true });
+  // Pairs take one tap: hit both, 1st only, 2nd only, missed both.
+  const both = page.getByRole('button', { name: 'Hit both' });
+  const first = page.getByRole('button', { name: '1st only' });
   // Emma: 7 of 8
-  for (let i = 0; i < 7; i++) await hit.click();
-  await miss.click();
+  for (let i = 0; i < 3; i++) await both.click();
+  await first.click();
   await expect(page.locator('.shooter-name')).toHaveText('Gus Holloway');
 
-  // Gus: mis-tap a miss, undo, re-score as hit, then 6 more hits and 1 miss = 7 of 8
-  await miss.click();
+  // Gus: mis-tap a pair, undo it, re-score it, then finish with everything broken = 8 of 8
+  await page.getByRole('button', { name: 'Missed both' }).click();
   await page.getByRole('button', { name: /Undo last tap/ }).click();
-  await hit.click();
-  for (let i = 0; i < 6; i++) await hit.click();
-  await miss.click();
+  await expect(page.getByText('Report pair 1 · targets 1 and 2')).toBeVisible();
+  for (let i = 0; i < 4; i++) await both.click();
 
+  await expect(page.getByText('All targets scored')).toBeVisible();
+  // After everything is scored, one target can still be fixed on its own: Gus 7 of 8.
+  await page.getByRole('button', { name: 'Gus Holloway target 2: hit' }).click();
+  await page.getByRole('button', { name: 'MISS', exact: true }).click();
   await expect(page.getByText('All targets scored')).toBeVisible();
   await page.getByRole('button', { name: 'Show totals to the squad' }).click();
   const rows = page.locator('.totals .row');
@@ -64,7 +68,7 @@ test('scores tapped with no signal stay on the phone and send when it returns', 
   await typeCode(page, 'station-1');
   await typeCode(page, 'squad-practice');
   await page.evaluate(() => ((window as unknown as { __demoOffline: boolean }).__demoOffline = true));
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'HIT', exact: true }).click();
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Hit both' }).click();
   await expect(page.locator('.sync')).toContainText('to send');
   await page.evaluate(() => {
     (window as unknown as { __demoOffline: boolean }).__demoOffline = false;
@@ -77,10 +81,11 @@ test('progress survives a page reload mid-station', async ({ page }) => {
   await join(page);
   await typeCode(page, 'station-2');
   await typeCode(page, 'squad-1');
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'HIT', exact: true }).click();
+  await page.getByRole('button', { name: 'Hit both' }).click();
+  await page.getByRole('button', { name: '2nd only' }).click();
   await page.reload();
   await typeCode(page, 'squad-1');
-  await expect(page.getByText('Report pair 2 · Target 2 of 2')).toBeVisible();
+  await expect(page.getByText('Report pair 3 · targets 5 and 6')).toBeVisible();
   await expect(page.locator('.tally').first()).toHaveText('3');
 });
 
@@ -95,26 +100,23 @@ test('event set to two shooters alternating: the scorer follows the pair turn by
   await typeCode(page, 'station-1'); // 4 report pairs
   await typeCode(page, 'squad-3'); // Emma Ruiz and Gus Holloway shoot as a pair
 
-  const hit = page.getByRole('button', { name: 'HIT', exact: true });
-  const miss = page.getByRole('button', { name: 'MISS', exact: true });
+  const both = page.getByRole('button', { name: 'Hit both' });
   const who = page.locator('.shooter-name');
   const what = page.locator('.target-label');
 
   await expect(page.locator('.score-head .lab')).toHaveText('Pair 1 of 1');
   await expect(who).toHaveText('Emma Ruiz');
-  await expect(what).toHaveText('Report pair 1 · Target 1 of 2');
+  await expect(what).toHaveText('Report pair 1 · targets 1 and 2');
   await expect(page.locator('.up-next')).toHaveText('Next turn: Gus Holloway');
 
   // Each shooter takes one pair, then hands off: Emma, Gus, Emma, Gus...
   for (let pair = 1; pair <= 4; pair++) {
     await expect(who).toHaveText('Emma Ruiz');
-    await expect(what).toHaveText(`Report pair ${pair} · Target 1 of 2`);
-    await hit.click();
-    await (pair === 2 ? miss : hit).click(); // Emma drops one target in pair 2
+    await expect(what).toHaveText(`Report pair ${pair} · targets ${pair * 2 - 1} and ${pair * 2}`);
+    await (pair === 2 ? page.getByRole('button', { name: '1st only' }) : both).click(); // Emma drops one target in pair 2
     await expect(who).toHaveText('Gus Holloway');
-    await expect(what).toHaveText(`Report pair ${pair} · Target 1 of 2`);
-    await hit.click();
-    await hit.click();
+    await expect(what).toHaveText(`Report pair ${pair} · targets ${pair * 2 - 1} and ${pair * 2}`);
+    await both.click();
   }
 
   await expect(page.getByText('All targets scored')).toBeVisible();
@@ -142,11 +144,9 @@ test('switching to alternating while volunteers are already at their stations ta
   await page.goto('/score'); // same phone, still at station 1, no rescan
   await typeCode(page, 'squad-3');
   await expect(page.locator('.score-head .lab')).toHaveText('Pair 1 of 1');
-  const hit = page.getByRole('button', { name: 'HIT', exact: true });
-  await hit.click();
-  await hit.click();
+  await page.getByRole('button', { name: 'Hit both' }).click();
   await expect(page.locator('.shooter-name')).toHaveText('Gus Holloway');
-  await expect(page.locator('.target-label')).toHaveText('Report pair 1 · Target 1 of 2');
+  await expect(page.locator('.target-label')).toHaveText('Report pair 1 · targets 1 and 2');
 });
 
 test('organizer clears the scores after a practice run; the same squad can be scored again and stale taps are refused', async ({ page }) => {
@@ -154,8 +154,8 @@ test('organizer clears the scores after a practice run; the same squad can be sc
   await join(page);
   await typeCode(page, 'station-3');
   await typeCode(page, 'squad-3');
-  const hit = page.getByRole('button', { name: 'HIT', exact: true });
-  for (let i = 0; i < 16; i++) await hit.click();
+  const hit = page.getByRole('button', { name: 'Hit both' });
+  for (let i = 0; i < 8; i++) await hit.click();
   await page.getByRole('button', { name: 'Show totals to the squad' }).click();
   await page.getByRole('button', { name: 'Squad confirms' }).click();
   await expect(page.locator('.sync')).toHaveText('All sent', { timeout: 10_000 });
@@ -183,7 +183,7 @@ test('organizer clears the scores after a practice run; the same squad can be sc
   await typeCode(page, 'squad-3');
   await expect(page.getByText(/already confirmed/)).toHaveCount(0);
   await expect(page.locator('.shooter-name')).toHaveText('Emma Ruiz');
-  await expect(page.getByText('Report pair 1 · Target 1 of 2')).toBeVisible();
+  await expect(page.getByText('Report pair 1 · targets 1 and 2')).toBeVisible();
   await hit.click();
   await expect(page.locator('.sync')).toHaveText('All sent', { timeout: 10_000 });
 });
