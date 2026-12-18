@@ -3,6 +3,8 @@ import {
   GAME_TYPES,
   gameType,
   roundTargetCount,
+  sportingLayout,
+  sportingStations,
   standardLayout,
   validateLayout,
   type GameType,
@@ -40,8 +42,18 @@ export function RoundBuilder({
 
   const pick = (t: GameType) => {
     setType(t);
+    setCourse({ targets: 100, stations: 10 });
     setLayout(standardLayout(t));
   };
+  // Sporting clays: choose the course size; the pairs are spread over the stations.
+  const [course, setCourse] = useState({ targets: 100, stations: 10 });
+  const size = (targets: number, stations: number) => {
+    const { min, max } = sportingStations(targets);
+    const next = { targets, stations: Math.min(Math.max(stations, min), max) };
+    setCourse(next);
+    setLayout(sportingLayout(next.targets, next.stations));
+  };
+  const range = sportingStations(course.targets);
   const editStation = (i: number, name: string, kinds: PresentationKind[]) =>
     setLayout({ ...layout, stations: layout.stations.map((s, k) => (k === i ? customStation(s.number, name, kinds) : s)) });
   const renumber = (stations: RoundLayout['stations']) => stations.map((s, i) => ({ ...s, number: i + 1 }));
@@ -59,6 +71,27 @@ export function RoundBuilder({
         {gameType(type).description}. <b>{roundTargetCount(layout)}</b> targets per shooter
         {layout.turnOrder === 'squad-rotation' ? ', shot in turn down the line.' : ', each shooter finishing a station before the next.'}
       </p>
+
+      {type === 'sporting' && (
+        <>
+          <div className="two">
+            <label className="field">
+              <span>Course size</span>
+              <select className="text" value={course.targets} onChange={(e) => size(Number(e.target.value), Number(e.target.value) === 100 ? 10 : 5)}>
+                <option value={100}>100 targets</option>
+                <option value={50}>50 targets (half course)</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Stations on the course</span>
+              <select className="text" value={course.stations} onChange={(e) => size(course.targets, Number(e.target.value))}>
+                {Array.from({ length: range.max - range.min + 1 }, (_, i) => range.min + i).map((n) => <option key={n} value={n}>{n} stations</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>Pairs are spread evenly: report pairs first, then true pairs. Change any station below to match your course; picking a size again starts over.</p>
+        </>
+      )}
 
       {editable ? (
         <div className="stack" style={{ gap: 8 }}>
@@ -90,7 +123,7 @@ export function RoundBuilder({
             onClick={() => {
               const n = layout.stations.length + 1;
               const label = type === 'five_stand' ? 'Stand' : type === 'fitasc' ? 'Peg' : 'Station';
-              setLayout({ ...layout, stations: [...layout.stations, customStation(n, `${label} ${n}`, ['single', 'report_pair'])] });
+              setLayout({ ...layout, stations: [...layout.stations, customStation(n, `${label} ${n}`, type === 'sporting' ? ['report_pair', 'report_pair', 'true_pair', 'true_pair'] : ['single', 'report_pair'])] });
             }}
           >
             + Add station

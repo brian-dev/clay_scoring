@@ -76,3 +76,28 @@ describe('custom stations and validation', () => {
     expect(validateLayout({ gameType: 'sporting', turnOrder: 'one-at-a-time', stations: [big] })[0]).toMatch(/1 to 50 targets/);
   });
 });
+
+import { gameType as gt, sportingLayout, sportingStations } from '../src/index.ts';
+describe('sporting clays course', () => {
+  it('is 100 targets in pairs by default: 10 stations of five pairs', () => {
+    const l = standardLayout('sporting');
+    expect(roundTargetCount(l)).toBe(100);
+    expect(gt('sporting').targets).toBe(100);
+    expect(l.stations).toHaveLength(10);
+    expect(l.stations.every((s) => s.targets.length === 10 && s.presentations.every((p) => p.target_count === 2))).toBe(true);
+    expect(l.stations[0]!.presentations.map((p) => p.kind)).toEqual(['report_pair', 'report_pair', 'report_pair', 'true_pair', 'true_pair']);
+  });
+  it('keeps its total whatever the number of stations, with 2 to 5 pairs at each', () => {
+    for (const targets of [50, 100]) {
+      const { min, max } = sportingStations(targets);
+      for (let n = min; n <= max; n++) {
+        const l = sportingLayout(targets, n);
+        expect(roundTargetCount(l)).toBe(targets);
+        expect(validateLayout(l)).toEqual([]);
+        expect(l.stations.every((s) => s.presentations.length >= 2 && s.presentations.length <= 5)).toBe(true);
+      }
+    }
+    expect(sportingStations(100)).toEqual({ min: 10, max: 25 });
+    expect(sportingLayout(100, 12).stations.map((s) => s.presentations.length)).toEqual([5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]);
+  });
+});

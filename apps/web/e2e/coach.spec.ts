@@ -13,12 +13,19 @@ test('coach starts a practice, adds trap and sporting rounds, and scores trap do
   await page.getByRole('button', { name: 'Add Trap singles round' }).click();
   await expect(page.getByRole('status')).toContainText('Trap singles round added.');
 
-  // Sporting stations are editable: drop one station from the default 10.
+  // Sporting stations are editable: 100 targets by default, a half course here, with one station dropped.
   await page.getByRole('button', { name: '+ Add a round' }).click();
   await page.getByLabel('Game').selectOption('sporting');
-  await expect(page.getByText(/50<\/b>|50 targets per shooter/)).toBeVisible();
+  await expect(page.getByText(/100 targets per shooter/)).toBeVisible();
+  await page.getByLabel('Stations on the course').selectOption('12');
+  await expect(page.getByText(/100 targets per shooter/)).toBeVisible();
+  await page.getByLabel('Course size').selectOption('50');
+  await expect(page.getByText(/50 targets per shooter/)).toBeVisible();
   await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
-  await expect(page.getByText(/45 targets per shooter/)).toBeVisible();
+  await expect(page.getByText(/40 targets per shooter/)).toBeVisible();
+  // A station added to a sporting course is pairs too: four of them.
+  await page.getByRole('button', { name: '+ Add station' }).click();
+  await expect(page.getByText(/48 targets per shooter/)).toBeVisible();
   await page.getByRole('button', { name: 'Add Sporting clays round' }).click();
   await expect(page.getByText('Round 2 · Sporting clays')).toBeVisible();
 

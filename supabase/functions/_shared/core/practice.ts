@@ -45,7 +45,7 @@ export const GAME_TYPES: readonly GameTypeInfo[] = [
   { id: 'trap_doubles', name: 'Trap doubles', short: 'Doubles trap', discipline: 'trap', targets: 50, description: '5 posts × 5 pairs' },
   { id: 'skeet', name: 'Skeet', short: 'Skeet', discipline: 'skeet', targets: 25, description: '8 stations · high & low house singles, doubles at 1, 2, 6, 7 · option' },
   { id: 'skeet_doubles', name: 'Doubles skeet', short: 'Doubles skeet', discipline: 'skeet', targets: 50, description: '25 pairs: stations 1–7, 6–1, 2–7, 6–1' },
-  { id: 'sporting', name: 'Sporting clays', short: 'Sporting', discipline: 'sporting', targets: 50, description: 'Coach sets the stations · default 10 stations × 5 targets' },
+  { id: 'sporting', name: 'Sporting clays', short: 'Sporting', discipline: 'sporting', targets: 100, description: '100 targets, all pairs · usually 10 to 15 stations, 3 to 5 pairs at each' },
   { id: 'five_stand', name: '5-Stand', short: '5-Stand', discipline: 'sporting', targets: 25, description: '5 stands × 5 targets: a single, then two pairs' },
   { id: 'fitasc', name: 'FITASC', short: 'FITASC', discipline: 'sporting', targets: 25, description: 'Parcours of 25 · singles, then pairs at each peg' },
   { id: 'wobble_trap', name: 'Wobble trap', short: 'Wobble', discipline: 'trap', targets: 25, description: '5 posts × 5 targets · height and angle vary' },
@@ -168,10 +168,30 @@ function skeetDoubles(): StationLayout[] {
   });
 }
 
-function sporting(stations = 10): StationLayout[] {
-  return Array.from({ length: stations }, (_, i) =>
-    station(i + 1, `Station ${i + 1}`, [{ kind: 'single' }, { kind: 'report_pair' }, { kind: 'report_pair' }]),
-  );
+/** Most pairs one sporting clays station throws. */
+const SPORTING_MAX_PAIRS = 5;
+
+/** How many stations a sporting clays course of this many targets can have: 2 to 5 pairs at each. */
+export function sportingStations(targets: number): { min: number; max: number } {
+  const pairs = Math.floor(targets / 2);
+  return { min: Math.max(1, Math.ceil(pairs / SPORTING_MAX_PAIRS)), max: Math.max(1, Math.floor(pairs / 2)) };
+}
+
+/**
+ * A sporting clays course: all pairs, spread as evenly as they go over the stations (the first ones
+ * get the extras). Each station throws report pairs, then true pairs. 100 targets over 10 stations is
+ * five pairs at each; over 12 stations, two have five pairs and ten have four.
+ */
+export function sportingLayout(targets = 100, stations = 10): RoundLayout {
+  const pairs = Math.floor(targets / 2);
+  return {
+    gameType: 'sporting',
+    turnOrder: 'one-at-a-time',
+    stations: Array.from({ length: stations }, (_, i) => {
+      const n = Math.floor(pairs / stations) + (i < pairs % stations ? 1 : 0);
+      return station(i + 1, `Station ${i + 1}`, Array.from({ length: n }, (_, k) => ({ kind: k < Math.ceil(n / 2) ? ('report_pair' as const) : ('true_pair' as const) })));
+    }),
+  };
 }
 
 function fiveStand(): StationLayout[] {
@@ -220,7 +240,7 @@ export function standardLayout(id: GameType): RoundLayout {
     case 'skeet_doubles':
       return { gameType: id, turnOrder: 'one-at-a-time', stations: skeetDoubles() };
     case 'sporting':
-      return { gameType: id, turnOrder: 'one-at-a-time', stations: sporting() };
+      return sportingLayout();
     case 'five_stand':
       return { gameType: id, turnOrder: 'squad-rotation', stations: fiveStand() };
     case 'fitasc':
