@@ -14,6 +14,8 @@ import { ShootersPanel } from './ShootersPanel.tsx';
 import { SquadsPanel } from './SquadsPanel.tsx';
 import { StationsPanel } from './StationsPanel.tsx';
 import { SideGamesPanel } from '../side/SideGamesPanel.tsx';
+import { hasAccess, managedOrgs, type MyAccount } from '../account/accountApi.ts';
+import { InviteOnly, PendingInvites, useAccount } from '../account/parts.tsx';
 
 export const errText = (e: unknown) => (e instanceof AdminError || e instanceof Error ? e.message : 'Something went wrong.');
 
@@ -98,22 +100,24 @@ export function SignIn({ onDone, eyebrow = 'Organizers', intro }: { onDone: () =
   );
 }
 
-function EventList({ onOpen }: { onOpen: (id: string) => void }) {
+function EventList({ onOpen, account, onAccountChange }: { onOpen: (id: string) => void; account: MyAccount; onAccountChange: () => void }) {
   const api = getAdminApi();
   const [events, setEvents] = useState<EventSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', joinCode: '', scorerPin: '', refereePin: '', displayName: '' });
+  const orgs = managedOrgs(account);
+  const [form, setForm] = useState({ name: '', joinCode: '', scorerPin: '', refereePin: '', displayName: account.name, orgId: orgs[0]?.id ?? '' });
 
   const load = useCallback(() => api.listEvents().then(setEvents, (e) => setError(errText(e))), [api]);
   useEffect(() => void load(), [load]);
   const actions = useLifecycleActions('event', api.lifecycle, load);
   const groups = splitByLifecycle(events ?? []);
+  const showOrg = new Set((events ?? []).map((e) => e.orgId)).size > 1;
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
-      const id = await api.createEvent(form);
+      const id = await api.createEvent({ ...form, orgId: form.orgId || null });
       onOpen(id);
     } catch (err) {
       setError(errText(err));
@@ -123,6 +127,7 @@ function EventList({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="stack">
       {error && <div className="error" role="alert">{error}</div>}
+      <PendingInvites invites={account.invites} onChange={onAccountChange} />
       <div className="card stack">
         <span className="eyebrow">Your events</span>
         {events === null && <p className="muted">Loading…</p>}
@@ -131,7 +136,7 @@ function EventList({ onOpen }: { onOpen: (id: string) => void }) {
         )}
         {groups.active.map((ev) => (
           <button key={ev.id} className="btn btn-ink btn-block" style={{ justifyContent: 'space-between' }} onClick={() => onOpen(ev.id)}>
-            <span>{ev.name}</span>
+            <span>{ev.name}{showOrg && ev.orgName ? <small className="org-tag"> · {ev.orgName}</small> : null}</span>
             <span className="mono" style={{ fontSize: '0.85rem' }}>{ev.eventDate ?? 'date TBA'} · {ev.joinCode}</span>
           </button>
         ))}
@@ -143,9 +148,20 @@ function EventList({ onOpen }: { onOpen: (id: string) => void }) {
         describe={(ev) => ev.eventDate ?? 'date TBA'}
         open={(ev) => <Link className="btn btn-ink btn-sm" to={`/admin/${ev.id}/event`}>Open</Link>}
       />
-      {!isDemo && (
+      {!isDemo && orgs.length === 0 && (
+        <p className="muted small">To create events you need to be an owner or organizer of an organization. <Link to="/account">Your account</Link></p>
+      )}
+      {!isDemo && orgs.length > 0 && (
         <form className="card stack" onSubmit={create}>
           <span className="eyebrow">New event</span>
+          {orgs.length > 1 && (
+            <label className="field">
+              <span>Organization</span>
+              <select className="text" value={form.orgId} onChange={(e) => setForm({ ...form, orgId: e.target.value })}>
+                {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </label>
+          )}
           <label className="field"><span>Event name</span><input className="text" value={form.name} placeholder="Spring Sporting Clays 2027" onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
           <label className="field"><span>Event code (volunteers type this)</span><input className="text" value={form.joinCode} onChange={(e) => setForm({ ...form, joinCode: e.target.value.toUpperCase() })} pattern="[A-Za-z0-9]{4,12}" required /></label>
           <div className="two">
@@ -174,6 +190,8 @@ export function AdminApp() {
     api.currentUser().then(setUser, () => setUser(null));
   }, [api]);
   useEffect(refreshUser, [refreshUser]);
+  // Invite only: what this account may do.
+  const { account, reload: reloadAccount } = useAccount(user);
 
   const reload = useCallback(async () => {
     if (!eventId) return;
@@ -196,15 +214,22 @@ export function AdminApp() {
     <div className="admin">
       <Band
         label={setup ? setup.event.name : 'Organizer console'}
-        right={user ? <button className="sync wait" style={{ border: 'none' }} onClick={() => void api.signOut().then(refreshUser)}>Sign out</button> : undefined}
+        right={user ? (
+          <span className="band-links">
+            <Link className="sync wait" to="/account">Account</Link>
+            <button className="sync wait" style={{ border: 'none' }} onClick={() => void api.signOut().then(refreshUser)}>Sign out</button>
+          </span>
+        ) : undefined}
       />
       <main className="page wide stack">
         {isDemo && <div className="note">Demo mode: changes are saved in this browser only.</div>}
         {error && <div className="error" role="alert">{error}</div>}
         {user === undefined && <p className="muted">Loading…</p>}
         {user === null && <SignIn onDone={refreshUser} />}
-        {user && !eventId && <EventList onOpen={(id) => navigate(`/admin/${id}/event`)} />}
-        {user && eventId && (
+        {user && account === undefined && <p className="muted">Loading…</p>}
+        {user && account && !hasAccess(account) && <InviteOnly account={account} onChange={() => void reloadAccount()} onSignOut={() => void api.signOut().then(refreshUser)} />}
+        {user && account && hasAccess(account) && !eventId && <EventList account={account} onAccountChange={() => void reloadAccount()} onOpen={(id) => navigate(`/admin/${id}/event`)} />}
+        {user && account && hasAccess(account) && eventId && (
           <>
             <nav className="tabs admin-tabs">
               {TABS.map(([t, label]) => (

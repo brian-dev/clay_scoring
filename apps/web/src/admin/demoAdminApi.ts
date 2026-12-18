@@ -206,7 +206,7 @@ export function createDemoAdminApi(): AdminApi {
 
     async listEvents() {
       const { id, name, eventDate, joinCode, status, archivedAt, deletedAt } = state.event;
-      return [{ id, name, eventDate, joinCode, status, archivedAt, deletedAt }];
+      return [{ id, name, eventDate, joinCode, status, archivedAt, deletedAt, orgId: 'demo-org', orgName: 'Cedar Creek Gun Club' }];
     },
     async createEvent() {
       throw new AdminError('Demo mode has one event. Connect Supabase to create real events.');

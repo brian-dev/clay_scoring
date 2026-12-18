@@ -15,6 +15,10 @@ import { ScorerSidePage } from './scorer/ScorerSidePage.tsx';
 import { CoachApp } from './practice/CoachApp.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { ToastProvider } from './lib/toast.tsx';
+import { AccountPage } from './account/AccountPage.tsx';
+import { BirdlineAdminPage } from './account/BirdlineAdminPage.tsx';
+import { InvitePage } from './account/InvitePage.tsx';
+import { OrgPage } from './account/OrgPage.tsx';
 
 function Home() {
   // Landed here from a sign-in link or Google (Supabase fell back to the front page):
@@ -47,6 +51,10 @@ export function App() {
       </Route>
       <Route path="/referee" element={<RefereeApp />} />
       <Route path="/admin" element={<AdminApp />} />
+      <Route path="/account" element={<AccountPage />} />
+      <Route path="/org/:orgId" element={<OrgPage />} />
+      <Route path="/invite/:inviteId" element={<InvitePage />} />
+      <Route path="/birdline-admin" element={<BirdlineAdminPage />} />
       <Route path="/coach" element={<CoachApp />} />
       <Route path="/coach/p/:practiceId" element={<CoachApp />} />
       <Route path="/coach/p/:practiceId/score/:roundId/:squadId" element={<CoachApp />} />
