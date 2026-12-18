@@ -23,12 +23,14 @@ export function RoundBuilder({
   heading = 'Add a round',
   action = (name: string) => `Add ${name} round`,
   initial = 'trap_singles',
+  cancelLabel = 'Cancel',
 }: {
   onAdd: (layout: RoundLayout) => Promise<void>;
   onCancel: () => void;
   heading?: string;
   action?: (gameName: string) => string;
   initial?: GameType;
+  cancelLabel?: string;
 }) {
   const [type, setType] = useState<GameType>(initial);
   const [layout, setLayout] = useState<RoundLayout>(() => standardLayout(initial));
@@ -118,7 +120,7 @@ export function RoundBuilder({
         >
           {action(gameType(type).name)}
         </button>
-        <button type="button" className="btn btn-line" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-line" onClick={onCancel}>{cancelLabel}</button>
       </div>
     </div>
   );

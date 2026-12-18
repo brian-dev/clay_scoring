@@ -93,3 +93,59 @@ test('organizer adds a Whizbang game next to the sporting course, then removes i
   await expect(page.getByRole('status')).toContainText('Whizbang removed.');
   await expect(page.getByRole('region', { name: 'Whizbang' })).toHaveCount(0);
 });
+
+test('the first game can be picked and changed, like any other', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('dialog', (d) => {
+    asked.push(d.message());
+    void d.accept();
+  });
+  await page.goto('/admin/demo-event/stations');
+  const first = page.getByRole('region').first();
+
+  // Its five stations become 5-Stand, with the same settings a second game gets.
+  await page.getByRole('button', { name: 'Change the game' }).click();
+  await page.getByRole('combobox', { name: /^Game/ }).selectOption('five_stand');
+  await page.getByRole('button', { name: 'Use 5-Stand' }).click();
+  await expect(page.getByRole('status').last()).toContainText('5-Stand is set up with 5 stations.');
+  expect(asked[0]).toContain('Its 5 stations are replaced');
+  const name = await first.getAttribute('aria-label');
+  const settings = page.getByRole('group', { name: `${name} settings` });
+  await expect(settings.getByLabel(/One scorer runs the whole line/)).toBeChecked();
+
+  // A second game follows on; changing the first one moves its numbers along.
+  await page.getByRole('button', { name: '+ Add a game' }).click();
+  await page.getByRole('combobox', { name: /^Game/ }).selectOption('whizbang');
+  await page.getByRole('button', { name: 'Add Whizbang' }).click();
+  const second = page.getByRole('region', { name: 'Whizbang' });
+  await expect(second.getByRole('row').nth(1)).toContainText('6');
+  await first.getByRole('button', { name: 'Change the game' }).click();
+  await page.getByRole('combobox', { name: /^Game/ }).selectOption('skeet');
+  await page.getByRole('button', { name: 'Use Skeet' }).click();
+  await expect(page.getByRole('status').last()).toContainText('set up with 9 stations.');
+  await expect(second.getByRole('row').nth(1)).toContainText('10');
+
+  // Back to your own stations: they stay, and can be edited and added to.
+  await first.getByRole('button', { name: 'Change the game' }).click();
+  await page.getByRole('button', { name: 'Keep these stations and edit them one by one' }).click();
+  await expect(first).toContainText('Your own stations');
+  await expect(first.getByLabel('Station name')).toHaveCount(10); // nine, and a blank one to add
+});
+
+test('an event with an empty first game asks which game it is', async ({ page }) => {
+  page.on('dialog', (d) => void d.accept());
+  await page.goto('/admin/demo-event/stations');
+  await expect(page.getByRole('button', { name: 'Change the game' })).toBeVisible();
+  for (let left = 4; left >= 0; left--) {
+    await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
+    if (left) await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(left);
+  }
+  await expect(page.getByText('Pick your game')).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Add a game' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Set up my own stations' }).click();
+  await expect(page.getByLabel('Station name')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Pick a game instead' }).click();
+  await page.getByRole('combobox', { name: /^Game/ }).selectOption('trap_singles');
+  await page.getByRole('button', { name: 'Use Trap singles' }).click();
+  await expect(page.getByRole('status').last()).toContainText('set up with 5 stations.');
+});

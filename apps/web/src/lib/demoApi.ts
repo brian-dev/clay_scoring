@@ -100,9 +100,9 @@ function readStore(): DemoStore {
 }
 
 /** Who has demo scores in this browser (official and paper taps): shooters and squads. */
-export function demoScored(): { shooters: Set<string>; squads: Set<string> } {
+export function demoScored(): { shooters: Set<string>; squads: Set<string>; stations: Set<string> } {
   const taps = readStore().taps.filter((t) => t.kind !== 'practice');
-  return { shooters: new Set(taps.map((t) => t.shooter_id)), squads: new Set(taps.map((t) => t.squad_id)) };
+  return { shooters: new Set(taps.map((t) => t.shooter_id)), squads: new Set(taps.map((t) => t.squad_id)), stations: new Set(taps.map((t) => t.station_id)) };
 }
 
 /** Demo admin "Clear scores": empties the demo scoring store and reports what was removed. */
