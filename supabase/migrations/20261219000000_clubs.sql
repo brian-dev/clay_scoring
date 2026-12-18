@@ -118,14 +118,17 @@ begin
 end;
 $$;
 
--- Event roles. Staff rows (the event code and PIN, or whoever created the event) count for events.
--- For practices only today's club role counts: a coach gets a staff row the first time they score,
--- and that row must not outlive their place in the club.
+-- Event roles. Running an event or practice comes only from today's role in its organization.
+-- The staff rows written for whoever created an event, or for a coach the first time they score a
+-- practice, only put a name on scores: they must not outlive that person's place in the club.
+-- Staff rows still give volunteers (scorers and referees, by event code and PIN) their access, and
+-- still count in full for an event with no organization.
 create or replace function public.has_role(p_event uuid, p_roles public.staff_role[])
 returns boolean language sql stable security definer set search_path = public as $$
   select not public.account_blocked() and (exists (
     select 1 from public.staff s join public.events e on e.id = s.event_id
-    where s.event_id = p_event and s.user_id = auth.uid() and s.role = any (p_roles) and e.kind <> 'practice'
+    where s.event_id = p_event and s.user_id = auth.uid() and s.role = any (p_roles)
+      and e.kind <> 'practice' and (s.role <> 'admin' or e.org_id is null)
   ) or exists (
     select 1 from public.events e
     where e.id = p_event and e.org_id is not null
@@ -303,7 +306,7 @@ begin
     -- Always empty now; phones still running the app from before clubs read it.
     'club_roles', '[]'::jsonb,
     'staff_events', (select count(*) from public.staff s join public.events e on e.id = s.event_id
-                     where s.user_id = auth.uid() and e.kind = 'event')
+                     where s.user_id = auth.uid() and e.kind = 'event' and (s.role <> 'admin' or e.org_id is null))
   );
 end;
 $$;

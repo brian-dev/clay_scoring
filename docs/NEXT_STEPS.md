@@ -51,7 +51,7 @@ Each event has a public address (`events.public_slug`, set on the Event tab): `/
    - the 30-day promise to answer data requests
    - whether a checkbox is enough to confirm account holders are 18 or older
 3. ~~Phase 3: per-organization practices, roster and parents.~~ Built 2026-12-18 (branch `clubs-per-org`); see `docs/DEVELOPMENT.md` → Clubs.
-4. **Removed organizers keep the events they created.** Creating an event adds an admin `staff` row that outlives their place in the organization. Decide whether removing someone should end that too.
+4. ~~Removed organizers keep the events they created.~~ Fixed 2026-12-18 (decided by Brian): control ends when they leave or are no longer an owner or organizer.
 
 ## Remaining plan (do step 2 before 3–6)
 

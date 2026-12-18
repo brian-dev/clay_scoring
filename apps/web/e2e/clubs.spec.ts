@@ -94,7 +94,10 @@ test('an owner sets the club’s look, and it shows at the club’s address befo
   await expect(page.locator('.band .mark')).toContainText('Cedar Creek Clays');
 
   // Plain /coach is Birdline's until someone signs in.
-  await page.goto('/coach');
+  // Reached by the in-app menu, because the demo signs back in on a page reload.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('link', { name: /Team practices/ }).click();
+  await expect(page).toHaveURL(/:4173\/coach$/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-brand', 'birdline');
   await expect(page.locator('.band .mark')).toContainText('Birdline');

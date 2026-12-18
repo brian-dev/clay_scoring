@@ -136,6 +136,37 @@ select tests.expect_error($$update public.events set org_id = '2b000000-0000-400
 select tests.expect_error($$update public.events set kind = 'practice' where id = (select v from t where k = 'shoot')$$, 'can''t become');
 update public.events set name = 'Pine Open' where id = (select v from t where k = 'shoot');
 select tests.assert((select name from public.events where id = (select v from t where k = 'shoot')) = 'Pine Open', 'other changes still save');
+select tests.assert(jsonb_array_length(public.my_events()) = 1, 'and it is on their list');
+reset role;
+
+\echo '--- leaving the club ends control of events you created'
+-- Demoted to coach: no longer runs events.
+update public.org_members set role = 'coach' where user_id = '2c000000-0000-4000-8000-0000000000e1';
+select tests.login('2c000000-0000-4000-8000-0000000000e1');
+set role authenticated;
+select tests.assert(not public.is_admin((select v from t where k = 'shoot')), 'an organizer made a coach no longer runs the event they created');
+reset role;
+delete from public.org_members where user_id = '2c000000-0000-4000-8000-0000000000e1';
+select tests.login('2c000000-0000-4000-8000-0000000000e1');
+set role authenticated;
+do $$
+declare s uuid := (select v from t where k = 'shoot'); n int;
+begin
+  perform tests.assert(not public.is_admin(s) and not public.is_staff(s), 'someone removed no longer runs the event they created');
+  perform tests.assert(jsonb_array_length(public.my_events()) = 0 and (public.my_account() ->> 'staff_events')::int = 0, 'it leaves their list');
+  perform tests.assert((select count(*) from public.events) = 0, 'and they can''t read it');
+  update public.events set name = 'Mine' where id = s;
+  get diagnostics n = row_count;
+  perform tests.assert(n = 0, 'or change it');
+  perform tests.expect_error(format('select public.trash_event(%L)', s), 'Only the people who run');
+end $$;
+reset role;
+select tests.assert(exists (select 1 from public.events where id = (select v from t where k = 'shoot')), 'the event stays with the club');
+insert into public.org_members (org_id, user_id, role, email) values
+  ('2a000000-0000-4000-8000-000000000001', '2c000000-0000-4000-8000-0000000000e1', 'organizer', 'boss@two.test');
+select tests.login('2c000000-0000-4000-8000-0000000000e1');
+set role authenticated;
+select tests.assert(public.is_admin((select v from t where k = 'shoot')), 'coming back as an organizer brings it back');
 reset role;
 
 \echo '--- a suspended club'
