@@ -201,6 +201,13 @@ export function ScorerApp() {
     [api, station, session, eventId, openStation, setError],
   );
 
+  // Changes each time the phone's waiting scores have all gone out.
+  const [sentAt, setSentAt] = useState(0);
+  const allSent = status.pending === 0;
+  useEffect(() => {
+    if (allSent) setSentAt(Date.now());
+  }, [allSent]);
+
   const badge = useMemo(
     () => (
       <button style={{ background: 'none', border: 'none', padding: 0 }} onClick={() => setShowProblems((v) => !v)}>
@@ -303,6 +310,7 @@ export function ScorerApp() {
             onQueued={() => syncer.kick()}
             rounds={api.lineRounds}
             canFix={session.role !== 'scorer'}
+            sentAt={sentAt}
             onLeave={() => runLine(null)}
           />
         )}

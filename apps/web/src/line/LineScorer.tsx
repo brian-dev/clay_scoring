@@ -62,6 +62,7 @@ export function LineScorer({
   onQueued,
   rounds,
   canFix,
+  sentAt,
   onLeave,
 }: {
   game: LineGame;
@@ -70,6 +71,8 @@ export function LineScorer({
   onQueued: () => void;
   rounds: LineRoundsApi;
   canFix: boolean;
+  /** When everything on this phone was last sent: the rounds list loads again then. */
+  sentAt: number;
   onLeave: () => void;
 }) {
   const notify = useNotify();
@@ -236,7 +239,7 @@ export function LineScorer({
         </div>
         <div className="card stack">
           <span className="eyebrow">Rounds so far</span>
-          <LineRoundsList api={rounds} gameId={game.id} stands={game.stands} names={names} canFix={canFix} refresh={finished} />
+          <LineRoundsList api={rounds} gameId={game.id} stands={game.stands} names={names} canFix={canFix} refresh={finished + sentAt} />
         </div>
         <button className="btn btn-line btn-sm" onClick={onLeave}>Score something else</button>
       </div>

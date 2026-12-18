@@ -93,6 +93,8 @@ test('one scorer runs a whole 5-Stand round, with no signal', async ({ page }) =
   // Signal again: it all goes out, and the round is on the list.
   await offline(page, false);
   await expect(page.locator('.sync')).toHaveText('All sent', { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: /Round 1/ })).toContainText('Ray Delgado 14');
+  await expect(page.getByRole('button', { name: /Round 1/ })).not.toContainText('still going');
   // One round each: they can't be put on the line again.
   await page.getByRole('button', { name: /Squad 1/ }).click();
   await expect(page.getByRole('alert')).toContainText('Squad 1 has already shot this.');
