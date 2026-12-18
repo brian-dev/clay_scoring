@@ -1,4 +1,4 @@
-# Next steps: Birdline scoring app ↔ pothshootingsports.org (updated 2026-12-16)
+# Next steps: Birdline scoring app ↔ pothshootingsports.org (updated 2026-12-18)
 
 Work paused here so Brian could change direction. Pick up from this list.
 
@@ -43,6 +43,14 @@ Work paused here so Brian could change direction. Pick up from this list.
 ## Done 2026-12-16: per-event board addresses
 
 Each event has a public address (`events.public_slug`, set on the Event tab): `/e/<address>/board`, `/e/<address>/tv`, `/e/<address>/me/<squad>`. Anyone can look an address up (`event_by_slug`); squad-card QR codes use it. Plain `/board` and `/tv` only work in the demo or a build with `VITE_PUBLIC_EVENT_ID`.
+
+## To revisit (added 2026-12-18)
+1. **Long bird distance.** Decide how a long bird's distance is judged (for example, by station or by marked distance). For now it's a setting on each long bird game.
+2. **Lawyer review of Terms and Privacy** (app.birdlinescoring.com/terms and /privacy) before opening sign-ups or charging. Confirm:
+   - Texas governing law
+   - the 30-day promise to answer data requests
+   - whether a checkbox is enough to confirm account holders are 18 or older
+3. **Phase 3: per-organization practices, roster and parents.** Organizations, invites and accounts are live (Dec 17); practices, club members and guardians are still single-club tables tied to Poth. Needed before a second club uses practices. This finishes step 2 of the remaining plan, including the `/t/poth` team link and per-club look.
 
 ## Remaining plan (do step 2 before 3–6)
 
